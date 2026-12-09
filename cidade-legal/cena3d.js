@@ -3078,13 +3078,19 @@ const Cena = (() => {
     return g;
   }
 
+  // Carregamento progressivo: uma cidade grande monta no máximo POR_QUADRO prédios por quadro,
+  // para a tela aparecer logo e os modelos 3D surgirem aos poucos (sem travar o celular).
+  const POR_QUADRO = 36;
+  let continuarDepois = false;
   function atualizar() {
     if (!scene || !pronto) return;
+    let orcamento = POR_QUADRO, faltou = false;
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
       const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') : tipo === 'ponteLocal' ? tipo + orientacaoPonte(i) : tipo;
       const chave = base && base + ':' + ((l && l.nivel) || 1);
       if (tiposNoLote[i] === chave) return;
+      if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
       if (predios[i]) { scene.remove(predios[i]); delete predios[i]; }
       if (obras[i]) { scene.remove(obras[i]); delete obras[i]; }
       if (tipo) {
@@ -3093,6 +3099,7 @@ const Cena = (() => {
       }
       tiposNoLote[i] = chave;
     });
+    if (faltou && !continuarDepois) { continuarDepois = true; requestAnimationFrame(() => { continuarDepois = false; atualizar(); }); }
     // rotatórias, retornos e placas ficam sobre a rua (o desenho depende das ruas ligadas)
     s.mapa.forEach((l, i) => {
       const via = l && l.via && MODELOS[l.via] ? l.via : null, chave = via && via + conexoes(i).join('') + (VAGAS.includes(via) ? ':' + s.mes : '');
@@ -3597,7 +3604,8 @@ const Cena = (() => {
       montarBarcosEPassaros();
       montarFolhas();
       pronto = true;
-      setTimeout(gerarMiniaturas, 400);
+      // as miniaturas do menu ficam para quando o navegador estiver livre
+      setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 600)))(gerarMiniaturas, { timeout: 2500 }), 600);
       aviso.remove();
       atualizar();
       requestAnimationFrame(quadro);

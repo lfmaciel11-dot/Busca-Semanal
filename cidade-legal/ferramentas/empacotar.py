@@ -24,7 +24,7 @@ from PIL import Image
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(RAIZ, 'dist')
 SAIDA_UNICA = os.path.join(os.path.dirname(RAIZ), 'Educa-Direito-Cidade-Legal.html')
-TAM_TEXTURA = {'cor': (512, 80), 'relevo': (256, 85)}  # lado em px, qualidade JPEG
+TAM_TEXTURA = {'cor': (512, 72), 'relevo': (256, 70)}  # lado em px, qualidade JPEG
 
 
 def ler(nome):
