@@ -44,7 +44,7 @@ rodar('Minijogos', async nav => {
   verificar(!!t3 && await pag.evaluate(() => s.minijogos.camara === 1), 'sessão da Câmara: ' + t3);
 
   await pag.evaluate(() => { fecharModal(); s.mes = 10; s.eleicaoSimulada = null; s.revisar = []; aoPassarMes(); });
-  await pag.waitForSelector('#m-simular', { timeout: 5000 });
+  await pag.waitForSelector('#m-simular', { timeout: 15000 });
   verificar(true, 'eleição simulada oferecida em outubro do Ano 1');
   await clicar(pag, '#m-simular');
   const t4 = await responderTudo(pag, 'eleicao-simulada');

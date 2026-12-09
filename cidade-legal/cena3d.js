@@ -2762,6 +2762,68 @@ const Cena = (() => {
       plaquinhaEmoji(g, '💻', '#1A237E', .22, .16, .205, .09);
       g.userData.altura = 1.2;
     },
+    trabalhoApp(g) {
+      calcada(g);
+      g.add(caixa(.72, .44, .5, fachada('#E0F2F1', 3, 2, { parede: 'reboco', vidro: '#80CBC4' }), 0, .03, -.12));
+      g.add(caixa(.76, .06, .54, '#00897B', 0, .47, -.12));
+      porta(g, .3, '#00695C');
+      g.add(caixa(.56, .02, .22, '#00897B', 0, .3, .24));
+      [-.25, .25].forEach(x => g.add(cilindro(.01, .01, .27, '#9E9E9E', x, .03, .34, 6)));
+      ['#E53935', '#FDD835'].forEach((cor, k) => carroParado(g, 'moto', cor, -.16 + k * .3, .33));
+      plaquinhaEmoji(g, '🛵', '#E0F2F1', .23, .15, .135, .09);
+      g.userData.altura = .7;
+    },
+    defesaCivil(g) {
+      calcada(g);
+      g.add(caixa(.74, .46, .52, fachada('#FFF3E0', 3, 2, { parede: 'concreto' }), 0, .03, -.12));
+      g.add(caixa(.78, .07, .56, '#EF6C00', 0, .49, -.12));
+      porta(g, .3, '#E65100');
+      // torre de alerta com sirene e pluviômetro
+      g.add(cilindro(.018, .022, .62, '#B0BEC5', .3, .52, -.26, 8));
+      g.add(cilindro(.06, .04, .07, '#ECEFF1', .3, 1.14, -.26, 12));
+      g.add(malha(new THREE.SphereGeometry(.028, 10, 8), luzPiscante('#FF6D00'), .3, 1.24, -.26));
+      g.add(cilindro(.03, .03, .1, '#90A4AE', -.28, .56, -.26, 10));
+      carroParado(g, 'carro', '#EF6C00', -.18, .33);
+      plaquinhaEmoji(g, '🆘', '#FFF3E0', .2, .16, .145, .09);
+      g.userData.altura = 1.25;
+    },
+    reurb(g) {
+      calcada(g);
+      g.add(caixa(.62, .4, .46, fachada('#EFEBE9', 3, 1, { parede: 'tijolo' }), -.08, .03, -.14));
+      g.add(duasAguas(.7, .2, .54, '#8D6E63', .43));
+      porta(g, .24, '#4E342E');
+      // marcos de lote e trena: o bairro sendo medido e regularizado
+      [[.3, .1], [.3, .36], [.06, .36]].forEach(([x, z]) => g.add(caixa(.03, .07, .03, '#F5F5F5', x, .03, z)));
+      g.add(caixa(.24, .005, .008, '#FDD835', .18, .05, .36));
+      g.add(caixa(.008, .005, .26, '#FDD835', .3, .05, .23));
+      plaquinhaEmoji(g, '🗝️', '#EFEBE9', -.08, .2, .095, .1);
+      g.userData.altura = .75;
+    },
+    encomendas(g) {
+      calcada(g);
+      g.add(caixa(.76, .4, .52, fachada('#FFFDE7', 3, 1, { parede: 'concreto' }), 0, .03, -.12));
+      g.add(caixa(.8, .06, .56, '#1565C0', 0, .43, -.12));
+      g.add(caixa(.8, .03, .56, '#F9A825', 0, .49, -.12));
+      porta(g, .36, '#0D47A1');
+      // caixas empilhadas e uma van de entregas
+      [[.24, .3, .11], [.33, .3, .09], [.28, .37, .08]].forEach(([x, z, l], k) => g.add(caixa(l, l * .8, l, ['#BCAAA4', '#D7CCC8', '#A1887F'][k], x, .03 + (k === 2 ? .09 : 0), z)));
+      carroParado(g, 'carro', '#F9A825', -.2, .33);
+      plaquinhaEmoji(g, '📮', '#FFFDE7', -.24, .16, .145, .09);
+      g.userData.altura = .65;
+    },
+    caps(g) {
+      calcada(g);
+      g.add(caixa(.74, .42, .5, fachada('#E0F2F1', 4, 1, { parede: 'reboco', vidro: '#B2DFDB' }), 0, .03, -.14));
+      g.add(caixa(.78, .05, .54, '#26A69A', 0, .45, -.14));
+      porta(g, .28, '#00796B');
+      // jardim de convivência com banco e árvore
+      g.add(caixa(.3, .015, .2, '#81C784', .22, .03, .28));
+      g.add(caixa(.14, .03, .04, '#8D6E63', .2, .07, .3));
+      g.add(cilindro(.015, .02, .16, '#6D4C41', .3, .03, .24, 6));
+      g.add(malha(new THREE.SphereGeometry(.08, 12, 10), mat('#66BB6A'), .3, .24, .24));
+      plaquinhaEmoji(g, '🧠', '#E0F2F1', -.2, .15, .115, .09);
+      g.userData.altura = .7;
+    },
   });
   function animarPasso(obj, fase, andando) {
     const passo = andando && !reduzido ? Math.sin(fase) : 0;
@@ -2774,7 +2836,7 @@ const Cena = (() => {
     parque: { n: 5, criancas: 2, raio: .33 }, praca: { n: 3, raio: .28 }, escola: { n: 4, criancas: 4, raio: .44 },
     mercado: { n: 2, raio: .47 }, terminal: { n: 3, parados: true }, banco: { n: 3, fila: true }, inss: { n: 3, fila: true },
     pontoAcessivel: { n: 3, parados: true }, shopping: { n: 5, raio: .46 }, teatro: { n: 4, fila: true }, museu: { n: 3, raio: .46 }, biblioteca: { n: 2, raio: .46 }, rodoviaria: { n: 4, parados: true }, templo: { n: 2, raio: .47 }, cultura: { n: 3, raio: .47 }, condominio: { n: 2, raio: .47 }, saude: { n: 2, fila: true },
-    creche: { n: 2, criancas: 3, raio: .42 }, defensoria: { n: 3, fila: true }, procon: { n: 3, fila: true }, cras: { n: 3, fila: true }, hospital: { n: 3, parados: true }, delegaciaMulher: { n: 2, fila: true },
+    creche: { n: 2, criancas: 3, raio: .42 }, defensoria: { n: 3, fila: true }, procon: { n: 3, fila: true }, cras: { n: 3, fila: true }, hospital: { n: 3, parados: true }, delegaciaMulher: { n: 2, fila: true }, trabalhoApp: { n: 3, parados: true }, encomendas: { n: 3, fila: true }, caps: { n: 3, raio: .44 }, reurb: { n: 2, raio: .46 },
     lagoa: { n: 3, criancas: 1, raio: .47 }, pontoOnibus: { n: 2, parados: true }, iluminacao: { n: 2, raio: .33 },
   };
   function criarFrequentadores(g, tipo, semente) {
@@ -2791,7 +2853,7 @@ const Cena = (() => {
     }
   }
   function moverFrequentadores(g, dt, t, luzes) {
-    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria'].includes(l.tipo) && (hora >= 22 || hora < 6);
+    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria', 'encomendas', 'reurb'].includes(l.tipo) && (hora >= 22 || hora < 6);
     (g.userData.gente || []).forEach((e, k) => {
       e.obj.visible = !fechado && !(luzes > .6 && k % 2);
       if (e.modo === 'roda') {
@@ -2979,6 +3041,9 @@ const Cena = (() => {
     delegaciaMulher: ['DELEGACIA DA MULHER', .56, .05, 0, .45, .245, '#6A1B9A'], conselhoTutelar: ['CONSELHO TUTELAR', .44, .05, 0, .3, .155, '#E65100'],
     creche: ['CRECHE', .3, .06, 0, .24, .015, '#F9A825', '#3E2723'], defensoria: ['DEFENSORIA PÚBLICA', .56, .05, 0, .5, .245, '#1B5E20'],
     ministerioPublico: ['MINISTÉRIO PÚBLICO', .56, .05, 0, .63, .315, '#7F0000'], procon: ['PROCON', .3, .07, 0, .36, .155, '#0D47A1', '#FDD835'],
+    trabalhoApp: ['TRABALHADOR DE APP', .46, .05, -.06, .395, .135, '#00695C'], defesaCivil: ['DEFESA CIVIL', .4, .06, -.08, .4, .145, '#E65100'],
+    reurb: ['REGULARIZAÇÃO', .36, .05, -.08, .33, .095, '#4E342E'], encomendas: ['ENCOMENDAS', .4, .06, .1, .35, .145, '#0D47A1', '#F9A825'],
+    caps: ['CAPS', .24, .07, .12, .35, .115, '#00796B'],
     cras: ['CRAS', .22, .06, 0, .36, .145, '#BF360C'], hospital: ['HOSPITAL · UPA 24h', .5, .06, 0, .5, .165, '#C62828'],
     direitoDigital: ['CRIMES CIBERNÉTICOS', .5, .05, 0, .3, .205, '#1A237E'],
   };

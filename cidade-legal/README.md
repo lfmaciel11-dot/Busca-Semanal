@@ -17,6 +17,11 @@ O tempo passa de verdade: o sol cruza o céu, entardece e anoitece (janelas e po
 | `jogo.js` | Regras, economia, interface e salvamento |
 | `cidade-viva.js` | Indicadores, desafios, Fórum, licitação, ocorrências, turma, minimapa, sons e acessibilidade |
 | `cena3d.js` | Cidade em 3D (modelos dos prédios, câmera, trânsito, dia/noite) |
+| `salvamento.js`, `guia.js` | Minhas cidades, conta na nuvem e tour do primeiro acesso |
+| `revisao.js`, `aprender.js` | Data do conteúdo, mudanças legais, reportar erro; trilhas, glossário e modo campanha |
+| `minijogos.js` | Aula rápida, eleição simulada, Tribunal do Júri e sessão da Câmara |
+| `turma.js` | Turma online, tarefas do professor, questões mais erradas e certificado |
+| `ferramentas/` | Empacotador, versão offline, revisão jurídica e testes automáticos |
 | `isometrico.js` | Versão 2.5D em canvas, usada quando não há WebGL |
 | `texturas.js` | Texturas PBR (cor + relevo) embutidas, geradas por `ferramentas/gerar_texturas.py` |
 | `texturas/` | As mesmas texturas em JPG: grama, asfalto, piso, tijolo, reboco, concreto, telha, madeira, pedra portuguesa, terra e água |
@@ -50,7 +55,11 @@ Na primeira cidade, depois de "Começar mandato", um **tour guiado** (`guia.js`)
 - **Conteúdo atualizado em**: toda aula e toda explicação de resposta (provas, casos, projetos de lei, audiências e ocorrências) termina com a data da última revisão do conteúdo (`ATUALIZACAO_CONTEUDO` em `revisao.js`).
 - **Mudanças recentes nas leis**: no alto da aba 📖 Leis, a lista `MUDANCAS_LEGAIS` explica o que mudou (Reforma Tributária, Lei 14.133, Lei Geral do Esporte, injúria racial, agrotóxicos, Estatuto da Pessoa Idosa).
 - **⚠️ Reportar erro**: abre um formulário por cima da janela, sem perder a pergunta. O aviso fica no aparelho e aparece no 🎓 Modo professor → *Erros reportados*, com botão para copiar. Na página publicada no Claude, também vai para a caixa `reportes/<pessoa>` do banco da página, que só o dono lê (quem joga precisa de acesso de *Colaborador* para gravar).
-- **Planilha de revisão jurídica**: `revisao/revisao-juridica.xlsx` lista os 984 textos jurídicos do jogo (aulas, provas, casos, projetos, audiências, ocorrências, bairros, eleição, glossário e mudanças legais), com base legal, prioridade, alerta de lei possivelmente desatualizada e colunas para o revisor marcar status, correção, nome e data. A aba *Resumo* conta o andamento.
+- **Planilha de revisão jurídica**: `revisao/revisao-juridica.xlsx` lista os 1.099 textos jurídicos do jogo (aulas, provas, casos, projetos, audiências, ocorrências, bairros, eleição, minijogos, glossário e mudanças legais), com base legal, prioridade, alerta de lei possivelmente desatualizada e colunas para o revisor marcar status, correção, nome e data. A aba *Resumo* conta o andamento.
+- **Ciclo da revisão** (`ferramentas/revisao/`):
+  1. `node ferramentas/revisao/extrair.js > dist/textos.json` lê todos os textos do jogo.
+  2. `python3 ferramentas/revisao/planilha.py` atualiza a planilha sem apagar o que o revisor já preencheu (cada texto mantém seu ID; se o texto mudou depois de revisado, volta para "A revisar" com aviso).
+  3. `python3 ferramentas/revisao/importar.py` lê a planilha revisada, lista as linhas "Corrigir", "Desatualizado" e "Simplificar" em `dist/correcoes.md` e atualiza a data "Conteúdo atualizado em" (ou use `--data "março de 2027"`).
 
 ## Cidade viva (desafios, Fórum, licitação, turma e acessibilidade)
 
@@ -70,6 +79,39 @@ Tudo em `cidade-viva.js`:
 - **🔊 Sons ambientes**: trânsito (mais forte no rush e de perto), chuva, pássaros de dia, sirene nas emergências e o bipe do semáforo sonoro.
 - **👩‍🏫 Turma** (Modo professor): o aluno copia um **código de entrega**; o professor cola os códigos no **Painel da turma** (ranking, medalhas e áreas que a turma mais erra). Na **Competição**, todos digitam a mesma semente e começam com a mesma cidade.
 - **♿ Acessibilidade do jogo**: 🔊 Ouvir (leitura em voz alta de aulas, casos e ocorrências), letras maiores, alto contraste, menos animação e atalhos de teclado (**?** mostra a lista; **Shift+M** passa o mês).
+
+## Turma online, tarefas e certificado (`turma.js`)
+
+Na página publicada no Claude, com o banco de dados do Artifact:
+
+- **Aluno entra com o código da turma** (🎓 Modo professor → Turma online) e um apelido. O progresso (XP, licenças, acertos por área, capítulo da campanha e questões erradas) é enviado sozinho para o professor.
+- **Professor**: quem pode editar a página vê *Minhas turmas*, cria turmas (código de 6 letras), passa a **tarefa da semana** (área da licença, capítulo da campanha, trilha, prazo e recado) e vê quem já concluiu.
+- **📊 Questões mais erradas**: por turma e de todas as turmas juntas, com a pergunta, a área e a resposta certa.
+- **🎓 Certificado** para imprimir ou salvar em PDF ao concluir a campanha ou a trilha (12 licenças com 70% de acertos), com código de conferência.
+- Privacidade: cada aluno grava só o próprio documento (`alunos/<id>`), que só ele e os editores da página leem. Os alunos precisam do acesso "Pode interagir" à página.
+- Fora do Claude (arquivo ou site), a turma online some e continua valendo o código de entrega.
+
+## Minijogos (`minijogos.js`)
+
+Ficam na aba 🎯 Missões → 🎲 Minijogos:
+
+- **⚡ Aula rápida (15 min)**: também na tela de boas-vindas. Escolha um tema (consumidor, trânsito, cidadania e justiça, proteção social, meio ambiente, digital, trabalho), leia a aula-relâmpago e responda 10 perguntas contra o relógio. Placar com bônus de rapidez e recorde por tema.
+- **🗳️ Eleição simulada**: oferecida em outubro do Ano 1, como treino para a eleição de verdade do Ano 4 (propaganda, compra de votos, outdoor…).
+- **⚖️ Tribunal do Júri**: dois casos (homicídio com legítima defesa; feminicídio e a tese da "legítima defesa da honra", ADPF 779), jogados como jurado(a) ou promotor(a): competência do júri, incomunicabilidade, sigilo das votações, soberania dos veredictos, CPP arts. 477 a 479.
+- **🏛️ Sessão da Câmara**: como vereador(a), vote quatro projetos (câmeras nas escolas, secretaria criada por vereador, multa de trânsito municipal, fogos com estampido, nome de rua, horário dos bancos) e responda uma questão de ordem (veto, imunidade, Lei Orgânica, sanção tácita).
+- Os erros dos minijogos entram na revisão espaçada e no relatório das questões mais erradas.
+
+## Versão offline (PWA) e carregamento
+
+- `python3 ferramentas/empacotar.py --offline` gera `dist/site/` com o jogo, o manifesto, os ícones e um *service worker*: depois da primeira visita, o jogo abre sem internet e pode ser instalado na tela inicial.
+- `.github/workflows/pages.yml` publica essa pasta no **GitHub Pages** a cada push na branch principal (ative em *Settings → Pages → Source: GitHub Actions*).
+- Carregamento mais leve: texturas menores no arquivo único (2,3 MB), cidades grandes montam os prédios aos poucos, e as miniaturas do menu são geradas quando o navegador está livre.
+
+## Ferramentas e testes (`ferramentas/`)
+
+- `python3 ferramentas/empacotar.py`: gera `../Educa-Direito-Cidade-Legal.html` (arquivo único) e `dist/pagina.html` (para publicar como Artifact).
+- `bash ferramentas/testes/todos.sh`: roda todos os testes com Playwright (sem placa de vídeo): regressão no computador e no celular, licença e construção pela interface, **navegadores antigos** (sem lookbehind e sem `\p{L}` nas expressões regulares), turma online com banco simulado, minijogos e versão offline.
+- `ferramentas/gerar_texturas.py`: gera as texturas PBR.
 
 ## Ciclo do jogo
 
@@ -136,6 +178,15 @@ Nove prédios novos, cada um com aula, prova de licença, casos de cidadãos e m
 | 💻 Delegacia de Crimes Cibernéticos | Serviços | Cyberbullying, golpe do Pix e MED, invasão de dispositivo, foto íntima, LGPD e ECA Digital |
 
 Missões m22 a m24 pedem a rede completa. Os casos novos ficam no fim de `CASOS` para não mudar os índices salvos.
+
+### Direitos de hoje
+
+- **🛵 Central do Trabalhador de Aplicativo**: vínculo de emprego (CLT, arts. 2º e 3º; STF, Tema 1.291 em julgamento), regulamentação municipal sem proibição (Lei 12.587/2012, arts. 11-A e 11-B; Tema 967), decisões automatizadas (LGPD, art. 20) e INSS como MEI.
+- **🆘 Defesa Civil e Clima**: dever de reduzir riscos, áreas de risco, alertas e abrigos (Lei 12.608/2012), contratação emergencial (Lei 14.133/2021, art. 75, VIII), Política Nacional sobre Mudança do Clima e APP nas margens dos rios.
+- **🗝️ Núcleo de Regularização Fundiária**: moradia como direito social, Reurb-S e Reurb-E com registro gratuito (Lei 13.465/2017), usucapião especial urbana e função social da propriedade (IPTU progressivo).
+- **📮 Posto de Encomendas Internacionais**: Imposto de Importação e Remessa Conforme (Lei 14.902/2024), ICMS na importação, direito de arrependimento e produto falsificado.
+- **🧠 CAPS — Saúde Mental**: Reforma Psiquiátrica (Lei 10.216/2001), internação só com laudo e comunicação ao MP, RAPS, psicólogos nas escolas (Lei 13.935/2019) e CVV 188.
+- Missões *Cidade preparada* e *Direitos de hoje*, 10 casos novos de cidadãos e modelos 3D próprios (motos na porta, torre de alerta, marcos de lote, caixas e van, jardim de convivência).
 
 ### Eleição jogável
 

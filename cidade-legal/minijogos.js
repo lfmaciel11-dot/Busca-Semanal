@@ -2,13 +2,13 @@
 
 /* ── Conteúdo ─────────────────────────────────────────────────────────────── */
 const TEMAS_AULA_RAPIDA = [
-  { id: 'consumidor', nome: 'Direito do Consumidor', icone: '🛒', predios: ['mercado', 'procon', 'shopping', 'posto', 'banco'] },
+  { id: 'consumidor', nome: 'Direito do Consumidor', icone: '🛒', predios: ['mercado', 'procon', 'shopping', 'posto', 'banco', 'encomendas'] },
   { id: 'transito', nome: 'Trânsito e mobilidade', icone: '🚦', predios: ['terminal', 'faixaPedestre', 'radar', 'rotatoria', 'zonaAzul', 'lombada'] },
-  { id: 'estado', nome: 'Cidadania e Justiça', icone: '⚖️', predios: ['camara', 'forum', 'defensoria', 'ministerioPublico', 'portal'] },
-  { id: 'protecao', nome: 'Proteção social', icone: '🤝', predios: ['escola', 'conselhoTutelar', 'creche', 'cras', 'delegaciaMulher', 'hospital'] },
-  { id: 'ambiente', nome: 'Meio ambiente e cidade', icone: '🌳', predios: ['parque', 'ecoponto', 'esgoto', 'estacaoAgua', 'industria', 'piscinao'] },
+  { id: 'estado', nome: 'Cidadania e Justiça', icone: '⚖️', predios: ['camara', 'forum', 'defensoria', 'ministerioPublico', 'portal', 'reurb'] },
+  { id: 'protecao', nome: 'Proteção social', icone: '🤝', predios: ['escola', 'conselhoTutelar', 'creche', 'cras', 'delegaciaMulher', 'hospital', 'caps'] },
+  { id: 'ambiente', nome: 'Meio ambiente e cidade', icone: '🌳', predios: ['parque', 'defesaCivil', 'ecoponto', 'esgoto', 'estacaoAgua', 'industria', 'piscinao'] },
   { id: 'digital', nome: 'Direito Digital', icone: '💻', predios: ['dados', 'direitoDigital', 'telecom'] },
-  { id: 'trabalho', nome: 'Trabalho e empresa', icone: '👷', predios: ['fabrica', 'empresa', 'inss', 'cooperativa'] },
+  { id: 'trabalho', nome: 'Trabalho e empresa', icone: '👷', predios: ['fabrica', 'trabalhoApp', 'empresa', 'inss', 'cooperativa'] },
 ];
 const DURACAO_AULA_RAPIDA = 15 * 60; // segundos
 const QUESTOES_AULA_RAPIDA = 10;

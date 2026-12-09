@@ -33,8 +33,8 @@ EDITAVEIS = (9, 10, 11, 12)  # colunas preenchidas pelo revisor
 
 # Trechos que pedem atenção redobrada: leis recentes, regras infralegais e teses que mudam.
 ATENCAO = [
-    (r'ISS|LC 116|IBS|CBS', 'Reforma Tributária (EC 132/2023 e LC 214/2025): o ISS será substituído gradualmente pelo IBS até 2033. Avaliar nota de transição.'),
-    (r'14\.026|2033|saneamento', 'Novo Marco do Saneamento: conferir metas e prazos atualizados.'),
+    (r'\bISS\b|LC 116|\bIBS\b|\bCBS\b', 'Reforma Tributária (EC 132/2023 e LC 214/2025): o ISS será substituído gradualmente pelo IBS até 2033. Avaliar nota de transição.'),
+    (r'14\.026|\b2033\b', 'Novo Marco do Saneamento: conferir metas e prazos atualizados.'),
     (r'Contran', 'Resolução do Contran: conferir vigência e número atual.'),
     (r'13\.812|ECA, art\. 83', 'ECA, art. 83 (viagem de menores): conferir redação após a Lei 13.812/2019.'),
     (r'12\.244|14\.837', 'Bibliotecas escolares: conferir a lei que atualizou os prazos da Lei 12.244/2010.'),
@@ -45,18 +45,18 @@ ATENCAO = [
     (r'Tema 548', 'STF, Tema 548 (creche): conferir a tese fixada.'),
     (r'14\.601|Bolsa Família', 'Bolsa Família (Lei 14.601/2023): conferir compromissos e regras atuais.'),
     (r'146-A|14\.811', 'Crime de intimidação sistemática (Lei 14.811/2024): conferir penas do caput e do parágrafo único.'),
-    (r'MED\b|Devolução do Pix', 'Mecanismo Especial de Devolução do Pix: regra do Banco Central, sujeita a atualização (prazos e alcance).'),
+    (r'\bMED\b|Mecanismo Especial de Devolução', 'Mecanismo Especial de Devolução do Pix: regra do Banco Central, sujeita a atualização (prazos e alcance).'),
     (r'15\.211|ECA Digital', 'ECA Digital (Lei 15.211/2025): lei recente; conferir número, vigência e regulamentação.'),
     (r'14\.532', 'Injúria racial equiparada ao racismo (Lei 14.532/2023): conferir redação.'),
     (r'Ficha Limpa|LC 64|LC 135', 'Ficha Limpa: conferir alterações recentes na LC 64/1990 sobre contagem dos prazos de inelegibilidade.'),
     (r'23\.610|deepfake', 'Resolução TSE 23.610/2019: alterada a cada eleição; conferir artigos sobre desinformação e IA.'),
     (r'14\.994|121-A|feminicídio', 'Feminicídio como crime autônomo (Lei 14.994/2024): conferir pena e redação.'),
     (r'8\.666', 'Lei 8.666/1993 foi revogada pela Lei 14.133/2021.'),
-    (r'Remessa Conforme|15\.?000|taxa das blusinhas|14\.902', 'Compras internacionais: alíquotas e regras do Remessa Conforme mudam com frequência; conferir valores atuais.'),
-    (r'14\.297|entregador|motorista de aplicativo|PLP 12', 'Trabalho por aplicativo: tema em disputa (STF e projeto de lei); conferir estado atual.'),
+    (r'Remessa Conforme|14\.902', 'Compras internacionais: alíquotas e regras do Remessa Conforme mudam com frequência; conferir valores atuais.'),
+    (r'Tema 1\.?291|PLP 12', 'Trabalho por aplicativo: tema em disputa (STF e projeto de lei); conferir estado atual.'),
     (r'13\.465|Reurb', 'Regularização fundiária (Lei 13.465/2017): conferir regulamentação e alterações.'),
-    (r'14\.750|12\.608|Defesa Civil', 'Proteção e Defesa Civil: conferir alterações recentes da Lei 12.608/2012 (Lei 14.750/2023).'),
-    (r'10\.216|14\.819|saúde mental', 'Saúde mental: conferir política nacional e alterações recentes.'),
+    (r'12\.608|14\.750', 'Proteção e Defesa Civil: conferir alterações recentes da Lei 12.608/2012 (Lei 14.750/2023).'),
+    (r'10\.216|14\.819', 'Saúde mental: conferir política nacional e alterações recentes.'),
 ]
 
 
@@ -64,9 +64,9 @@ def atencao(item):
     alvo = f"{item['texto']} {item['base']}"
     msgs = []
     for padrao, msg in ATENCAO:
-        if re.search(padrao, alvo, re.I) and msg not in msgs:
+        if re.search(padrao, alvo) and msg not in msgs:
             msgs.append(msg)
-    return '; '.join(msgs)
+    return ' | '.join(msgs)
 
 
 def ler_existente():

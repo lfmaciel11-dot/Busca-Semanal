@@ -1706,6 +1706,114 @@ Object.assign(PREDIOS, {
 });
 
 
+// Direitos de hoje: trabalho por aplicativo, clima, moradia, compras internacionais e saúde mental
+Object.assign(PREDIOS, {
+  trabalhoApp: {
+    nome: 'Central do Trabalhador de Aplicativo', icone: '🛵', area: 'Trabalho por aplicativo', cor: '#00897B', cat: 'economia',
+    custo: 220, nivel: 2,
+    efeito: { renda: 10, manutencao: 6, pop: 0, felicidade: 5 },
+    aula: {
+      resumo: 'Motoristas e entregadores trabalham por plataformas digitais. Se eles são empregados ou autônomos ainda está em debate, mas já existem regras e direitos que valem hoje.',
+      pontos: [
+        'Para haver vínculo de emprego pela CLT é preciso trabalho de pessoa física, com pessoalidade, habitualidade, salário e subordinação (CLT, arts. 2º e 3º). Hoje, em regra, motoristas e entregadores são tratados como autônomos.',
+        'Se existe vínculo de emprego com as plataformas está em julgamento no STF (Tema 1.291 de repercussão geral), e o Congresso discute uma lei específica para os motoristas: é um tema que pode mudar.',
+        'O município pode regulamentar e fiscalizar o transporte por aplicativo, exigindo por exemplo seguro e CNH com atividade remunerada, mas não pode proibi-lo (Lei 12.587/2012, arts. 11-A e 11-B; STF, Tema 967).',
+        'Notas e bloqueios decididos só pelo algoritmo são decisões automatizadas: pela LGPD, o trabalhador pode pedir informações claras sobre os critérios e a revisão da decisão (Lei 13.709/2018, art. 20).',
+        'Contribuindo para o INSS como contribuinte individual ou MEI, o trabalhador garante aposentadoria, auxílio por incapacidade e salário-maternidade (Lei 8.212/1991, art. 12, V; LC 123/2006, art. 18-A).',
+      ],
+      pratica: 'O entregador Diego teve a conta bloqueada sem explicação depois de uma nota baixa. Ele pode pedir à plataforma os critérios da decisão automática e a sua revisão.',
+    },
+    licenca: [
+      { p: 'O município pode proibir os aplicativos de transporte?', ops: ['Sim, por lei municipal', 'Não: pode regulamentar e fiscalizar, mas proibir é inconstitucional', 'Só a polícia decide', 'Sim, se os taxistas pedirem'], c: 1, exp: 'Lei 12.587/2012, art. 11-A; STF, Tema 967.' },
+      { p: 'Para haver vínculo de emprego pela CLT é preciso, entre outros requisitos:', ops: ['Só usar um aplicativo', 'Pessoalidade, habitualidade, salário e subordinação', 'Ter carro próprio', 'Trabalhar à noite'], c: 1, exp: 'CLT, arts. 2º e 3º.' },
+      { p: 'A conta do motorista foi bloqueada por uma decisão automática do sistema. Pela LGPD, ele pode:', ops: ['Nada', 'Pedir informações sobre os critérios e a revisão da decisão automatizada', 'Apagar a plataforma', 'Receber indenização automática'], c: 1, exp: 'LGPD, art. 20.' },
+      { p: 'Como o entregador de aplicativo garante aposentadoria e auxílio se adoecer?', ops: ['Não tem como', 'Contribuindo para o INSS como contribuinte individual ou MEI', 'Só com carteira assinada', 'Pedindo à prefeitura'], c: 1, exp: 'Lei 8.212/1991, art. 12, V; LC 123/2006, art. 18-A.' },
+    ],
+  },
+  defesaCivil: {
+    nome: 'Defesa Civil e Clima', icone: '🆘', area: 'Crise climática e Defesa Civil', cor: '#EF6C00', cat: 'servicos',
+    custo: 260, nivel: 2,
+    efeito: { renda: 0, manutencao: 12, pop: 0, felicidade: 7 },
+    aula: {
+      resumo: 'Chuvas extremas, secas e ondas de calor estão mais frequentes. A Defesa Civil previne, alerta e socorre, e todos os governos têm o dever de reduzir o risco de desastres.',
+      pontos: [
+        'É dever da União, dos Estados, do Distrito Federal e dos Municípios adotar as medidas necessárias para reduzir os riscos de desastre, com a colaboração da sociedade (Lei 12.608/2012, art. 2º).',
+        'O município deve mapear as áreas de risco, fiscalizá-las e proibir novas ocupações nelas, manter a população informada e organizar abrigos e, quando preciso, a retirada preventiva dos moradores (Lei 12.608/2012, art. 8º).',
+        'Com situação de emergência ou calamidade pública, a prefeitura pode contratar com dispensa de licitação o que for urgente, por até um ano e com justificativa (Lei 14.133/2021, art. 75, VIII).',
+        'A Política Nacional sobre Mudança do Clima busca reduzir as emissões de gases de efeito estufa e adaptar as cidades aos efeitos do clima (Lei 12.187/2009).',
+        'As margens dos rios são Áreas de Preservação Permanente: a vegetação segura o solo e reduz enchentes (Lei 12.651/2012, art. 4º, I).',
+      ],
+      pratica: 'Choveu forte e o morro deu sinais de deslizamento. A Defesa Civil mandou alerta para os celulares (cadastro grátis pelo SMS 40199) e abriu abrigos: sair de casa nessa hora salva vidas.',
+    },
+    licenca: [
+      { p: 'Quem tem o dever de reduzir os riscos de desastre?', ops: ['Só a Defesa Civil do Estado', 'União, Estados, DF e Municípios, com a colaboração da sociedade', 'Só os moradores das áreas de risco', 'Ninguém: desastre é natural'], c: 1, exp: 'Lei 12.608/2012, art. 2º.' },
+      { p: 'A prefeitura pode liberar casas novas numa encosta mapeada como área de risco?', ops: ['Pode, se o dono quiser', 'Não: o município deve fiscalizar e proibir novas ocupações em áreas de risco', 'Pode, se a casa for pequena', 'Só em ano eleitoral'], c: 1, exp: 'Lei 12.608/2012, art. 8º, V.' },
+      { p: 'Depois de uma enchente com calamidade reconhecida, a prefeitura precisa de colchões e água com urgência. Ela pode:', ops: ['Esperar uma licitação de seis meses', 'Contratar com dispensa de licitação por emergência, justificando e só o necessário', 'Comprar da empresa do vice-prefeito', 'Não comprar nada'], c: 1, exp: 'Lei 14.133/2021, art. 75, VIII.' },
+    ],
+  },
+  reurb: {
+    nome: 'Núcleo de Regularização Fundiária', icone: '🗝️', area: 'Direito à moradia e regularização fundiária', cor: '#6D4C41', cat: 'moradia',
+    custo: 230, nivel: 2,
+    efeito: { renda: 6, manutencao: 8, pop: 10, felicidade: 7 },
+    aula: {
+      resumo: 'Moradia é direito social. Muitas famílias vivem em bairros informais, sem escritura; a regularização fundiária transforma essas ocupações em bairros legais, com título e infraestrutura.',
+      pontos: [
+        'A moradia é direito social (CF, art. 6º), e a política urbana deve fazer a cidade e a propriedade cumprirem sua função social (CF, art. 182).',
+        'A Regularização Fundiária Urbana (Reurb) tem duas modalidades: Reurb-S, de interesse social, para a população de baixa renda, e Reurb-E, de interesse específico, para os demais casos (Lei 13.465/2017, art. 13).',
+        'Na Reurb-S, o primeiro registro, o título e a primeira averbação da casa (até 70 m²) são isentos de custas e emolumentos no cartório (Lei 13.465/2017, art. 13, §1º).',
+        'Usucapião especial urbana: quem usa como moradia, por 5 anos, sem interrupção nem oposição, área urbana de até 250 m², e não tem outro imóvel, adquire a propriedade (CF, art. 183).',
+        'Terreno urbano abandonado só para especular pode sofrer edificação compulsória, IPTU progressivo e, por fim, desapropriação paga com títulos (CF, art. 182, §4º; Estatuto da Cidade, arts. 5º a 8º).',
+      ],
+      pratica: 'A família de Seu Antônio mora há 20 anos na Vila Esperança sem escritura. Com a Reurb-S, a prefeitura faz o projeto, leva água e esgoto e entrega o título, com registro gratuito.',
+    },
+    licenca: [
+      { p: 'A moradia, na Constituição, é:', ops: ['Um favor do governo', 'Um direito social', 'Só para quem tem escritura', 'Assunto só do mercado'], c: 1, exp: 'CF, art. 6º.' },
+      { p: 'Qual modalidade de Reurb atende a população de baixa renda?', ops: ['Reurb-E', 'Reurb-S, de interesse social', 'Reurb-L', 'Nenhuma'], c: 1, exp: 'Lei 13.465/2017, art. 13, I.' },
+      { p: 'Na usucapião especial urbana, por quanto tempo a pessoa precisa morar na área de até 250 m²?', ops: ['1 ano', '5 anos', '15 anos', '30 anos'], c: 1, exp: 'CF, art. 183.' },
+    ],
+  },
+  encomendas: {
+    nome: 'Posto de Encomendas Internacionais', icone: '📮', area: 'Compras internacionais e tributos', cor: '#F9A825', cat: 'economia',
+    custo: 180, nivel: 1,
+    efeito: { renda: 12, manutencao: 5, pop: 0, felicidade: 3 },
+    aula: {
+      resumo: 'Comprar em sites do exterior é permitido, mas a encomenda paga tributos ao entrar no país. E quem vende ao consumidor brasileiro precisa respeitar o Código de Defesa do Consumidor.',
+      pontos: [
+        'O Imposto de Importação é federal (CF, art. 153, I). Desde agosto de 2024, compras de até US$ 50 pagam 20% de imposto; de US$ 50 a US$ 3.000, 60%, com desconto de US$ 20 (Lei 14.902/2024 e regras da Receita Federal).',
+        'Os Estados também cobram ICMS na importação (CF, art. 155, §2º, IX, a).',
+        'Nos sites do programa Remessa Conforme, os tributos já aparecem no carrinho e são pagos na compra; a encomenda passa mais rápido pela alfândega. Fora dele, o imposto é cobrado quando a encomenda chega.',
+        'Na compra pela internet, o consumidor pode desistir em 7 dias, contados do recebimento, e recebe de volta tudo o que pagou (CDC, art. 49).',
+      ],
+      pratica: 'Júlia comprou um tênis num site estrangeiro do Remessa Conforme. O imposto e o ICMS já estavam no carrinho: o valor final é o que ela paga, sem taxa surpresa na entrega.',
+    },
+    licenca: [
+      { p: 'Quem cobra o Imposto de Importação?', ops: ['O município', 'A União (governo federal)', 'O Estado', 'O próprio site'], c: 1, exp: 'CF, art. 153, I.' },
+      { p: 'Comprou pela internet e se arrependeu. Quanto tempo tem para desistir?', ops: ['24 horas', '7 dias a partir do recebimento', '30 dias', 'Não pode desistir'], c: 1, exp: 'CDC, art. 49.' },
+      { p: 'Além do imposto federal, qual tributo estadual incide na importação?', ops: ['IPTU', 'ICMS', 'ISS', 'IPVA'], c: 1, exp: 'CF, art. 155, §2º, IX, a.' },
+    ],
+  },
+  caps: {
+    nome: 'CAPS — Saúde Mental', icone: '🧠', area: 'Saúde mental', cor: '#26A69A', cat: 'social',
+    custo: 250, nivel: 2,
+    efeito: { renda: 0, manutencao: 11, pop: 0, felicidade: 9 },
+    aula: {
+      resumo: 'Saúde mental é parte do direito à saúde. O CAPS (Centro de Atenção Psicossocial) atende pessoas em sofrimento psíquico perto de casa, sem isolá-las, e de graça pelo SUS.',
+      pontos: [
+        'A Lei da Reforma Psiquiátrica garante tratamento com humanidade e respeito, de preferência em serviços comunitários, e proíbe internar em instituições com características asilares (Lei 10.216/2001, arts. 2º e 4º, §3º).',
+        'A internação só acontece com laudo médico, quando os recursos fora do hospital não bastam, e pode ser voluntária, involuntária ou compulsória (por ordem judicial). A involuntária deve ser comunicada ao Ministério Público em 72 horas (Lei 10.216/2001, arts. 4º, 6º e 8º).',
+        'Os CAPS fazem parte da Rede de Atenção Psicossocial do SUS, com psicólogos, psiquiatras, enfermeiros e assistentes sociais, inclusive para crises e para problemas com álcool e drogas (Portaria GM/MS 3.088/2011).',
+        'As redes públicas de educação básica devem ter serviços de psicologia e de serviço social (Lei 13.935/2019), e existe uma Política Nacional de Prevenção da Automutilação e do Suicídio (Lei 13.819/2019).',
+      ],
+      pratica: 'Marina, 16 anos, anda muito triste e sem dormir. Ela pode procurar a UBS ou o CAPS do bairro, falar com o psicólogo da escola ou ligar 188 (CVV), de graça, a qualquer hora.',
+    },
+    licenca: [
+      { p: 'Pela Lei 10.216/2001, o tratamento em saúde mental deve ser:', ops: ['Em hospícios fechados, longe da família', 'Humanizado e, de preferência, em serviços comunitários perto de casa', 'Só para quem pode pagar', 'Só com ordem judicial'], c: 1, exp: 'Lei 10.216/2001, arts. 2º e 4º.' },
+      { p: 'A internação psiquiátrica involuntária deve ser comunicada a quem em até 72 horas?', ops: ['À escola', 'Ao Ministério Público', 'À imprensa', 'Aos vizinhos'], c: 1, exp: 'Lei 10.216/2001, art. 8º, §1º.' },
+      { p: 'Qual telefone atende de graça, 24 horas, quem precisa de apoio emocional?', ops: ['190', '188 (CVV)', '193', '0800 da prefeitura'], c: 1, exp: 'O CVV atende pelo 188 em parceria com o Ministério da Saúde.' },
+    ],
+  },
+});
+
 const CATEGORIAS = [
   { id: 'todos', nome: 'Todos', icone: '✨' },
   { id: 'moradia', nome: 'Moradia', icone: '🏠' },
@@ -1777,6 +1885,8 @@ const MISSOES = [
   { id: 'm22', texto: 'Rede de proteção: Delegacia da Mulher, Conselho Tutelar, CRAS e Creche', ok: s => ['delegaciaMulher', 'conselhoTutelar', 'cras', 'creche'].every(k => conta(s, k) >= 1), xp: 45, din: 260 },
   { id: 'm23', texto: 'Justiça para todos: Defensoria Pública, Ministério Público e Procon', ok: s => ['defensoria', 'ministerioPublico', 'procon'].every(k => conta(s, k) >= 1), xp: 45, din: 260 },
   { id: 'm24', texto: 'Cidade segura e saudável: Hospital e UPA 24h e Delegacia de Crimes Cibernéticos', ok: s => ['hospital', 'direitoDigital'].every(k => conta(s, k) >= 1), xp: 50, din: 300 },
+  { id: 'm25', texto: 'Cidade preparada: Defesa Civil e Clima e Núcleo de Regularização Fundiária', ok: s => ['defesaCivil', 'reurb'].every(k => conta(s, k) >= 1), xp: 50, din: 300 },
+  { id: 'm26', texto: 'Direitos de hoje: Central do Trabalhador de Aplicativo, Posto de Encomendas Internacionais e CAPS', ok: s => ['trabalhoApp', 'encomendas', 'caps'].every(k => conta(s, k) >= 1), xp: 55, din: 320 },
   { id: 'm11', texto: 'Compre todos os bairros da cidade', ok: s => BAIRROS.every(b => (s.bairros || {})[b.id]), xp: 120, din: 0 },
 ];
 
@@ -2747,4 +2857,48 @@ CASOS.push(
     texto: 'Meu ex-namorado espalhou uma foto íntima minha no grupo da escola. O que posso fazer?',
     ops: ['Nada, ela mandou a foto para ele', 'É crime: ela pode registrar ocorrência e pedir a remoção às plataformas', 'Só mudar de escola'], c: 1,
     exp: 'Divulgar cena íntima sem consentimento é crime, e a plataforma que não remove o conteúdo após notificação da vítima responde junto.', base: 'CP, art. 218-C; Marco Civil da Internet, art. 21' },
+);
+
+// Direitos de hoje: trabalho por aplicativo, clima, moradia, compras internacionais e saúde mental
+CASOS.push(
+  { predio: 'trabalhoApp', titulo: 'A queda na entrega', quem: '🛵 Entregador Wesley',
+    texto: 'Caí da moto fazendo uma entrega e vou ficar três meses parado. Eu pago o INSS como MEI. Tenho algum direito?',
+    ops: ['Nenhum: ele é autônomo', 'Sim: como segurado do INSS, ele pode receber auxílio por incapacidade temporária, e em caso de acidente não há carência', 'Só se a plataforma quiser pagar'], c: 1,
+    exp: 'O MEI contribui para a Previdência e é segurado. Se o afastamento passar de 15 dias, pode receber o auxílio por incapacidade temporária; quando a causa é acidente de qualquer natureza, não se exige carência.', base: 'Lei 8.213/1991, arts. 26, II, e 59' },
+  { predio: 'trabalhoApp', titulo: 'Proibir os aplicativos?', quem: '🚕 Sindicato dos Taxistas',
+    texto: 'Prefeito(a), os aplicativos estão acabando com os táxis. Assine um decreto proibindo motoristas de aplicativo na cidade!',
+    ops: ['Assinar o decreto', 'Não proibir: o município pode regulamentar e fiscalizar, exigindo cadastro, seguro e CNH com atividade remunerada, mas proibir é inconstitucional', 'Mandar a guarda apreender os carros'], c: 1,
+    exp: 'O STF decidiu que proibir ou restringir desproporcionalmente o transporte por aplicativo viola a livre iniciativa e a livre concorrência. O município regulamenta e fiscaliza.', base: 'Lei 12.587/2012, arts. 11-A e 11-B; STF, Tema 967' },
+  { predio: 'defesaCivil', titulo: 'O alerta de chuva', quem: '🧑‍🚒 Coordenador da Defesa Civil',
+    texto: 'O radar prevê 150 mm de chuva esta noite. Há 40 famílias na encosta da Vila Norte, área de alto risco. O que fazemos?',
+    ops: ['Esperar para ver se chove mesmo', 'Emitir alerta, abrir abrigos e organizar a saída preventiva das famílias da área de risco', 'Pedir que a imprensa não fale da chuva para não assustar'], c: 1,
+    exp: 'Cabe ao município informar a população, organizar abrigos e promover, quando necessário, a intervenção preventiva e a evacuação das áreas de alto risco.', base: 'Lei 12.608/2012, art. 8º' },
+  { predio: 'defesaCivil', titulo: 'O galpão na beira do rio', quem: '👔 Empresário Valdir',
+    texto: 'Quero aterrar a margem do rio para construir um galpão. O terreno é meu! A prefeitura pode impedir?',
+    ops: ['Não: o terreno é dele', 'Pode: a margem do rio é Área de Preservação Permanente, que protege contra enchentes e, em regra, não pode ser ocupada', 'Só se ele não plantar árvores'], c: 1,
+    exp: 'As faixas marginais dos rios são APPs (no mínimo 30 metros para rios com menos de 10 metros de largura). Em áreas urbanas consolidadas, lei municipal pode definir outra faixa, ouvidos os conselhos de meio ambiente.', base: 'Lei 12.651/2012, art. 4º, I e §10 (Lei 14.285/2021)' },
+  { predio: 'reurb', titulo: 'A escritura da Vila Esperança', quem: '👴 Seu Antônio',
+    texto: 'Moramos aqui há 20 anos, mas ninguém tem escritura. Disseram que regularizar custa caro no cartório. É verdade?',
+    ops: ['É: cada família paga tudo sozinha', 'Na Reurb de interesse social, o primeiro registro e o título são isentos de custas e emolumentos no cartório', 'Só quem tem advogado consegue'], c: 1,
+    exp: 'A Reurb-S é feita para a população de baixa renda: o município conduz o processo e os principais atos de registro são gratuitos.', base: 'Lei 13.465/2017, arts. 13 e 13, §1º' },
+  { predio: 'reurb', titulo: 'O terreno vazio no centro', quem: '🏗️ Urbanista Lara',
+    texto: 'Há um terreno enorme no centro abandonado há 15 anos, só esperando valorizar, enquanto falta moradia. A prefeitura pode fazer algo?',
+    ops: ['Nada: o dono faz o que quiser', 'Sim: com previsão no Plano Diretor e lei específica, pode exigir que o dono construa, cobrar IPTU progressivo e, por fim, desapropriar pagando com títulos', 'Pode tomar o terreno amanhã, sem pagar nada'], c: 1,
+    exp: 'A propriedade urbana deve cumprir sua função social. A Constituição prevê, em sequência, parcelamento ou edificação compulsórios, IPTU progressivo no tempo e desapropriação com pagamento em títulos da dívida pública.', base: 'CF, art. 182, §4º; Lei 10.257/2001, arts. 5º a 8º' },
+  { predio: 'encomendas', titulo: 'A taxa na chegada', quem: '👧 Júlia',
+    texto: 'Comprei um fone num site estrangeiro que não é do Remessa Conforme. Agora chegou uma cobrança de imposto para liberar a encomenda. É golpe?',
+    ops: ['É sempre golpe: basta ignorar', 'Pode ser cobrança verdadeira, porque fora do programa o imposto é pago na chegada; mas confira só pelo site ou aplicativo oficial dos Correios, pois há golpes com mensagens falsas', 'Basta não pagar que a encomenda chega igual'], c: 1,
+    exp: 'Fora do Remessa Conforme, o Imposto de Importação e o ICMS são cobrados quando a encomenda chega ao país. Golpistas imitam essas mensagens: nunca pague por links recebidos por SMS ou WhatsApp.', base: 'CF, art. 153, I; Lei 14.902/2024' },
+  { predio: 'encomendas', titulo: 'O tênis falsificado', quem: '🧑 Rafael',
+    texto: 'Comprei um tênis "de marca" muito barato num site com página em português, que vende para o Brasil. Veio falsificado. Tenho algum direito?',
+    ops: ['Nenhum: comprou do exterior', 'Sim: quem vende ao consumidor brasileiro deve respeitar o CDC; ele pode reclamar do vício e da publicidade enganosa e, em 7 dias, desistir da compra', 'Só se o site aceitar'], c: 1,
+    exp: 'O CDC protege o consumidor contra produtos com vício e publicidade enganosa. Na compra a distância, há ainda o direito de arrependimento em 7 dias. O Procon e o consumidor.gov.br ajudam a reclamar.', base: 'CDC, arts. 18, 37 e 49' },
+  { predio: 'caps', titulo: 'Internar para sempre?', quem: '👨 Sr. Jorge',
+    texto: 'Meu filho está em crise. Quero interná-lo numa clínica afastada, para sempre, para ele não dar mais trabalho. Posso?',
+    ops: ['Pode: a família decide', 'Não: a internação depende de laudo médico, só ocorre quando o tratamento fora do hospital não basta e busca a volta à vida em sociedade; o CAPS pode acolher na crise', 'Pode, se pagar a clínica'], c: 1,
+    exp: 'A Lei da Reforma Psiquiátrica protege a pessoa com transtorno mental: internação é exceção, exige laudo e tem como finalidade a reinserção social. Instituições asilares são proibidas.', base: 'Lei 10.216/2001, arts. 4º e 6º' },
+  { predio: 'caps', titulo: 'Psicólogo na escola', quem: '👩‍🏫 Diretora Márcia',
+    texto: 'Muitos alunos estão com crises de ansiedade. A rede municipal é obrigada a ter psicólogos atendendo as escolas?',
+    ops: ['Não: isso é luxo', 'Sim: a lei prevê serviços de psicologia e de serviço social nas redes públicas de educação básica', 'Só as escolas particulares'], c: 1,
+    exp: 'Equipes com psicólogos e assistentes sociais devem atuar com as escolas públicas para melhorar a aprendizagem e as relações na comunidade escolar.', base: 'Lei 13.935/2019' },
 );
