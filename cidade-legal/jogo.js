@@ -563,7 +563,7 @@ function abrirBairro(b) {
 
 function renderMissoes() {
   const feitas = MISSOES.filter(m => s.missoesFeitas[m.id]).length;
-  let h = extraSeguro(window.htmlTarefaTurma) + extraSeguro(window.htmlHistoria) + (certificadosDisponiveisSeguro() ? extraSeguro(window.htmlCertificados) : '') + htmlIndicadores() + htmlDesafios() + `<h3>🎯 Missões</h3><div class="progresso-missoes"><div style="width:${feitas / MISSOES.length * 100}%"></div><span>${feitas}/${MISSOES.length} missões</span></div><ul class="lista-missoes">`;
+  let h = extraSeguro(window.htmlTarefaTurma) + extraSeguro(window.htmlHistoria) + extraSeguro(window.htmlMinijogos) + (certificadosDisponiveisSeguro() ? extraSeguro(window.htmlCertificados) : '') + htmlIndicadores() + htmlDesafios() + `<h3>🎯 Missões</h3><div class="progresso-missoes"><div style="width:${feitas / MISSOES.length * 100}%"></div><span>${feitas}/${MISSOES.length} missões</span></div><ul class="lista-missoes">`;
   let proxima = true;
   MISSOES.forEach(m => {
     const feita = s.missoesFeitas[m.id];
@@ -1499,14 +1499,17 @@ function boasVindas() {
     <label class="campo">Nome da sua cidade<input id="m-nome" maxlength="30" value="Cidade Legal"></label>
     ${typeof htmlEscolhaTrilha === 'function' ? `<p class="rotulo-campo">Sua trilha de estudo</p>${htmlEscolhaTrilha('medio')}
       <label class="opcao-acess"><input type="checkbox" id="m-historia" checked><span><b>📖 Jogar o modo campanha</b><small>A história da cidade em capítulos, com objetivos e recompensas. Dá para sair quando quiser.</small></span></label>` : ''}
-    <div class="botoes"><button class="btn primario grande" id="m-comecar">Começar mandato ▶</button></div>`, cx => {
-    cx.querySelector('#m-comecar').onclick = () => {
+    <div class="botoes">${typeof abrirAulaRapida === 'function' ? '<button class="btn grande" id="m-rapida" title="Um tema, uma aula-relâmpago e 10 perguntas contra o relógio">⚡ Aula rápida (15 min)</button>' : ''}<button class="btn primario grande" id="m-comecar">Começar mandato ▶</button></div>`, cx => {
+    const rapida = cx.querySelector('#m-rapida');
+    if (rapida) rapida.onclick = () => { const h = cx.querySelector('#m-historia'); if (h) h.checked = false; cx.querySelector('#m-comecar').onclick(true); };
+    cx.querySelector('#m-comecar').onclick = aulaRapida => {
       s.nome = cx.querySelector('#m-nome').value.trim() || 'Cidade Legal';
       const tr = cx.querySelector('input[name="trilha"]:checked'); if (tr) s.trilha = tr.value;
       const hist = cx.querySelector('#m-historia'); if (hist && hist.checked) s.historia = { cap: 0, feitos: [], ativo: true };
       registrar(`🏛️ Fundação de <b>${esc(s.nome)}</b>. A Prefeitura abre as portas — clique nela para a primeira aula.`);
       fecharModal(); confete(60); som('nivel'); render();
-      if (typeof iniciarGuia === 'function' && !guiaJaVisto()) setTimeout(iniciarGuia, 900); // primeiro acesso: tour guiado
+      if (aulaRapida === true) setTimeout(abrirAulaRapida, 500);
+      else if (typeof iniciarGuia === 'function' && !guiaJaVisto()) setTimeout(iniciarGuia, 900); // primeiro acesso: tour guiado
       else if (s.historia && s.historia.ativo) setTimeout(() => abrirCapitulo(true), 900);
     };
   });
