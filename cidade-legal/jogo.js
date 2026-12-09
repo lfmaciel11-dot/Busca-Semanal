@@ -563,7 +563,7 @@ function abrirBairro(b) {
 
 function renderMissoes() {
   const feitas = MISSOES.filter(m => s.missoesFeitas[m.id]).length;
-  let h = extraSeguro(window.htmlHistoria) + htmlIndicadores() + htmlDesafios() + `<h3>🎯 Missões</h3><div class="progresso-missoes"><div style="width:${feitas / MISSOES.length * 100}%"></div><span>${feitas}/${MISSOES.length} missões</span></div><ul class="lista-missoes">`;
+  let h = extraSeguro(window.htmlTarefaTurma) + extraSeguro(window.htmlHistoria) + (certificadosDisponiveisSeguro() ? extraSeguro(window.htmlCertificados) : '') + htmlIndicadores() + htmlDesafios() + `<h3>🎯 Missões</h3><div class="progresso-missoes"><div style="width:${feitas / MISSOES.length * 100}%"></div><span>${feitas}/${MISSOES.length} missões</span></div><ul class="lista-missoes">`;
   let proxima = true;
   MISSOES.forEach(m => {
     const feita = s.missoesFeitas[m.id];
@@ -642,6 +642,7 @@ function abrirAula(tipo, comProva) {
 }
 
 // partes opcionais da tela (glossário, campanha, revisão): se uma falhar, o resto do jogo continua
+const certificadosDisponiveisSeguro = () => { try { return typeof certificadosDisponiveis === 'function' && certificadosDisponiveis().length > 0; } catch (e) { return false; } };
 function extraSeguro(fn, ...a) { try { return typeof fn === 'function' ? fn(...a) : ''; } catch (e) { console.warn(e); return ''; } }
 function htmlOpcoes(ordem, chave, certa) { // com a resposta certa, a trilha Fundamental ganha o botão de dica
   const letras = 'ABCD';
@@ -1395,6 +1396,9 @@ function abrirProfessor() {
     </tbody></table></div>` : '<p class="nota">Ainda não há respostas. As provas de licença, os casos dos cidadãos e os projetos de lei entram aqui automaticamente.</p>'}
     ${htmlMedalhas()}
     ${atencao.length ? `<p class="pratica"><b>📌 Para revisar:</b> ${atencao.map(l => esc(l.area)).join(', ')}.</p>` : ''}
+    ${extraSeguro(window.htmlTurmaOnline)}
+    ${extraSeguro(window.htmlCertificados)}
+    ${s.erros && Object.keys(s.erros).length ? `<details class="minhas-erradas"><summary>❌ As questões que você mais errou</summary>${extraSeguro(window.htmlMaisErradas, s.erros, 'Para revisar', 5)}</details>` : ''}
     ${typeof htmlReportesProfessor === 'function' ? htmlReportesProfessor() : ''}
     <div class="botoes">
       <button class="btn" id="m-entrega">📤 Código de entrega</button>
@@ -1412,6 +1416,7 @@ function abrirProfessor() {
     cx.querySelector('#m-entrega').onclick = () => copiarTexto(codigoEntrega(), cx.querySelector('#m-texto'), 'Código de entrega copiado! Envie ao professor, que cola no Painel da turma.');
     cx.querySelector('#m-turma-painel').onclick = abrirPainelTurma;
     cx.querySelector('#m-competicao').onclick = abrirCompeticao;
+    extraSeguro(window.ligarTurmaOnline, cx);
     cx.querySelector('#m-csv').onclick = () => baixarArquivo(`desempenho-${(s.aluno || 'aluno').replace(/\s+/g, '-').toLowerCase()}.csv`, '﻿' + relatorioCSV(), 'text/csv');
   });
 }

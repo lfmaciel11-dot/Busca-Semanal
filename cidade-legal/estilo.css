@@ -355,7 +355,7 @@ textarea { font: inherit; width: 100%; padding: 8px 10px; border-radius: 12px; b
 .como-jogar li { display: flex; gap: 12px; align-items: center; background: var(--panel2); padding: 8px 12px; border-radius: 14px; }
 .como-jogar li > span { font-size: 26px; }
 .campo { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 14px; }
-.campo input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--bg); color: var(--ink); }
+.campo input, .campo select { font: inherit; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--border); background: var(--bg); color: var(--ink); }
 
 /* ── Efeitos ────────────────────────────────────────────────────────────── */
 .toast {
@@ -727,4 +727,39 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
 @media (max-width: 760px) {
   .app .chip-historia { bottom: calc(var(--painel-h) + 74px); max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: bottom .35s; }
   .app.painel-fechado .chip-historia { bottom: 114px; }
+}
+
+/* ── Turma online, tarefas e certificado ── */
+.cartao-turma { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--panel2); font-size: 14px; }
+.cartao-turma p { margin: 4px 0 8px; }
+.cartao-turma hr { border: 0; border-top: 1px solid rgba(128,128,128,.25); margin: 10px 0; }
+.botoes-linha { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.codigo-turma { font-family: ui-monospace, Menlo, monospace; letter-spacing: .12em; font-size: 1.05em; color: #7B40E8; }
+.lista-turmas { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.lista-turmas li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel2); }
+.lista-turmas small { display: block; color: var(--muted); }
+.mais-erradas { padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.mais-erradas small { display: block; color: var(--muted); }
+.minhas-erradas { margin: 8px 0; font-size: 14px; }
+.minhas-erradas summary { cursor: pointer; font-weight: 700; }
+.tarefa-turma.feita { background: rgba(46,160,67,.12); border-color: rgba(46,160,67,.4); }
+.tarefa-turma small { color: var(--muted); }
+.certificado-pronto { background: linear-gradient(135deg, rgba(123,64,232,.18), rgba(255,193,7,.16)); border-color: rgba(123,64,232,.4); }
+.tabela-desempenho td small { display: block; color: var(--muted); font-size: 11px; }
+.certificado { position: relative; margin: 10px 0; padding: 22px 20px 16px; border-radius: 6px; text-align: center; color: #241a3a; background: #FFFDF6;
+  border: 3px double #7B40E8; box-shadow: inset 0 0 0 8px #FFFDF6, inset 0 0 0 10px rgba(123,64,232,.35); font-size: 14px; line-height: 1.45; }
+.certificado p { margin: 6px 0; }
+.cert-logo { height: 38px; margin-bottom: 4px; }
+.cert-sobre { text-transform: uppercase; letter-spacing: .18em; font-size: 12px; color: #7B40E8; font-weight: 700; }
+.cert-nome { font-family: Fredoka, Nunito, sans-serif; font-size: 26px; margin: 4px 0 8px; color: #241a3a; border-bottom: 1px solid rgba(123,64,232,.4); display: inline-block; padding: 0 16px 4px; }
+.cert-areas { font-size: 12px; color: #5a4e70; }
+.cert-rodape { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 14px; font-size: 12px; color: #5a4e70; }
+.cert-aviso { display: block; margin-top: 8px; color: #7d7390; font-size: 10.5px; }
+#folha-impressao { display: none; }
+@media print {
+  body.imprimindo > *:not(#folha-impressao) { display: none !important; }
+  body.imprimindo #folha-impressao { display: block !important; padding: 10mm; }
+  body.imprimindo .certificado { font-size: 16px; padding: 40px; }
+  body.imprimindo .cert-nome { font-size: 34px; }
+  @page { size: A4 landscape; margin: 10mm; }
 }
