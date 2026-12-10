@@ -8233,7 +8233,7 @@ const Cena = (() => {
   const enfeites = {};     // lote → árvore decorativa
   const baloes = {};       // lote → sprite ❗
   const brotando = {};     // lote → instante da construção
-  const carros = [], nuvens = [], postes = [];
+  const carros = [], nuvens = [], postes = [], luzesRua = [];
   const animados = []; // funções (t) chamadas a cada quadro: espuma, cachoeira, brilho das luzes
   let fantasma = null, fantasmaTipo = null, hover = -1, cursor = -1;
   let moverPorTeclado = () => {};
@@ -8267,7 +8267,7 @@ const Cena = (() => {
   function garantirTexPoca() {
     if (!texPoca) {
       texPoca = canvasTex(128, 128, (ctx) => { const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); });
-      matPoca.map = texPoca; matPoca.needsUpdate = true;
+      matPoca.map = texPoca; matPoca.needsUpdate = true; matHalo.map = texPoca; matHalo.needsUpdate = true;
       PECAS.facho.map = texPoca; PECAS.facho.needsUpdate = true;
     }
   }
@@ -8472,6 +8472,30 @@ const Cena = (() => {
     malha(new THREE.BoxGeometry(w, h, d), typeof material === 'string' ? mat(material) : material, x, y + h / 2, z);
   const cilindro = (rt, rb, h, cor, x = 0, y = 0, z = 0, seg = 16) =>
     malha(new THREE.CylinderGeometry(rt, rb, h, seg), typeof cor === 'string' ? mat(cor) : cor, x, y + h / 2, z);
+  /* ── Iluminação pública: poste com braço, lâmpada LED, halo e poça de luz ── */
+  const matLampada = new THREE.MeshStandardMaterial({ color: '#FFF6D0', emissive: '#FFD9A0', emissiveIntensity: 0 });
+  matLampada.userData = { farol: true, poste: true }; materiaisNoturnos.push(matLampada);
+  const matHalo = new THREE.SpriteMaterial({ color: '#FFD49A', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const cabecasPoste = []; // marca o ponto de cada lâmpada: as luzes reais vão para as mais próximas da câmera
+  function montarPoste(x, z, ax, az, esc = 1) { // (ax, az): sentido do braço, para dentro da pista
+    garantirTexPoca();
+    const metal = mat('#5B6470', { metalness: .5, roughness: .45 });
+    const g = new THREE.Group();
+    g.add(cilindro(.026, .03, .04, '#7A808A', 0, 0, 0, 8));            // base
+    g.add(cilindro(.011, .017, .6, metal, 0, .02, 0, 8));             // coluna
+    const braco = new THREE.Group(); braco.rotation.y = Math.atan2(-az, ax);
+    const curva = new THREE.Mesh(new THREE.TorusGeometry(.06, .007, 6, 10, Math.PI / 2), metal);
+    curva.position.set(.06, .62, 0); curva.rotation.z = Math.PI / 2; braco.add(curva);
+    braco.add(caixa(.16, .012, .012, metal, .14, .676, 0));
+    braco.add(caixa(.11, .02, .05, mat('#3A414B', { metalness: .4, roughness: .5 }), .25, .665, 0)); // luminária
+    const led = caixa(.09, .004, .036, matLampada, .25, .661, 0); led.castShadow = false; braco.add(led);
+    const halo = new THREE.Sprite(matHalo); halo.position.set(.25, .64, 0); halo.scale.setScalar(.27); halo.raycast = () => {}; halo.renderOrder = 6; braco.add(halo);
+    const cabeca = new THREE.Object3D(); cabeca.position.set(.25, .6, 0); braco.add(cabeca); cabecasPoste.push(cabeca);
+    braco.add(pocaDeLuz(.52, .22, .014, 0));
+    g.add(braco);
+    g.position.set(x, 0, z); g.scale.setScalar(esc);
+    return g;
+  }
   // Junta várias geometrias numa só, com cor por vértice: um objeto para desenhar em vez de dezenas
   const Mx = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
     new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -9239,6 +9263,10 @@ const Cena = (() => {
           const [dx, dz] = DIRV[d];
           g.add(caixa(dx ? .16 : 1, .02, dz ? .16 : 1, matPiso(), dx * .42, 0, dz * .42));
         });
+        else if (i >= 0 && (Math.floor(i / LARGURA) + i % LARGURA) % 2 === 0) { // poste em lotes alternados da rua reta
+          const lado = Math.floor(i / LARGURA) % 2 ? 1 : -1, emX = con.includes(1); // rua leste-oeste: poste na borda norte/sul
+          g.add(montarPoste(emX ? 0 : .45 * lado, emX ? .45 * lado : 0, emX ? 0 : -lado, emX ? -lado : 0, .85));
+        }
       }
       if (i >= 0) { const av = lotesAvenida(); con.forEach(d => {
         const j = vizinhoNa(i, d); if (j < 0 || !av.has(j)) return;
@@ -11297,28 +11325,13 @@ const Cena = (() => {
       scene.add(g);
     });
 
-    // postes de luz ao longo das avenidas
-    const lampada = new THREE.MeshStandardMaterial({ color: '#FFF6D0', emissive: '#FFD27A', emissiveIntensity: 0 });
-    materiaisNoturnos.push(lampada); lampada.userData = { farol: true, poste: true };
-    const metal = mat('#5B6470', { metalness: .5, roughness: .45 });
-    const poste = (x, z, ax, az) => { // (ax, az): sentido do braço, para dentro da pista
-      const g = new THREE.Group();
-      g.add(cilindro(.026, .03, .04, '#7A808A', 0, 0, 0, 8));            // base
-      g.add(cilindro(.011, .017, .6, metal, 0, .02, 0, 8));             // coluna
-      const braco = new THREE.Group(); braco.rotation.y = Math.atan2(-az, ax);
-      const curva = new THREE.Mesh(new THREE.TorusGeometry(.06, .007, 6, 10, Math.PI / 2), metal);
-      curva.position.set(.06, .62, 0); curva.rotation.z = Math.PI / 2; braco.add(curva);
-      braco.add(caixa(.16, .012, .012, metal, .14, .676, 0));
-      braco.add(caixa(.11, .02, .05, mat('#3A414B', { metalness: .4, roughness: .5 }), .25, .665, 0)); // luminária
-      const led = caixa(.09, .004, .036, lampada, .25, .661, 0); led.castShadow = false; braco.add(led);
-      braco.add(pocaDeLuz(.42, .24, .012, 0));
-      g.add(braco);
-      g.position.set(x, 0, z); scene.add(g); postes.push(g);
-    };
+    // postes de luz ao longo das avenidas: um a cada dois lotes, alternando as calçadas
     ['h', 'v'].forEach(e => caminhoAvenida(e).forEach((i, k) => {
       const d = ligacoesAvenida(i), horizontal = d.includes(1) && d.includes(3), vertical = d.includes(0) && d.includes(2);
-      if (k % 3 !== 1 || s.mapa[i].tipo === 'ponte' || horizontal === vertical) return; // só em trecho reto
-      poste(posX(i % LARGURA) + (vertical ? .46 : 0), posZ(Math.floor(i / LARGURA)) - (horizontal ? .46 : 0), vertical ? -1 : 0, horizontal ? 1 : 0);
+      if (k % 2 !== 1 || s.mapa[i].tipo === 'ponte' || horizontal === vertical) return; // só em trecho reto
+      const lado = (k >> 1) % 2 ? -1 : 1;
+      const g = montarPoste(posX(i % LARGURA) + (vertical ? .46 * lado : 0), posZ(Math.floor(i / LARGURA)) - (horizontal ? .46 * lado : 0), vertical ? -lado : 0, horizontal ? lado : 0);
+      scene.add(g); postes.push(g);
     }));
 
     // plano invisível para descobrir o lote clicado
@@ -12394,9 +12407,12 @@ const Cena = (() => {
     estrelas.material.opacity = 1 - dia;
     const iluminada = conta(s, 'iluminacao') > 0; // sem iluminação pública, os postes ficam quase apagados
     basicosDia.forEach(m => m.color.copy(m.userData.base).multiplyScalar(.18 + .82 * dia));
-    luzesAgora = luzes; matPoca.opacity = luzes * (iluminada ? .5 : .04);
+    const falha = !iluminada && Math.sin(performance.now() / 90) > .93; // lâmpada velha piscando
+    luzesAgora = luzes; matPoca.opacity = luzes * (iluminada ? .72 : falha ? .2 : .03);
+    matHalo.opacity = luzes * (iluminada ? .85 : falha ? .35 : .05);
+    luzesRua.forEach(l => { l.intensity = l.userData.ativa ? luzes * (iluminada ? 1.7 : 0) : 0; });
     PECAS.lanterna.emissiveIntensity = .15 + luzes * 1.6; PECAS.facho.opacity = luzes * .32;
-    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 1.8 : .15) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
+    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 2.4 : falha ? 1 : .12) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
     nuvens.forEach(n => n.children.forEach(b => { b.material.color.copy(lerpCor('#3A4763', '#FFFFFF', dia)).lerp(new THREE.Color('#FFC59A'), crep * .5); b.material.opacity = .3 + .65 * dia; if (nublado) b.material.color.lerp(new THREE.Color('#6B7380'), .6); }));
     return luzes;
   }
@@ -12900,6 +12916,14 @@ const Cena = (() => {
     camera.position.copy(controls.target).add(off);
   }
 
+  // as 4 luzes reais iluminam fachadas, pessoas e carros perto dos postes mais próximos do centro da tela
+  const naCena = o => { while (o.parent) o = o.parent; return o === scene; };
+  function posicionarLuzesRua() {
+    for (let k = cabecasPoste.length - 1; k >= 0; k--) if (!naCena(cabecasPoste[k])) cabecasPoste.splice(k, 1);
+    const alvo = controls ? controls.target : new THREE.Vector3(), v = new THREE.Vector3();
+    const perto = luzesAgora > .05 ? cabecasPoste.map(c => { const p = c.getWorldPosition(new THREE.Vector3()); return [p.distanceToSquared(v.copy(alvo).setY(p.y)), p]; }).sort((a, b) => a[0] - b[0]).slice(0, luzesRua.length) : [];
+    luzesRua.forEach((l, k) => { l.userData.ativa = !!perto[k]; if (perto[k]) l.position.copy(perto[k][1]); });
+  }
   function quadro(agora) {
     requestAnimationFrame(quadro);
     const dtReal = Math.min(1, Math.max(0, (agora - ultimo) / 1000)); // o relógio (e a arrecadação) seguem o tempo real, mesmo com poucos quadros por segundo
@@ -12919,6 +12943,7 @@ const Cena = (() => {
       diaParado = 0; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: -1 } }));
     }
     const luzes = aplicarHora(hora);
+    if (agora > (luzesRua.checar || 0)) { luzesRua.checar = agora + 500; posicionarLuzesRua(); }
     atualizarAmbiente();
     const hh = Math.floor(hora), mm = Math.floor((hora % 1) * 60);
     const rushAgora = (hora >= 7 && hora < 9) || (hora >= 17 && hora < 19);
@@ -13133,6 +13158,7 @@ const Cena = (() => {
     camera.position.copy(VISTA.pos);
 
     hemi = new THREE.HemisphereLight('#DFF2FF', '#6A8F4E', .65); scene.add(hemi);
+    for (let k = 0; k < 4; k++) { const l = new THREE.PointLight('#FFC98A', 0, 2.4, 1.6); l.userData.ativa = false; luzesRua.push(l); scene.add(l); }
     lua = new THREE.DirectionalLight('#9DB7FF', .3); scene.add(lua);
     sol = new THREE.DirectionalLight('#FFF4E0', 1.05);
     sol.position.set(10, 18, 8); sol.castShadow = true;

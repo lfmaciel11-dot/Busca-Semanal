@@ -74,7 +74,7 @@ Tudo em `cidade-viva.js`:
 - **🏘️ Bairros que crescem**: com a cidade feliz e sem faltar serviços, as moradias sobem de nível sozinhas.
 - **🔁 Revisão espaçada**: o que foi errado volta como pergunta semanas depois, até fixar.
 - **🚨 Ocorrências**: incêndios e acidentes aparecem no mapa, com fogo e fumaça, carros batidos e triângulo de sinalização. Com Bombeiros, posto de saúde ou delegacia, o socorro chega de sirene ligada, os outros carros abrem a faixa da esquerda (CTB, art. 29, VII) e o veículo de emergência passa no vermelho. Sem eles, há prejuízo. Cada ocorrência traz uma pergunta (Lei Kiss, omissão de socorro, CTB arts. 46, 176, 178, 304 e 305).
-- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes ficam quase apagados.
+- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes ficam quase apagados e piscam (lâmpada velha).
 - **🗺️ Minimapa** clicável e **🖼️ cartão-postal** da cidade.
 - **🔊 Sons ambientes**: trânsito (mais forte no rush e de perto), chuva, pássaros de dia, sirene nas emergências e o bipe do semáforo sonoro.
 - **👩‍🏫 Turma** (Modo professor): o aluno copia um **código de entrega**; o professor cola os códigos no **Painel da turma** (ranking, medalhas e áreas que a turma mais erra). Na **Competição**, todos digitam a mesma semente e começam com a mesma cidade.
@@ -375,7 +375,7 @@ O progresso fica salvo no navegador (localStorage).
 - **Cachoeira:** ao norte, onde o rio entra na cidade — morro com poço no alto, queda d'água animada, paredão de pedras, espuma e névoa.
 - **Lagoas:** contorno orgânico, praia, taboas, vitórias-régias com flores e patos.
 - **Ruas:** meio-fio com volume, bocas de lobo, tampas de bueiro, trilhas de pneu, manchas de óleo, rachaduras e remendos.
-- **Iluminação:** postes das avenidas com braço e luminária LED; postes coloniais nas praças; à noite, poças de luz no chão.
+- **Iluminação:** postes com braço e luminária LED a cada dois lotes nas avenidas (alternando as calçadas) e também nas ruas locais retas; postes coloniais nas praças; à noite, halo em volta das lâmpadas, poças de luz no chão e quatro luzes reais que acompanham a câmera e iluminam fachadas, pessoas e carros perto dos postes.
 - **Semáforos:** braço sobre a faixa, placa de contraste, palas e brilho da luz acesa.
 - **Carros:** para-choques, placas, lanternas que acendem e luz dos faróis no asfalto à noite.
 - **Pessoas e árvores:** sapatos, saias, penteados variados; copas mais cheias com galhos, pinheiros em quatro camadas e palmeiras.
