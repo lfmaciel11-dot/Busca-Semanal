@@ -365,5 +365,16 @@ O progresso fica salvo no navegador (localStorage).
 - **Rodoviária:** terminal com abóbada, marquise, plataforma coberta, vagas inclinadas com três ônibus e relógio.
 - **Aeroporto:** pista com balizas que acendem à noite, terminal envidraçado, ponte de embarque, avião de linha, torre de controle e biruta.
 
+### Casas, lojas e prédios
+- **Fachada para a rua:** casas, lojas, prédios e serviços viram a frente para a rua vizinha, de preferência a avenida. Sem rua ao lado, as casas continuam viradas para lados diferentes.
+- **Casas:** quintal gramado, caminho até a porta, mureta com portão e caixa de correio, arbustos, rodapé e floreiras nas janelas. São três estilos:
+  - colonial de duas águas, com beiral largo, chaminé e alpendre com colunas;
+  - quatro águas, com varanda de madeira e pergolado;
+  - moderna, de laje, com ripado de madeira, brise e placa solar.
+- **Sobrado e casa com piscina:** o sobrado (nível 2) ganha sacada com gradil e garagem com portão basculante. No nível 3 a casa ganha piscina com deque, guarda-sol e espreguiçadeiras.
+- **Portas:** todas as portas da cidade têm batente, almofadas, maçaneta e degrau.
+- **Lojas (mercado):** vitrines com caixilho, mercadorias e luz interna que acende à noite, porta dupla de vidro, platibanda com o letreiro, toldo listrado com babado e caixotes de frutas na calçada. No nível 2 a loja ganha uma sobreloja com sacada.
+- **Prédios de aluguel e condomínio:** térreo de vidro com marquise, sacadas com guarda-corpo de vidro, faixas entre os andares, pilares de canto e coroamento com casa de máquinas, caixa d'água e antena. Ao subir de nível, o prédio ganha andares em vez de esticar. O condomínio tem muro com gradil, guarita, jardim e piscina.
+
 ### Modo passeio
 O botão 🎥 coloca a câmera na altura da rua, atrás de um morador que anda pela calçada da avenida. Arrastar gira o olhar e a roda (ou o pinça) aproxima. Quando o jogador solta, a câmera volta sozinha para trás de quem está sendo seguido. A barra do passeio troca de pessoa (👤), passa a seguir um carro no trânsito (🚗), liga a volta aérea antiga, com a câmera girando devagar sobre a cidade (🎥), ou sai (✖ ou Esc). Ao sair, a câmera volta exatamente para onde estava. Construir algo ou recentralizar também encerra o passeio. Na rua, o efeito maquete e as marcas dos bairros à venda ficam desligados. À noite, a pessoa seguida continua na rua. Teste: `ferramentas/testes/passeio.js`.

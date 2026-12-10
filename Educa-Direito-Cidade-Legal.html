@@ -8485,6 +8485,16 @@ const Cena = (() => {
   function cupula(r, cor, x, y, z, extra) {
     return malha(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(cor, extra), x, y, z);
   }
+  function telhado4(w, d, h) { // quatro águas com cumeeira ao longo do lado maior
+    const c = Math.max(0, (w - d) / 2), hw = w / 2, hd = d / 2;
+    const P = [[-hw, 0, -hd], [hw, 0, -hd], [hw, 0, hd], [-hw, 0, hd], [-c, h, 0], [c, h, 0]];
+    const F = [[0, 4, 5], [0, 5, 1], [1, 5, 2], [2, 5, 4], [2, 4, 3], [3, 4, 0]];
+    const pos = [], uv = [];
+    F.forEach(t => t.forEach(k => { pos.push(...P[k]); uv.push(P[k][0] / w + .5, P[k][2] / d + .5 + P[k][1]); }));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals(); return geo;
+  }
   function duasAguas(w, h, d, cor, y) { // cumeeira ao longo de z
     const forma = new THREE.Shape();
     forma.moveTo(-w / 2, 0); forma.lineTo(w / 2, 0); forma.lineTo(0, h); forma.lineTo(-w / 2, 0);
@@ -8597,7 +8607,71 @@ const Cena = (() => {
     if (matCampo) matCampo.color.copy(matGrama.color).multiplyScalar(.86); // campo de fora um pouco mais escuro que a cidade
   }
   function calcada(g, tam = .94) { const c = caixa(tam, .03, tam, IMG.piso_cor ? pbr('piso', 1) : new THREE.MeshStandardMaterial({ color: '#E6E0D4', map: texPiso })); c.castShadow = false; g.add(c); }
-  function porta(g, d, cor = '#6B4B32', y = .03) { g.add(caixa(.12, .2, .02, cor, 0, y, d / 2 + .005)); }
+  function porta(g, d, cor = '#6B4B32', y = .03, x = 0) { // batente, folha com almofadas, maçaneta e degrau
+    const z = d / 2, esc = tom(cor, -.25);
+    const m = malha(juntar([
+      [new THREE.BoxGeometry(.142, .214, .012), '#EDE8DF', Mx(x, y + .107, z + .004)],
+      [new THREE.BoxGeometry(.114, .198, .016), cor, Mx(x, y + .099, z + .007)],
+      [new THREE.BoxGeometry(.04, .07, .004), esc, Mx(x - .025, y + .14, z + .016)], [new THREE.BoxGeometry(.04, .07, .004), esc, Mx(x + .025, y + .14, z + .016)],
+      [new THREE.BoxGeometry(.04, .06, .004), esc, Mx(x - .025, y + .05, z + .016)], [new THREE.BoxGeometry(.04, .06, .004), esc, Mx(x + .025, y + .05, z + .016)],
+      [new THREE.SphereGeometry(.006, 6, 4), '#D4AF37', Mx(x + .04, y + .1, z + .018)],
+      [new THREE.BoxGeometry(.17, .014, .05), '#B9B2A6', Mx(x, y + .007, z + .025)],
+    ]), matVC(.7));
+    g.add(m); return m;
+  }
+  // vidro de guarda-corpo e vitrines (meio transparente)
+  let matGuarda = null;
+  const vidroGuarda = () => matGuarda || (matGuarda = new THREE.MeshStandardMaterial({ color: '#BFE3F2', transparent: true, opacity: .42, roughness: .08, metalness: .3, depthWrite: false }));
+  // interior iluminado das vitrines: acende à noite junto com as janelas
+  let matVitrine = null;
+  const luzVitrine = () => { if (!matVitrine) { matVitrine = new THREE.MeshStandardMaterial({ color: '#F3E7D0', emissive: '#FFD08A', emissiveIntensity: 0, roughness: .9 }); materiaisNoturnos.push(matVitrine); } return matVitrine; };
+  // Floreira com flores coloridas sob a janela
+  const floreira = (x, y, z, w, n) => [
+    [new THREE.BoxGeometry(w, .022, .03), '#8D6E63', Mx(x, y, z)],
+    ...[0, 1, 2, 3].map(k => [new THREE.IcosahedronGeometry(.012, 0), ['#E53935', '#FDD835', '#EC407A', '#AB47BC', '#FFFFFF'][(n + k) % 5], Mx(x - w * .36 + k * w * .24, y + .018, z, 0, 0, 0, 1, .8, 1)]),
+    ...[0, 1, 2].map(k => [new THREE.IcosahedronGeometry(.013, 0), '#3E8E41', Mx(x - w * .25 + k * w * .25, y + .012, z - .004)]),
+  ];
+  // Arbusto redondo de jardim
+  const arbusto = (x, z, r, cor = '#4C9A45') => [new THREE.IcosahedronGeometry(r, 1), cor, Mx(x, r * .8, z, 0, 0, 0, 1, .8, 1)];
+  // Prédio de vários andares: térreo, sacadas com guarda-corpo de vidro, coroamento e casa de máquinas
+  function edificio(g, o) {
+    const { w, d, andares, cor, x = 0, z = 0, cols = 3 } = o, hA = o.hA || .2, y0 = .03;
+    const hT = o.terreo ? .24 : 0, H = andares * hA, topo = y0 + hT + H;
+    const partes = [], vidros = [];
+    if (o.terreo) { // térreo com portaria/lojas de vidro e marquise
+      g.add(caixa(w, hT, d, fachada(tom(cor, -.45), cols + 1, 1, { parede: 'vidro', vidro: '#8FB9CF' }), x, y0, z));
+      partes.push([new THREE.BoxGeometry(w + .02, .018, d + .02), '#E9E5DC', Mx(x, y0 + hT, z)]);
+      partes.push([new THREE.BoxGeometry(w * .5, .016, .12), '#F4F1EA', Mx(x, y0 + hT - .05, z + d / 2 + .06)]); // marquise
+      [-1, 1].forEach(sx => partes.push([new THREE.CylinderGeometry(.007, .007, hT - .05, 6), '#90A4AE', Mx(x + sx * w * .23, y0 + (hT - .05) / 2, z + d / 2 + .11)]));
+    }
+    g.add(caixa(w, H, d, fachada(cor, cols, andares, { parede: o.parede || 'reboco', vidro: o.vidro }), x, y0 + hT, z));
+    // faixas entre os andares e pilares de canto em tom mais escuro
+    const fx = tom(cor, -.18);
+    for (let k = 1; k < andares; k++) partes.push([new THREE.BoxGeometry(w + .008, .01, d + .008), fx, Mx(x, y0 + hT + k * hA, z)]);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => partes.push([new THREE.BoxGeometry(.03, H, .03), fx, Mx(x + a * (w / 2 - .01), y0 + hT + H / 2, z + b * (d / 2 - .01))]));
+    // sacadas na frente (+z): laje, guarda-corpo de vidro e corrimão
+    if (o.sacadas) for (let k = 0; k < andares; k++) {
+      const yb = y0 + hT + k * hA + .004;
+      for (let c = 0; c < cols; c++) {
+        if ((c + k) % (o.sacadas === 'todas' ? 1 : 2)) continue;
+        const cx = x - w / 2 + w * (c + .5) / cols, bw = w / cols * .86;
+        partes.push([new THREE.BoxGeometry(bw, .012, .06), '#EDE9E1', Mx(cx, yb, z + d / 2 + .03)]);
+        partes.push([new THREE.BoxGeometry(bw, .004, .004), '#7B8A94', Mx(cx, yb + .05, z + d / 2 + .058)]);
+        vidros.push([new THREE.BoxGeometry(bw, .042, .003), '#FFFFFF', Mx(cx, yb + .027, z + d / 2 + .058)]);
+      }
+    }
+    // coroamento: platibanda, casa de máquinas, caixa d'água e antena
+    partes.push([new THREE.BoxGeometry(w + .03, .05, d + .03), o.coroa || '#E7E2D8', Mx(x, topo + .025, z)]);
+    partes.push([new THREE.BoxGeometry(w - .03, .01, d - .03), '#9AA0A6', Mx(x, topo + .03, z)]);
+    partes.push([new THREE.BoxGeometry(w * .36, .12, d * .3), '#D5D0C6', Mx(x - w * .15, topo + .09, z - d * .15)]);
+    partes.push([new THREE.CylinderGeometry(.05, .05, .1, 10), '#B0BEC5', Mx(x + w * .22, topo + .1, z - d * .2)]);
+    partes.push([new THREE.CylinderGeometry(.004, .004, .22, 4), '#78909C', Mx(x + w * .3, topo + .14, z + d * .25)]);
+    // aparelhos de ar-condicionado na lateral
+    for (let k = 0; k < andares; k += 2) partes.push([new THREE.BoxGeometry(.03, .035, .055), '#E8EAED', Mx(x + w / 2 + .015, y0 + hT + k * hA + hA * .35, z + d * (k % 4 ? .18 : -.18))]);
+    g.add(malha(juntar(partes), matVC(.75)));
+    if (vidros.length) { const v = malha(juntar(vidros), vidroGuarda()); v.castShadow = false; g.add(v); }
+    return topo;
+  }
   function luzPiscante(cor) {
     const m = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 1 });
     return m;
@@ -8627,57 +8701,133 @@ const Cena = (() => {
     },
     casa(g, n, i) {
       const nivel = i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1, v = n % 3;
-      calcada(g, .88);
+      calcada(g, .9);
       const cor = CORES_CASA[n % CORES_CASA.length], telha = CORES_TELHA[n % CORES_TELHA.length];
-      const andares = nivel >= 2 ? 2 : 1, h = andares === 2 ? .64 : .4;
-      const w = nivel >= 2 ? .5 : .54, x0 = nivel >= 2 ? -.1 : 0;
-      const corpo = new THREE.Group(); corpo.position.x = x0; g.add(corpo);
-      corpo.add(caixa(w, h, .48, fachada(cor, 2, andares, { parede: 'reboco' }), 0, .03));
-      porta(corpo, .48);
-      if (v === 0) { // duas águas com chaminé
-        corpo.add(caixa(.09, .3, .09, '#9C6B4E', .13, h + .02, -.12));
-        corpo.add(duasAguas(w + .1, .3, .58, telha, h + .03));
-      } else if (v === 1) { // quatro águas
-        const r = Math.max(w, .48) * .78 + .04;
-        const tel = malha(new THREE.ConeGeometry(r, .26, 4), matTelha(telha), 0, h + .16, 0);
-        tel.rotation.y = Math.PI / 4; tel.scale.set(w / .48 > 1 ? 1 : 1, 1, .48 / Math.max(w, .48) + .04); corpo.add(tel);
-      } else { // moderna: laje com platibanda e painel de madeira
-        corpo.add(caixa(w + .04, .06, .52, '#ECEFF1', 0, h + .03));
-        corpo.add(caixa(w * .38, h * .82, .012, IMG.madeira_cor ? pbr('madeira', 1) : mat('#8D6E63'), w * .25, .03, .245));
-        corpo.add(caixa(.16, .1, .12, '#CFD8DC', -.1, h + .09, -.1)); // caixa d'água
+      const andares = nivel >= 2 ? 2 : 1, h = andares === 2 ? .6 : .36;
+      const w = nivel >= 2 ? .46 : .5, d = .42, x0 = nivel >= 2 ? -.12 : 0, zc = -.06;
+      const detalhes = [];
+      // quintal gramado, caminho até a porta e mureta com portão na frente
+      detalhes.push([new THREE.BoxGeometry(.84, .006, .84), '#6DAA4F', Mx(0, .033, 0)]);
+      detalhes.push([new THREE.BoxGeometry(.13, .008, .2), '#CFC6B6', Mx(x0, .036, zc + d / 2 + .11)]);
+      const muro = tom(cor, -.12);
+      [[-.43, -.08 + x0 * .5], [.43, .08 + x0 * .5]].forEach(([a, b]) => {
+        const comp = Math.abs(a - (x0 + (a < 0 ? -.075 : .075)));
+        detalhes.push([new THREE.BoxGeometry(comp, .06, .025), muro, Mx((a + x0 + (a < 0 ? -.075 : .075)) / 2, .063, .41)]);
+        detalhes.push([new THREE.BoxGeometry(comp + .01, .008, .033), '#EEEAE2', Mx((a + x0 + (a < 0 ? -.075 : .075)) / 2, .097, .41)]);
+      });
+      for (let k = 0; k < 5; k++) detalhes.push([new THREE.BoxGeometry(.006, .06, .006), '#37474F', Mx(x0 - .06 + k * .03, .063, .41)]); // portão
+      detalhes.push([new THREE.BoxGeometry(.035, .03, .025), '#C62828', Mx(x0 + .12, .11, .41)]); // caixa de correio
+      [[-.36, .3], [.36, .3], [-.36, -.36]].forEach(([a, b], k) => { if (!(nivel >= 2 && a > 0)) detalhes.push(arbusto(a, b, .045 + (n + k) % 3 * .008, k % 2 ? '#3F8A3B' : '#5AA84A')); });
+      const corpo = new THREE.Group(); corpo.position.set(x0, 0, zc); g.add(corpo);
+      corpo.add(caixa(w, h, d, fachada(cor, 2, andares, { parede: v === 2 ? 'concreto' : 'reboco' }), 0, .03));
+      detalhes.push([new THREE.BoxGeometry(w + .012, .04, d + .012), tom(cor, -.3), Mx(x0, .05, zc)]); // rodapé
+      porta(corpo, d, ['#6B4B32', '#2E5E8C', '#8E3B2E', '#3E6B48'][n % 4]);
+      // floreiras sob as janelas da frente
+      for (let a = 0; a < andares; a++) [-1, 1].forEach(sx => detalhes.push(...floreira(x0 + sx * w * .25, .03 + h * (a + .26) / andares, zc + d / 2 + .018, w * .3, n + a + sx)));
+      if (v === 0) { // duas águas com beiral largo, chaminé e alpendre com colunas
+        corpo.add(duasAguas(w + .14, .26, d + .16, telha, h + .03));
+        detalhes.push([new THREE.BoxGeometry(.08, .26, .08), '#9C6B4E', Mx(x0 + w * .28, h + .16, zc - .1)]);
+        detalhes.push([new THREE.BoxGeometry(.1, .02, .1), '#7A5038', Mx(x0 + w * .28, h + .3, zc - .1)]);
+        detalhes.push([new THREE.BoxGeometry(w * .8, .014, .14), '#D9D2C5', Mx(x0, .04, zc + d / 2 + .07)]);
+        [-1, 1].forEach(sx => detalhes.push([new THREE.CylinderGeometry(.01, .012, h * .78, 8), '#FAF7F0', Mx(x0 + sx * w * .36, .04 + h * .39, zc + d / 2 + .12)]));
+        const alp = duasAguas(w * .86, .07, .16, telha, .04 + h * .78); alp.rotation.y = Math.PI / 2; alp.position.set(x0, alp.position.y, zc + d / 2 + .08); alp.scale.set(.15 / .16, 1, 1); g.add(alp);
+      } else if (v === 1) { // quatro águas com beiral e varanda de madeira (pergolado)
+        const tel = malha(telhado4(w + .14, d + .14, .2), matTelha(telha), 0, h + .03, 0); corpo.add(tel);
+        detalhes.push([new THREE.BoxGeometry(w * .9, .012, .16), '#A1887F', Mx(x0, .038, zc + d / 2 + .08)]);
+        [-1, 0, 1].forEach(sx => detalhes.push([new THREE.BoxGeometry(.014, h * .74, .014), '#8D6E63', Mx(x0 + sx * w * .42, .04 + h * .37, zc + d / 2 + .15)]));
+        detalhes.push([new THREE.BoxGeometry(w * .92, .014, .02), '#8D6E63', Mx(x0, .04 + h * .74, zc + d / 2 + .15)]);
+        for (let k = 0; k < 7; k++) detalhes.push([new THREE.BoxGeometry(.01, .012, .17), '#A1887F', Mx(x0 - w * .42 + k * w * .14, .046 + h * .74, zc + d / 2 + .075)]);
+      } else { // moderna: laje com platibanda, ripado de madeira, porta de vidro e jardineira
+        detalhes.push([new THREE.BoxGeometry(w + .05, .05, d + .05), '#F2F2F0', Mx(x0, h + .055, zc)]);
+        detalhes.push([new THREE.BoxGeometry(w + .12, .014, d * .5), '#E0E0DC', Mx(x0 + .03, h * .62, zc + d * .3)]); // brise sobre a entrada
+        for (let k = 0; k < 9; k++) detalhes.push([new THREE.BoxGeometry(.009, h * .84, .012), '#9A6B48', Mx(x0 + w * .14 + k * .019, .03 + h * .42, zc + d / 2 + .008)]);
+        detalhes.push([new THREE.BoxGeometry(.16, .1, .12), '#CFD8DC', Mx(x0 - .08, h + .13, zc - .08)]);
+        detalhes.push([new THREE.BoxGeometry(.18, .008, .14), '#263238', Mx(x0 + .1, h + .085, zc - .06, -.25)]); // placa solar
       }
-      if (nivel >= 2) { // garagem com portão
+      if (nivel >= 2) { // sobrado: sacada no 2º andar e garagem com portão basculante
+        detalhes.push([new THREE.BoxGeometry(w * .5, .012, .07), '#ECE8E0', Mx(x0, .03 + h / 2, zc + d / 2 + .035)]);
+        detalhes.push([new THREE.BoxGeometry(w * .5, .004, .004), '#5D6D77', Mx(x0, .03 + h / 2 + .05, zc + d / 2 + .068)]);
+        for (let k = 0; k < 7; k++) detalhes.push([new THREE.BoxGeometry(.003, .05, .003), '#5D6D77', Mx(x0 - w * .24 + k * w * .08, .03 + h / 2 + .025, zc + d / 2 + .068)]);
         const portao = canvasTex(64, 64, ctx => { ctx.fillStyle = '#ECEFF1'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = '#B0BEC5'; for (let y = 4; y < 64; y += 7) ctx.fillRect(0, y, 64, 2); });
-        g.add(caixa(.26, .24, .42, mat(tom(cor, -.06)), x0 + w / 2 + .13, .03, .02));
-        g.add(caixa(.2, .17, .006, new THREE.MeshStandardMaterial({ map: portao }), x0 + w / 2 + .13, .03, .233));
-        g.add(caixa(.3, .03, .46, '#ECEFF1', x0 + w / 2 + .13, .27, .02));
+        const gx = x0 + w / 2 + .13;
+        g.add(caixa(.26, .24, .4, fachada(tom(cor, -.06), 1, 1), gx, .03, zc));
+        g.add(caixa(.2, .17, .006, new THREE.MeshStandardMaterial({ map: portao, roughness: .5, metalness: .2 }), gx, .03, zc + .203));
+        detalhes.push([new THREE.BoxGeometry(.3, .03, .44), '#ECEFF1', Mx(gx, .285, zc)]);
+        detalhes.push([new THREE.BoxGeometry(.2, .006, .2), '#9E9E9E', Mx(gx, .035, zc + .3)]); // rampa da garagem
       }
-      if (nivel >= 3) { // piscina com deque e cerca
-        g.add(caixa(.36, .02, .22, IMG.madeira_cor ? pbr('madeira', 1) : mat('#A1887F'), .22, .03, -.33));
-        const p = caixa(.28, .012, .15, mat('#4FC3F7', { roughness: .08, metalness: .1, emissive: '#06425E' }), .22, .045, -.33); p.castShadow = false; g.add(p);
-        for (let k = 0; k < 6; k++) g.add(cilindro(.006, .006, .1, '#ECEFF1', -.42 + k * .17, .03, .43, 5));
-      } else if (n % 4 === 1) { const a = arvore(0, .7); a.position.set(-.36, .03, .3); g.add(a); }
-      g.userData.altura = h + .38;
+      if (nivel >= 3) { // piscina com deque, guarda-sol e espreguiçadeiras
+        g.add(caixa(.38, .02, .2, IMG.madeira_cor ? pbr('madeira', 1) : mat('#A1887F'), -.22, .03, -.36));
+        const p = caixa(.26, .012, .12, mat('#4FC3F7', { roughness: .08, metalness: .1, emissive: '#06425E' }), -.22, .045, -.36); p.castShadow = false; g.add(p);
+        detalhes.push([new THREE.CylinderGeometry(.004, .004, .14, 5), '#ECEFF1', Mx(.02, .1, -.36)]);
+        detalhes.push([new THREE.ConeGeometry(.08, .04, 8), n % 2 ? '#E53935' : '#1E88E5', Mx(.02, .18, -.36)]);
+        [.04, .1].forEach(dz => detalhes.push([new THREE.BoxGeometry(.035, .01, .08), '#FFFFFF', Mx(-.42, .05, -.36 + dz - .07, .15)]));
+      } else if (n % 4 === 1) { const a = arvore(0, .62); a.position.set(-.34, .03, -.3); g.add(a); }
+      g.add(malha(juntar(detalhes), matVC(.8)));
+      g.userData.altura = h + .36;
     },
-    aluguel(g, n) {
+
+    aluguel(g, n, i) {
+      const nivel = i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1;
       calcada(g);
-      g.add(caixa(.66, 1.8, .66, fachada(['#9AA9BC', '#C9B8A6', '#A7B9A0'][n % 3], 3, 7, { parede: 'concreto' }), 0, .03));
-      g.add(cilindro(.008, .008, .3, '#90A4AE', .2, 1.89, .2, 5));
-      g.add(caixa(.7, .06, .7, '#6F86A8', 0, 1.83));
-      g.add(cilindro(.09, .09, .18, '#B9C4D2', -.15, 1.89, -.15, 10));
-      porta(g, .66, '#40536E');
-      g.userData.altura = 2.1;
+      const cor = ['#9AA9BC', '#C9B8A6', '#A7B9A0', '#D8C3A5', '#B7A3B8'][n % 5];
+      const topo = edificio(g, { w: .66, d: .6, andares: 5 + 2 * (nivel - 1), cor, z: -.03, terreo: true, sacadas: n % 2 ? 'todas' : 'alternadas',
+        parede: n % 3 === 1 ? 'tijolo' : 'concreto', coroa: tom(cor, -.25) });
+      porta(g, .54, '#40536E', .03);
+      const extras = [arbusto(-.3, .36, .04), arbusto(.3, .36, .04), [new THREE.BoxGeometry(.6, .025, .06), '#8D8D8D', Mx(0, .043, .4)]];
+      g.add(malha(juntar(extras), matVC(.85)));
+      g.userData.altura = topo + .25;
     },
-    mercado(g, n) {
+
+    mercado(g, n, i) {
+      const nivel = i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1;
       calcada(g);
-      const corToldo = ['#E07B2A', '#2E7D32', '#C62828', '#1565C0'][n % 4];
-      g.add(caixa(.8, .48, .72, fachada('#F7F1E3', 3, 1, { vidro: '#B8E2F5' }), 0, .03));
-      const listras = canvasTex(64, 16, (ctx) => { for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#FFFFFF' : corToldo; ctx.fillRect(i * 8, 0, 8, 16); } });
-      const toldo = caixa(.84, .03, .22, new THREE.MeshStandardMaterial({ map: listras }), 0, .36, .44);
-      toldo.rotation.x = .35; g.add(toldo);
-      g.add(caixa(.5, .16, .06, '#E07B2A', 0, .51, .2));
-      g.userData.altura = .8;
+      const corToldo = ['#E07B2A', '#2E7D32', '#C62828', '#1565C0'][n % 4], corParede = ['#F7F1E3', '#EFE6D2', '#E8EEF2', '#F3E3E0'][n % 4];
+      const W = .8, D = .66, H = .44, z = -.05, fz = z + D / 2;
+      // corpo com paredes laterais de tijolo e fachada de loja
+      g.add(caixa(W, H, D, fachada(corParede, 3, 1, { parede: n % 2 ? 'tijolo' : 'reboco' }), 0, .03, z));
+      const det = [], vid = [];
+      // vitrines: caixilho escuro, vidro e mercadorias atrás
+      [-1, 1].forEach(sx => {
+        const cx = sx * .24;
+        det.push([new THREE.BoxGeometry(.26, .2, .012), '#263238', Mx(cx, .16, fz + .004)]);
+        vid.push([new THREE.BoxGeometry(.24, .18, .004), '#FFFFFF', Mx(cx, .16, fz + .013)]);
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) det.push([new THREE.BoxGeometry(.05, .035, .006), ['#E53935', '#FDD835', '#43A047', '#1E88E5', '#FB8C00'][(n + k + j * 2 + sx) % 5], Mx(cx - .07 + k * .07, .1 + j * .07, fz + .011)]);
+        det.push([new THREE.BoxGeometry(.28, .03, .03), '#B0A99E', Mx(cx, .045, fz + .015)]); // peitoril
+      });
+      // porta de vidro dupla no meio
+      det.push([new THREE.BoxGeometry(.16, .24, .012), '#263238', Mx(0, .15, fz + .004)]);
+      vid.push([new THREE.BoxGeometry(.14, .22, .004), '#FFFFFF', Mx(0, .15, fz + .013)]);
+      det.push([new THREE.BoxGeometry(.004, .22, .006), '#263238', Mx(0, .15, fz + .015)]);
+      // platibanda alta onde vai o letreiro, com friso
+      det.push([new THREE.BoxGeometry(W + .02, .1, .03), tom(corParede, -.08), Mx(0, H + .08, fz)]);
+      det.push([new THREE.BoxGeometry(W + .03, .012, .04), '#FFFFFF', Mx(0, H + .03, fz)]);
+      // caixotes de frutas e verduras na calçada, um vaso e um carrinho de compras
+      [[-.3, '#E53935'], [-.18, '#FDD835'], [.2, '#43A047'], [.32, '#FB8C00']].forEach(([cx, c], k) => {
+        det.push([new THREE.BoxGeometry(.1, .05, .07), '#A1774F', Mx(cx, .055, fz + .1, k % 2 ? 0 : -.25)]);
+        for (let a = 0; a < 3; a++) det.push([new THREE.IcosahedronGeometry(.016, 0), c, Mx(cx - .03 + a * .03, .088, fz + .1)]);
+      });
+      det.push([new THREE.CylinderGeometry(.03, .022, .06, 8), '#5D4037', Mx(.08, .06, fz + .2)], arbusto(.08, fz + .2, .035));
+      det.push([new THREE.BoxGeometry(.06, .04, .04), '#B0BEC5', Mx(-.08, .07, fz + .17)], [new THREE.BoxGeometry(.004, .05, .004), '#78909C', Mx(-.11, .09, fz + .17)]);
+      // ar-condicionado e caixa d'água no telhado
+      det.push([new THREE.BoxGeometry(.14, .06, .1), '#E0E0E0', Mx(.22, H + .06, z - .15)], [new THREE.CylinderGeometry(.06, .06, .1, 10), '#90A4AE', Mx(-.22, H + .08, z - .15)]);
+      if (nivel >= 2) { // sobreloja: um andar de moradia em cima, com janelas e sacada
+        g.add(caixa(W * .9, .3, D * .8, fachada(tom(corParede, -.04), 3, 1, { parede: 'reboco' }), 0, H + .03, z - .05));
+        det.push([new THREE.BoxGeometry(W * .92, .04, D * .82), '#E2DDD3', Mx(0, H + .35, z - .05)]);
+        det.push([new THREE.BoxGeometry(W * .5, .01, .06), '#ECE8E0', Mx(0, H + .14, z - .05 + D * .4 + .03)]);
+        det.push([new THREE.BoxGeometry(W * .5, .004, .004), '#5D6D77', Mx(0, H + .19, z - .05 + D * .4 + .058)]);
+      }
+      const fundo = malha(juntar([[new THREE.BoxGeometry(.24, .18, .001), '#FFFFFF', Mx(-.24, .16, fz + .0105)], [new THREE.BoxGeometry(.24, .18, .001), '#FFFFFF', Mx(.24, .16, fz + .0105)], [new THREE.BoxGeometry(.14, .22, .001), '#FFFFFF', Mx(0, .15, fz + .0105)]]), luzVitrine());
+      fundo.castShadow = false; g.add(fundo);
+      g.add(malha(juntar(det), matVC(.7)));
+      const v = malha(juntar(vid), vidroGuarda()); v.castShadow = false; g.add(v);
+      // toldo listrado com babado
+      const listras = canvasTex(64, 16, (ctx) => { for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#FFFFFF' : corToldo; ctx.fillRect(k * 8, 0, 8, 16); } });
+      const mtoldo = new THREE.MeshStandardMaterial({ map: listras, roughness: .8 });
+      const toldo = caixa(W + .02, .012, .2, mtoldo, 0, .29, fz + .08); toldo.rotation.x = .38; g.add(toldo);
+      const babado = caixa(W + .02, .035, .006, mtoldo, 0, .228, fz + .175); g.add(babado);
+      g.userData.altura = nivel >= 2 ? H + .55 : .82;
     },
+
     fabrica(g) {
       calcada(g);
       g.add(caixa(.84, .5, .6, fachada('#A8553A', 4, 1, { parede: 'tijolo' }), 0, .03, .1));
@@ -8845,19 +8995,26 @@ const Cena = (() => {
       g.userData.tick = t => { b.rotation.y = Math.sin(t * 2.5) * .25; };
       g.userData.altura = .95;
     },
-    condominio(g) {
+    condominio(g, n, i) {
+      const nivel = i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1;
       calcada(g);
-      g.add(caixa(.86, .1, .86, '#D7CCC8', 0, .03)); // muro
-      const torre = new THREE.Group();
-      torre.add(caixa(.5, 2.1, .5, fachada('#D9C9B9', 3, 9, { parede: 'reboco' }), 0, .03));
-      for (let k = 1; k < 9; k++) torre.add(caixa(.52, .015, .06, mat('#B3E5FC', { transparent: true, opacity: .55 }), 0, .03 + k * 2.1 / 9, .28));
-      torre.add(caixa(.54, .06, .54, '#A1887F', 0, 2.13));
-      torre.add(cilindro(.08, .08, .14, '#ECEFF1', .1, 2.19, -.1, 10));
-      torre.position.set(-.14, 0, -.14); g.add(torre);
-      g.add(caixa(.34, .02, .2, '#E0E0E0', .22, .03, .26));
-      const piscina = caixa(.28, .015, .15, mat('#4FC3F7', { emissive: '#06425E', roughness: .1 }), .22, .045, .26); g.add(piscina);
-      g.userData.altura = 2.4;
+      const det = [];
+      // muro com gradil, guarita e jardim
+      det.push([new THREE.BoxGeometry(.84, .006, .84), '#6DAA4F', Mx(0, .033, 0)]);
+      [[0, .42, .84, .025], [0, -.42, .84, .025], [.42, 0, .025, .84], [-.42, 0, .025, .84]].forEach(([x, z, a, b]) => {
+        det.push([new THREE.BoxGeometry(a, .05, b), '#CBBFB5', Mx(x, .055, z)]);
+        det.push([new THREE.BoxGeometry(a, .035, b * .4 + .002), '#455A64', Mx(x, .098, z)]);
+      });
+      det.push([new THREE.BoxGeometry(.12, .12, .1), '#EFE8DF', Mx(.3, .09, .34)], [new THREE.BoxGeometry(.15, .015, .13), '#8D6E63', Mx(.3, .157, .34)]);
+      det.push(arbusto(-.33, .3, .04), arbusto(.33, -.33, .045), arbusto(-.1, .33, .035));
+      g.add(malha(juntar(det), matVC(.85)));
+      const topo = edificio(g, { w: .48, d: .46, andares: 8 + 2 * (nivel - 1), cor: ['#D9C9B9', '#C5D3DD', '#E2D6C8'][n % 3], x: -.14, z: -.14, cols: 3, sacadas: 'todas', coroa: '#A1887F', vidro: '#86B6D3' });
+      porta(g, .46, '#5D4037', .03, -.14); g.children[g.children.length - 1].position.z = -.14;
+      g.add(caixa(.3, .02, .18, '#E0E0E0', .2, .03, .14));
+      const piscina = caixa(.24, .012, .12, mat('#4FC3F7', { emissive: '#06425E', roughness: .1 }), .2, .045, .14); piscina.castShadow = false; g.add(piscina);
+      g.userData.altura = topo + .25;
     },
+
     templo(g) {
       calcada(g);
       g.add(caixa(.46, .5, .66, fachada('#F5F1E8', 1, 2, { parede: 'reboco', vidro: '#B39DDB' }), 0, .03, -.06));
@@ -11876,10 +12033,10 @@ const Cena = (() => {
     cartorio: ['CARTÓRIO', .36, .06, 0, .6, .302, '#5A2A1C'], banco: ['BANCO', .4, .07, 0, .7, .352, '#1F6F8B'],
     inss: ['INSS', .3, .07, 0, .47, .322, '#1F4E9A'], bombeiros: ['BOMBEIROS', .5, .05, 0, .41, .243, '#FFFFFF', '#B71C1C'],
     cultura: ['CENTRO CULTURAL', .58, .06, 0, .375, .482, '#C2185B'], fazenda: ['SEC. DA FAZENDA', .5, .06, 0, .8, .362, '#24493A'],
-    mercado: ['MERCADO', .46, .13, 0, .59, .232, null], empresa: ['ESCRITÓRIOS', .5, .07, 0, .15, .432, '#263238'],
+    mercado: ['MERCADO', .44, .08, 0, .52, .295, null], empresa: ['ESCRITÓRIOS', .5, .07, 0, .15, .432, '#263238'],
     terminal: ['TERMINAL', .5, .035, 0, .51, .282, '#0D7896'], estacaoAgua: ['ÁGUA', .28, .045, -.18, .27, -.128, '#1E88E5'],
     esgoto: ['ESGOTO', .24, .04, .24, .25, .382, '#6D8B3A'], condominio: ['RESIDENCIAL', .4, .05, 0, .09, .432, '#5D4037'],
-    aluguel: ['EDIFÍCIO', .3, .04, 0, .27, .332, '#40536E'],
+    aluguel: ['EDIFÍCIO', .3, .035, 0, .245, .39, '#40536E'],
     cooperativa: ['COOPERATIVA', .4, .06, 0, .2, -.02, '#2E7D32'], galpao: ['LOGÍSTICA', .36, .06, 0, .29, .072, '#455A64'],
     pontoTaxi: ['TÁXI', .16, .05, -.28, .15, -.2, '#F9A825', '#212121'], posto: ['CONVENIÊNCIA', .24, .045, -.3, .17, .25, '#C62828'],
     estacaoTrem: ['ESTAÇÃO', .3, .05, 0, .17, .43, '#00897B'], shopping: ['SHOPPING', .4, .07, 0, .36, .152, '#AD1457'],
@@ -11916,7 +12073,6 @@ const Cena = (() => {
   }
   // [x da face lateral, z, alturas] dos aparelhos de ar-condicionado
   const APARELHOS = {
-    aluguel: [.33, .12, [.32, .58, .84, 1.1, 1.36, 1.62]], condominio: [.11, -.2, [.35, .58, .82, 1.05, 1.28, 1.52, 1.75]],
     escola: [.43, -.1, [.2, .42]], saude: [.39, -.12, [.22, .46]], cartorio: [.31, -.1, [.2, .48]], fazenda: [.36, -.12, [.25, .5, .72]],
     camara: [.4, -.12, [.2, .42]], delegacia: [.38, -.12, [.2, .38]],
   };
@@ -11956,13 +12112,21 @@ const Cena = (() => {
 
   /* ── Sincronização com o estado do jogo ─────────────────────────────────── */
   let matSombraContato;
+  const MUDA_MODELO = ['casa', 'aluguel', 'mercado', 'condominio'];
+  // modelos que já se orientam sozinhos ou ocupam o lote inteiro sem frente
+  const SEM_GIRO = ['porto', 'ponteLocal', 'ruaLocal', 'rotatoria', 'retorno', 'lagoa', 'parque', 'praca', 'lavoura', 'pecuaria', 'aeroporto', 'estadio', 'piscinao', 'aterro', 'canteiro', 'arvore', 'pistaAtletismo', 'estacionamento', 'placaRetorno', 'portal'];
+  const VIAS_FRENTE = ['rua', 'ruaLocal', 'ponte', 'rotatoria', 'retorno'];
+  function ladoDaRua(i) { // lado (N, L, S, O) com rua vizinha; prefere a avenida
+    const lados = [2, 0, 1, 3].filter(d => { const j = vizinhoNa(i, d); return j >= 0 && s.mapa[j] && VIAS_FRENTE.includes(s.mapa[j].tipo); });
+    const av = lados.find(d => s.mapa[vizinhoNa(i, d)].tipo === 'rua'); return av !== undefined ? av : lados[0];
+  }
   function criarPredio(tipo, i) {
     const g = new THREE.Group(), corpo = new THREE.Group();
     const n = i * 7 + Math.floor(i / LARGURA);
     MODELOS[tipo](corpo, n, i);
     letreiro(corpo, tipo, n); aparelhos(corpo, tipo);
     const nivel = (s.mapa[i] && s.mapa[i].nivel) || 1;
-    corpo.userData.escalaY = tipo === 'casa' ? 1 : 1 + .25 * (nivel - 1); // casa troca de modelo; os demais ganham andares
+    corpo.userData.escalaY = MUDA_MODELO.includes(tipo) ? 1 : 1 + .25 * (nivel - 1); // estes trocam de modelo; os demais ganham andares
     corpo.scale.y = corpo.userData.escalaY;
     g.add(corpo);
     g.userData.corpo = corpo; g.userData.tick = corpo.userData.tick;
@@ -11979,7 +12143,9 @@ const Cena = (() => {
     }
     criarFrequentadores(g, tipo, i);
     g.position.set(posX(i % LARGURA), 0, posZ(Math.floor(i / LARGURA)));
-    g.rotation.y = (i * 13 % 4) * Math.PI / 2 * (tipo === 'casa' || tipo === 'arvore' ? 1 : 0); // casas viradas para lados diferentes
+    const frente = SEM_GIRO.includes(tipo) || PREDIOS[tipo].cat === 'enfeite' || ehDispositivo(tipo) ? undefined : ladoDaRua(i);
+    if (frente !== undefined) g.rotation.y = Math.atan2(DIRV[frente][0], DIRV[frente][1]); // fachada (+z) virada para a rua
+    else g.rotation.y = (i * 13 % 4) * Math.PI / 2 * (tipo === 'casa' || tipo === 'arvore' ? 1 : 0); // sem rua ao lado: casas viradas para lados diferentes
     g.userData.tile = i;
     if (PREDIOS[tipo].cat === 'enfeite') return g;
     const placa = spriteEmoji(PREDIOS[tipo].icone);
