@@ -12058,7 +12058,7 @@ const Cena = (() => {
     const noite = hora >= 19 || hora < 5;
     if (ativo && noite && !reduzido && performance.now() > proximoFogo) {
       proximoFogo = performance.now() + 500 + Math.random() * 1100;
-      estourarFogo(posX(COLUNA_RUA) + (Math.random() - .5) * 8, 2.2 + Math.random() * 1.8, posZ(LINHA_RUA) + (Math.random() - .5) * 6);
+      estourarFogo(posX(COLUNA_RUA) + (Math.random() - .5) * 8, 2.9 + Math.random() * 1.6, posZ(LINHA_RUA) + (Math.random() - .5) * 6);
     }
     for (let k = fogos.length - 1; k >= 0; k--) {
       const f = fogos[k]; f.idade += dt;
