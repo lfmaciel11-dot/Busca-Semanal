@@ -376,5 +376,15 @@ O progresso fica salvo no navegador (localStorage).
 - **Lojas (mercado):** vitrines com caixilho, mercadorias e luz interna que acende à noite, porta dupla de vidro, platibanda com o letreiro, toldo listrado com babado e caixotes de frutas na calçada. No nível 2 a loja ganha uma sobreloja com sacada.
 - **Prédios de aluguel e condomínio:** térreo de vidro com marquise, sacadas com guarda-corpo de vidro, faixas entre os andares, pilares de canto e coroamento com casa de máquinas, caixa d'água e antena. Ao subir de nível, o prédio ganha andares em vez de esticar. O condomínio tem muro com gradil, guarita, jardim e piscina.
 
+### Prédios de serviço (acabamento automático)
+Escola, posto de saúde, hospital, banco, fórum, câmara, delegacias, CRAS, CAPS, teatro, museu, indústrias e os demais prédios com fachada recebem um acabamento automático (`acabamento()` em `cena3d.js`). Ele lê os volumes do modelo e acrescenta:
+- rodapé, pilastras de canto, faixas entre os andares e cornija;
+- peitoris 3D sob cada janela ou, na pele de vidro, montantes;
+- laje com platibanda na cor do prédio, manta cinza, junta e ralos;
+- ar-condicionado, casa de máquinas e caixa d'água no telhado;
+- no lote, canteiros, banco, lixeira, bicicletário e arbustos.
+
+Cada peça só entra onde não esbarra em nada que o modelo já tem. O caminhão do quartel dos Bombeiros passou a ser o mesmo modelo de caminhão de bombeiros das ruas.
+
 ### Modo passeio
 O botão 🎥 coloca a câmera na altura da rua, atrás de um morador que anda pela calçada da avenida. Arrastar gira o olhar e a roda (ou o pinça) aproxima. Quando o jogador solta, a câmera volta sozinha para trás de quem está sendo seguido. A barra do passeio troca de pessoa (👤), passa a seguir um carro no trânsito (🚗), liga a volta aérea antiga, com a câmera girando devagar sobre a cidade (🎥), ou sai (✖ ou Esc). Ao sair, a câmera volta exatamente para onde estava. Construir algo ou recentralizar também encerra o passeio. Na rua, o efeito maquete e as marcas dos bairros à venda ficam desligados. À noite, a pessoa seguida continua na rua. Teste: `ferramentas/testes/passeio.js`.

@@ -8419,6 +8419,7 @@ const Cena = (() => {
     const emissiveMap = canvasTex(256, 256, (ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 256, 256); janelas(ctx, 256, 'luz'); });
     const lateral = new THREE.MeshStandardMaterial({ map, normalMap, emissiveMap, emissive: 0xffffff, emissiveIntensity: 0,
       roughness: cortina ? .18 : .88, metalness: cortina ? .35 : 0 });
+    lateral.userData.fachada = { cor, cols, linhas, cortina, parede };
     materiaisNoturnos.push(lateral);
     if (cortina) materiaisReflexo.push(lateral);
     const topo = mat(tom(cor, -.1));
@@ -9043,12 +9044,7 @@ const Cena = (() => {
       [-.2, .2].forEach(x => g.add(caixa(.3, .32, .01, new THREE.MeshStandardMaterial({ map: portao }), x, .03, .235)));
       g.add(caixa(.88, .06, .64, '#FFFFFF', 0, .38, -.08));
       g.add(caixa(.18, 1.1, .18, fachada('#B23A2E', 1, 4, { parede: 'tijolo' }), .32, .03, -.28));
-      const caminhao = new THREE.Group();
-      caminhao.add(caixa(.36, .14, .16, '#D32F2F', 0, .04));
-      caminhao.add(caixa(.1, .1, .15, '#B71C1C', .14, .18));
-      caminhao.add(caixa(.28, .02, .04, '#CFD8DC', -.04, .19)); // escada
-      caminhao.add(caixa(.04, .03, .1, luzPiscante('#FF5252'), .14, .28));
-      caminhao.position.set(-.18, 0, .38); caminhao.rotation.y = -.2; g.add(caminhao);
+      carroParado(g, 'bombeiro', '#D32F2F', -.2, .36);
       g.userData.altura = 1.3;
     },
     ecoponto(g) {
@@ -12120,11 +12116,94 @@ const Cena = (() => {
     const lados = [2, 0, 1, 3].filter(d => { const j = vizinhoNa(i, d); return j >= 0 && s.mapa[j] && VIAS_FRENTE.includes(s.mapa[j].tipo); });
     const av = lados.find(d => s.mapa[vizinhoNa(i, d)].tipo === 'rua'); return av !== undefined ? av : lados[0];
   }
+  // Acabamento automático dos prédios de serviço: lê os volumes com fachada do modelo e acrescenta
+  // rodapé, pilastras de canto, faixas entre andares, peitoris, cornija, equipamentos no telhado e,
+  // no lote, canteiros, bancos e bicicletário — só onde não esbarra em nada que o modelo já tem.
+  const COM_MOBILIARIO = ['governo', 'servicos', 'social', 'culturaLazer', 'economia', 'comunidade', 'moradia', 'transporte'];
+  function acabamento(corpo, tipo, n) {
+    corpo.updateMatrixWorld(true);
+    const caixas = [], volumes = [];
+    corpo.traverse(o => {
+      if (!o.isMesh || o.userData.alvoPessoa || (o.material && o.material.visible === false)) return;
+      const b = new THREE.Box3().setFromObject(o);
+      if (b.max.y > .036) caixas.push(b);
+      const f = Array.isArray(o.material) && o.material[0].userData.fachada;
+      if (f && o.geometry.type === 'BoxGeometry' && o.parent === corpo && !o.rotation.x && !o.rotation.y && !o.rotation.z && o.scale.x === 1 && o.scale.y === 1)
+        volumes.push({ f, w: o.geometry.parameters.width, h: o.geometry.parameters.height, d: o.geometry.parameters.depth, x: o.position.x, y: o.position.y - o.geometry.parameters.height / 2, z: o.position.z });
+    });
+    const livre = (b, folga = .006) => !caixas.some(c => c.min.x < b.max.x + folga && c.max.x > b.min.x - folga && c.min.y < b.max.y && c.max.y > b.min.y && c.min.z < b.max.z + folga && c.max.z > b.min.z - folga);
+    const caixaDe = (x, y, z, w, h, d) => new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h, z + d / 2));
+    const P = [];
+    volumes.forEach(({ f, w, h, d, x, y, z }) => {
+      if (h < .16 || w < .2) return;
+      const vidro = f.cortina, tijolo = f.parede === 'tijolo';
+      const pedra = tijolo ? '#E6E0D4' : tom(f.cor, -.1), base = tijolo ? '#8E8A84' : tom(f.cor, -.38);
+      if (y < .1) P.push([new THREE.BoxGeometry(w + .014, .04, d + .014), base, Mx(x, y + .02, z)]); // rodapé
+      if (!vidro) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => P.push([new THREE.BoxGeometry(.03, h, .03), pedra, Mx(x + a * (w / 2 - .008), y + h / 2, z + b * (d / 2 - .008))]));
+      for (let k = 1; k < f.linhas; k++) P.push([new THREE.BoxGeometry(w + .01, vidro ? .006 : .012, d + .01), vidro ? '#3A4A56' : pedra, Mx(x, y + h * k / f.linhas, z)]);
+      P.push([new THREE.BoxGeometry(w + .03, .022, d + .03), vidro ? '#56636E' : tom(f.cor, .2), Mx(x, y + h + .011, z)]); // cornija
+      // peitoris (alvenaria) ou montantes (pele de vidro) nas quatro faces
+      [[w, d, 0], [w, d, Math.PI], [d, w, Math.PI / 2], [d, w, -Math.PI / 2]].forEach(([L, prof, rot]) => {
+        const c = Math.cos(rot), sn = Math.sin(rot), em = (u, v, dz) => [x + u * c + (prof / 2 + dz) * sn, z - u * sn + (prof / 2 + dz) * c];
+        if (vidro) for (let i = 1; i < f.cols; i++) { const [px, pz] = em(-L / 2 + L * i / f.cols, 0, .005); P.push([new THREE.BoxGeometry(.008, h, .012), '#2F3B44', Mx(px, y + h / 2, pz, 0, rot)]); }
+        else for (let i = 0; i < f.cols; i++) for (let j = 0; j < f.linhas; j++) {
+          const [px, pz] = em(-L / 2 + L * (i + .5) / f.cols, 0, .008);
+          P.push([new THREE.BoxGeometry(L * .6 / f.cols, .009, .018), '#EEEAE2', Mx(px, y + h * (1 - (j + .72) / f.linhas) - .006, pz, 0, rot)]);
+        }
+      });
+    });
+    // telhado: aparelhos de ar-condicionado, casa de máquinas e caixa d'água, se houver laje livre
+    const v0 = volumes.filter(v => v.h >= .16).sort((a, b) => b.w * b.d - a.w * a.d)[0];
+    if (v0) {
+      let topo = v0.y + v0.h, coberto = false; const lajes = [];
+      corpo.traverse(o => {
+        if (!o.isMesh || o.userData.alvoPessoa) return;
+        const b = new THREE.Box3().setFromObject(o);
+        if (b.min.x <= v0.x && b.max.x >= v0.x && b.min.z <= v0.z && b.max.z >= v0.z && b.max.y > topo - .005 && b.min.y > topo - .12) {
+          if (o.geometry.type === 'BoxGeometry' && b.max.x - b.min.x > v0.w * .7) { topo = Math.max(topo, b.max.y); if (b.max.y - b.min.y < .13) lajes.push(b); } else if (b.max.y - b.min.y > .04) coberto = true;
+        }
+      });
+      topo = Math.max(topo, v0.y + v0.h + .022);
+      // laje: a placa colorida vira platibanda (borda) com manta cinza por dentro e ralos
+      if (!coberto) lajes.filter(b => b.max.y >= topo - .002).slice(0, 1).forEach(b => {
+        const lw = b.max.x - b.min.x, ld = b.max.z - b.min.z, cx = (b.max.x + b.min.x) / 2, cz = (b.max.z + b.min.z) / 2;
+        P.push([new THREE.BoxGeometry(lw - .05, .004, ld - .05), (n % 3) ? '#8C9096' : '#9A938A', Mx(cx, b.max.y + .002, cz)]);
+        P.push([new THREE.BoxGeometry(lw - .05, .003, .006), '#6E7277', Mx(cx, b.max.y + .0045, cz)]); // junta de dilatação
+        [[-1, -1], [1, 1]].forEach(([a, c]) => P.push([new THREE.CylinderGeometry(.01, .01, .006, 8), '#4A4E53', Mx(cx + a * (lw / 2 - .06), b.max.y + .004, cz + c * (ld / 2 - .06))]));
+        topo = b.max.y + .004;
+      });
+      if (!coberto && !lajes.some(b => b.max.y >= topo - .002) && !v0.f.cortina) { // sem placa: manta sobre a cornija
+        P.push([new THREE.BoxGeometry(v0.w - .03, .004, v0.d - .03), (n % 3) ? '#8C9096' : '#9A938A', Mx(v0.x, v0.y + v0.h + .024, v0.z)]);
+        topo = v0.y + v0.h + .026;
+      }
+      if (!coberto) [[-.3, -.28, .1, .05, .07, '#E3E6E8'], [.3, -.3, .07, .045, .06, '#E3E6E8'], [-.05, -.32, .12, .08, .1, '#D9D4CB'], [.3, .22, .08, .05, .06, '#E3E6E8']].forEach(([fx, fz, a, b, c, cor]) => {
+        const px = v0.x + fx * v0.w, pz = v0.z + fz * v0.d, cx = caixaDe(px, topo, pz, a, b, c);
+        if (Math.abs(fx * v0.w) + a / 2 < v0.w / 2 && Math.abs(fz * v0.d) + c / 2 < v0.d / 2 && livre(cx)) { P.push([new THREE.BoxGeometry(a, b, c), cor, Mx(px, topo + b / 2, pz)]); caixas.push(cx); }
+      });
+    }
+    // lote: canteiros nos cantos, bancos, lixeira e bicicletário na frente, arbustos atrás
+    if (COM_MOBILIARIO.includes(PREDIOS[tipo].cat)) {
+      const itens = [
+        [-.4, .4, .09, .07, .09, x => [[new THREE.BoxGeometry(.09, .03, .09), '#B8B0A2', Mx(x[0], .045, x[1])], arbusto(x[0], x[1], .04)]],
+        [.4, .4, .09, .07, .09, x => [[new THREE.BoxGeometry(.09, .03, .09), '#B8B0A2', Mx(x[0], .045, x[1])], arbusto(x[0], x[1], .04, '#3F8A3B')]],
+        [-.26, .43, .13, .05, .045, x => [[new THREE.BoxGeometry(.12, .01, .035), '#8D6E63', Mx(x[0], .058, x[1])], [new THREE.BoxGeometry(.12, .025, .006), '#8D6E63', Mx(x[0], .072, x[1] - .016)], [new THREE.BoxGeometry(.1, .024, .02), '#5D6D77', Mx(x[0], .042, x[1])]]],
+        [.24, .43, .03, .06, .03, x => [[new THREE.CylinderGeometry(.013, .011, .05, 8), '#2E7D32', Mx(x[0], .055, x[1])]]],
+        [.3, .43, .1, .05, .03, x => [0, 1, 2].map(k => [new THREE.TorusGeometry(.018, .003, 4, 10, Math.PI), '#90A4AE', Mx(x[0] - .03 + k * .03, .03, x[1])])],
+        [-.42, -.42, .08, .07, .08, x => [arbusto(x[0], x[1], .04)]], [.42, -.42, .08, .07, .08, x => [arbusto(x[0], x[1], .045, '#3F8A3B')]],
+      ];
+      itens.forEach(([x, z, a, b, c, fazer], k) => {
+        const cx = caixaDe(x, .031, z, a, b, c);
+        if ((n + k) % 5 !== 4 && livre(cx, .012)) { P.push(...fazer([x, z])); caixas.push(cx); }
+      });
+    }
+    if (P.length) corpo.add(malha(juntar(P), matVC(.8)));
+  }
   function criarPredio(tipo, i) {
     const g = new THREE.Group(), corpo = new THREE.Group();
     const n = i * 7 + Math.floor(i / LARGURA);
     MODELOS[tipo](corpo, n, i);
     letreiro(corpo, tipo, n); aparelhos(corpo, tipo);
+    if (!MUDA_MODELO.includes(tipo) && !SEM_GIRO.includes(tipo) && !ehDispositivo(tipo) && PREDIOS[tipo].cat !== 'enfeite') acabamento(corpo, tipo, n);
     const nivel = (s.mapa[i] && s.mapa[i].nivel) || 1;
     corpo.userData.escalaY = MUDA_MODELO.includes(tipo) ? 1 : 1 + .25 * (nivel - 1); // estes trocam de modelo; os demais ganham andares
     corpo.scale.y = corpo.userData.escalaY;
