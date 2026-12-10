@@ -121,7 +121,7 @@ const PREDIOS = {
 
   escola: {
     nome: 'Escola', icone: '🏫', area: 'Educação e ECA', cor: '#0FA86A',
-    custo: 240, nivel: 1,
+    custo: 170, nivel: 1,
     efeito: { renda: 0, manutencao: 14, pop: 0, felicidade: 7 },
     servico: 'educacao',
     aula: {
@@ -144,7 +144,7 @@ const PREDIOS = {
 
   saude: {
     nome: 'Posto de Saúde', icone: '🏥', area: 'Direito à Saúde (SUS)', cor: '#0FA86A',
-    custo: 260, nivel: 1,
+    custo: 180, nivel: 1,
     efeito: { renda: 0, manutencao: 16, pop: 0, felicidade: 8 },
     servico: 'saude',
     aula: {
@@ -166,7 +166,7 @@ const PREDIOS = {
 
   parque: {
     nome: 'Parque', icone: '🌳', area: 'Direito Ambiental', cor: '#2E9E4F',
-    custo: 150, nivel: 0,
+    custo: 110, nivel: 0,
     efeito: { renda: 0, manutencao: 6, pop: 0, felicidade: 6 },
     servico: 'lazer',
     aula: {
@@ -188,7 +188,7 @@ const PREDIOS = {
 
   delegacia: {
     nome: 'Delegacia', icone: '🚓', area: 'Direito Penal e Processo Penal', cor: '#5B6B8C',
-    custo: 300, nivel: 2,
+    custo: 210, nivel: 2,
     efeito: { renda: 0, manutencao: 18, pop: 0, felicidade: 7 },
     servico: 'seguranca',
     aula: {
@@ -537,7 +537,7 @@ const PREDIOS = {
   /* ── Infraestrutura e saneamento ── */
   estacaoAgua: {
     nome: 'Estação de Água', icone: '💧', area: 'Saneamento: Água Potável', cor: '#1E88E5',
-    custo: 300, nivel: 1,
+    custo: 210, nivel: 1,
     efeito: { renda: 0, manutencao: 12, pop: 0, felicidade: 5 },
     servico: 'agua',
     aula: {
@@ -560,7 +560,7 @@ const PREDIOS = {
 
   esgoto: {
     nome: 'Estação de Esgoto', icone: '🚽', area: 'Saneamento: Esgoto', cor: '#6D8B3A',
-    custo: 320, nivel: 1,
+    custo: 220, nivel: 1,
     efeito: { renda: 0, manutencao: 14, pop: 0, felicidade: 5 },
     servico: 'esgoto',
     aula: {
@@ -583,7 +583,7 @@ const PREDIOS = {
 
   usina: {
     nome: 'Usina Solar', icone: '🔆', area: 'Energia e Geração Distribuída', cor: '#F2B705',
-    custo: 360, nivel: 2,
+    custo: 250, nivel: 2,
     efeito: { renda: 12, manutencao: 6, pop: 0, felicidade: 3 },
     servico: 'energia',
     aula: {
@@ -1160,7 +1160,7 @@ const PREDIOS = {
   },
   biblioteca: {
     nome: 'Biblioteca pública', icone: '📚', area: 'Direitos autorais e acesso à cultura', cor: '#5D4037', cat: 'culturaLazer',
-    custo: 220, nivel: 1, servico: 'educacao',
+    custo: 160, nivel: 1, servico: 'educacao',
     efeito: { renda: 0, manutencao: 6, pop: 0, felicidade: 5 },
     aula: {
       resumo: 'A biblioteca garante acesso livre ao conhecimento, e os autores têm direito sobre as próprias obras.',
@@ -1582,7 +1582,7 @@ Object.assign(PREDIOS, {
   },
   defensoria: {
     nome: 'Defensoria Pública', icone: '🛡️', area: 'Defensoria Pública e justiça gratuita', cor: '#2E7D32', cat: 'governo',
-    custo: 300, nivel: 2, servico: 'justica',
+    custo: 210, nivel: 2, servico: 'justica',
     efeito: { renda: 0, manutencao: 14, pop: 0, felicidade: 7 },
     aula: {
       resumo: 'Quem não pode pagar advogado tem direito a assistência jurídica integral e gratuita, prestada pela Defensoria Pública.',

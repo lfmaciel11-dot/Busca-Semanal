@@ -195,7 +195,7 @@ function novoEstado(nome) {
   mapa[(LINHA_RUA - 1) * LARGURA + COLUNA_RUA - 1] = { tipo: 'prefeitura' };
   adicionarAguas(mapa);
   return {
-    nome: nome || 'Cidade Legal', dinheiro: 600, xp: 0, mes: 1, reputacao: 0,
+    nome: nome || 'Cidade Legal', dinheiro: 1000, xp: 0, mes: 1, reputacao: 0,
     pop: 0, felicidade: 50, mapa, licencas: { prefeitura: true },
     casosVistos: [], casosResolvidos: 0, acertos: 0, aprendidos: [],
     pendentes: [], sequencia: 0, melhorSequencia: 0,

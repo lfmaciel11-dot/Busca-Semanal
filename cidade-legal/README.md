@@ -304,6 +304,7 @@ O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viadu
 - **Serviços com penalidade gradual**: a felicidade cai na proporção de moradores sem atendimento, em vez de cair de uma vez ao passar de 30 ou 60 moradores.
 - **Operação de crédito**: no Orçamento, a cidade pode pedir empréstimo (até 3 meses de receita, 12 parcelas, juros de 12%) — LRF, art. 32.
 - **Saldo negativo**: juros de mora de 2% ao mês; após 3 meses no vermelho o Tribunal de Contas emite parecer contrário (reputação −6).
+- **Começo mais leve**: a cidade começa com 💰 1.000, e os primeiros serviços de cada área custam menos — escola 170, biblioteca 160, posto de saúde 180, delegacia 210, Defensoria 210, praça 110, estação de água 210, esgoto 220 e usina 250. Os prédios maiores (hospital, fórum, teatro…) mantêm o preço.
 - **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
 
 ## Mais jeitos de jogar

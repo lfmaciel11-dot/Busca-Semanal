@@ -26,7 +26,8 @@ const testePasseio = async nav => {
   verificar(/trânsito/.test(await pag.$eval('#passeio-rotulo', x => x.textContent)), 'rótulo diz que está no trânsito');
   await pag.waitForTimeout(2500);
   e = await estado(pag);
-  verificar(e && e.dist < 1.6 && Math.abs(e.x) < 22 && Math.abs(e.z) < 18, 'carro continua sendo seguido de perto');
+  // a rodovia de entrada segue além da borda do mapa (|x| até ~26): o limite só pega a câmera fugindo
+  verificar(e && e.dist < 1.6 && Math.abs(e.x) < 30 && Math.abs(e.z) < 26, 'carro continua sendo seguido de perto' + (e ? ` (dist ${e.dist.toFixed(2)} x ${e.x.toFixed(1)} z ${e.z.toFixed(1)})` : ' (fora do passeio)'));
   await pag.screenshot({ path: path.join(RAIZ, 'dist', 'passeio-carro.png') });
   await pag.keyboard.press('Escape');
   await pag.waitForTimeout(400);
