@@ -2671,6 +2671,12 @@ const EVENTOS = {
     dica: 'Prefeitos podem ser reeleitos para um único período subsequente (CF, art. 14, §5º). O voto é obrigatório dos 18 aos 70 anos e facultativo para analfabetos, maiores de 70 e jovens de 16 e 17 anos (CF, art. 14, §1º).' },
   temporal: { titulo: '⛈️ Temporal!', texto: 'Uma chuva forte alagou ruas e derrubou árvores.',
     dica: 'O município deve mapear áreas de risco e manter planos de contingência da Defesa Civil (Lei 12.608/2012, art. 8º).' },
+  natal: { titulo: '🎄 Natal na cidade!', texto: 'Luzes nas ruas, árvore na praça e comércio cheio.',
+    dica: 'O 13º salário é direito de todo trabalhador com carteira assinada: a segunda parcela deve ser paga até 20 de dezembro (CF, art. 7º, VIII; Lei 4.749/1965, art. 1º).' },
+  anoNovo: { titulo: '🎆 Feliz Ano Novo!', texto: 'Fogos coloriram o céu da cidade na virada.',
+    dica: 'O município pode proibir fogos de artifício com estampido para proteger pessoas autistas, idosos e animais: o STF validou lei municipal assim (ADPF 567, 2021).' },
+  feira: { titulo: '🧺 Feira livre', texto: 'Barracas de frutas, verduras e pastel tomaram a rua.',
+    dica: 'Feiras e comércio ambulante são assunto de interesse local: o município define onde, quando e com que licença as barracas funcionam (CF, art. 30, I e VIII).' },
   auditoria: { titulo: '🔎 Auditoria do Tribunal de Contas', texto: 'Os auditores analisaram as contas da prefeitura.',
     dica: 'A Câmara Municipal julga as contas do prefeito com parecer prévio do Tribunal de Contas, que só deixa de prevalecer por 2/3 dos vereadores (CF, art. 31, §2º).' },
 };

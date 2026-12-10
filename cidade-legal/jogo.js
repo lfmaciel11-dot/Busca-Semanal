@@ -394,8 +394,10 @@ function calcular() {
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
   const parcela = s.emprestimo ? s.emprestimo.parcela : 0;
-  const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita,
+  const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
+  s.turismo = { turistas: turismo.turistas };
+  const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
@@ -423,6 +425,7 @@ function render() {
   $('barra-xp').style.width = prox ? ((s.xp - NIVEIS[n].xp) / (prox.xp - NIVEIS[n].xp) * 100) + '%' : '100%';
   $('barra-xp-txt').textContent = prox ? `${fmt(prox.xp - s.xp)} XP para ${prox.titulo}` : 'Título máximo alcançado!';
 
+  if (typeof verificarBairrosCompletos === 'function') verificarBairrosCompletos(); // antes da aba Bairros, para o selo aparecer já
   renderMapa();
   renderConstruir(c);
   renderBairros();
@@ -430,6 +433,8 @@ function render() {
   renderVade();
   renderDiario();
   renderDica(c);
+  $('badge-jornal').classList.toggle('oculto', !(s.jornal && !s.jornal.lido));
+  window.lotacaoServicos = c.descoberto; // a cena mostra fila maior onde falta atendimento
   salvar();
 }
 
@@ -528,7 +533,7 @@ function renderBairros() {
       <span class="item-icone">${dono ? b.icone : '🔒'}</span>
       <div class="item-info"><b>${b.nome}</b>
         <small>${lotes} lotes${b.lei ? ' · ' + b.lei.titulo : ' · bairro inicial'}</small>
-        ${dono ? '<small class="selo ok">✔ Faz parte da cidade</small>' : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
+        ${dono ? (typeof htmlProgressoBairro === 'function' ? htmlProgressoBairro(b) : '<small class="selo ok">✔ Faz parte da cidade</small>') : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
       </div>
       <div class="acoes-bairro">
         ${Mapa && Mapa.focar ? `<button class="btn pequeno" data-ver-bairro="${b.id}" title="Ver ${esc(b.nome)} no mapa" aria-label="Ver ${esc(b.nome)} no mapa">📍</button>` : ''}
@@ -765,6 +770,7 @@ function construirEm(i, custoFinal) {
   const custo = custoFinal ?? p.custo, antes = copia(s.mapa[i]);
   s.dinheiro -= custo;
   s.mapa[i] = { tipo };
+  if (typeof anotarObraDoMes === 'function') anotarObraDoMes(i);
   anotar(i, antes, -custo, `${p.icone} ${p.nome}`);
   ultimoConstruido = i;
   som('construir');
@@ -930,6 +936,7 @@ function arrecadarTurno(e) {
   s.dinheiro += v;
   const pref = s.mapa.findIndex(t => t && t.tipo === 'prefeitura');
   if (pref >= 0) flutuar(pref, `+${fmt(v)}`, 'pos');
+  if (amanhecer && typeof avisarFeira === 'function') avisarFeira();
   if (amanhecer) { // no amanhecer, moedas sobem dos prédios que rendem
     s.mapa.map((t, k) => (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda ? k : -1)).filter(k => k >= 0)
       .sort(() => Math.random() - .5).slice(0, 4).forEach((k, j) => setTimeout(() => flutuar(k, '💰', 'pos'), 200 + j * 160));
@@ -945,6 +952,7 @@ function arrecadarTurno(e) {
 function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
+  if (typeof aoFecharMes === 'function') aoFecharMes(c, saldo); // jornal com as notícias do mês que termina
 
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
@@ -1005,6 +1013,7 @@ function proximoMes() {
   const projeto = conta(s, 'camara') && Math.random() < .45 ? gerarProjeto() : null;
   if (projeto) setTimeout(() => toast('📜 Um projeto de lei chegou da Câmara para você sancionar ou vetar.'), 1200);
   aoPassarMes(); // desafios, orçamento participativo, bairros que crescem, audiências e revisão
+  if (typeof aoAbrirMes === 'function') aoAbrirMes();
   gerarVoz(c);
   verificarMissoes();
   render();
@@ -1024,6 +1033,8 @@ function sortearClimaEEventos(mesIdx) {
   if (mesIdx === 1) ev.push('carnaval');
   if (mesIdx === 5) ev.push('junina');
   if (mesIdx === 9 && anoDe(s.mes) % 4 === 0) ev.push('eleicao');
+  if (mesIdx === 11) ev.push('natal');
+  if (mesIdx === 0) ev.push('anoNovo');
   if (s.historia && s.historia.evento) { ev.push(s.historia.evento); if (s.historia.evento === 'temporal') s.chuva = true; delete s.historia.evento; } // acontecimento do capítulo
   if (s.chuva && Math.random() < .4) ev.push('temporal');
   if (Math.random() < .08) ev.push('auditoria');
@@ -1031,6 +1042,7 @@ function sortearClimaEEventos(mesIdx) {
     const e = EVENTOS[id];
     let efeito = '';
     if (id === 'carnaval' || id === 'junina') { s.reputacao = Math.min(30, s.reputacao + 3); efeito = 'Felicidade +3.'; }
+    if (id === 'natal' || id === 'anoNovo') { s.reputacao = Math.min(30, s.reputacao + 2); efeito = 'Felicidade +2.'; }
     if (id === 'eleicao') efeito = apurarEleicao();
     if (id === 'temporal') {
       const temBombeiros = conta(s, 'bombeiros') > 0, temPiscinao = conta(s, 'piscinao') > 0;
@@ -1048,6 +1060,7 @@ function sortearClimaEEventos(mesIdx) {
     registrar(`${e.titulo} ${e.texto} ${efeito} <i>⚖️ ${e.dica}</i>`);
     setTimeout(() => toast(e.titulo, true), 900);
   });
+  s.eventosMes = ev.slice(); // a cena 3D enfeita a cidade conforme as festas do mês
   if (s.chuva && !ev.includes('temporal')) registrar('🌧️ Mês chuvoso na cidade.');
 }
 
@@ -1315,6 +1328,7 @@ function abrirOrcamento() {
       <div><small>ISS (comércio e serviços)</small><b class="pos">+${fmt(rec.iss)}</b></div>
       <div title="Fundo de Participação dos Municípios: a União divide parte do IR e do IPI conforme a população (CF, art. 159)"><small>FPM (repasse federal)</small><b class="pos">+${fmt(c.repasses.fpm)}</b></div>
       <div title="SUS paga parte dos postos e hospitais; o Fundeb, parte das escolas e creches (CF, arts. 198 e 212-A)"><small>SUS + Fundeb</small><b class="pos">+${fmt(c.repasses.sus + c.repasses.fundeb)}</b></div>
+      <div title="Visitantes gastam em hotéis, bares e passeios: o município cobra ISS sobre esses serviços (LC 116/2003, itens 9.01 e 9.02). Museus, teatro, estádio, parques e festas atraem turistas."><small>Turismo (${fmt(c.turismo.turistas)} visitantes)</small><b class="pos">+${fmt(c.turismo.receita)}</b></div>
       <div><small>Manutenção dos prédios</small><b class="neg">−${fmt(c.manut)}</b></div>
       ${c.parcela ? `<div><small>Parcela do empréstimo (${s.emprestimo.restantes}x)</small><b class="neg">−${fmt(c.parcela)}</b></div>` : ''}
       <div title="A cada hora do relógio (~7 s) entra 1/6 do saldo do mês (mínimo 40), além do balanço mensal"><small>Arrecadação por hora (dia: +${fmt(arrecadacaoTurno(c) * TURNOS_DIA)})</small><b class="${arrecadacaoTurno(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoTurno(c))}</b></div>
@@ -1692,6 +1706,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!salvo) boasVindas();
 
   $('btn-mes').onclick = proximoMes;
+  $('btn-jornal').onclick = () => abrirJornal();
+  addEventListener('fala-morador', e => abrirFala(e.detail));
   addEventListener('arrecadar', arrecadarTurno); // o relógio da cena avisa a cada hora
   window.addEventListener('miniaturas-prontas', () => render()); // o menu ganha as miniaturas 3D
   $('btn-orcamento').onclick = abrirOrcamento;

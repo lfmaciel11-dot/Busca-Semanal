@@ -559,7 +559,7 @@ function abrirCartaoPostal() {
 
 /* ── Sons ambientes da cidade ─────────────────────────────────────────────── */
 const Ambiente = (() => {
-  let ctx = null, ruido = null, transito = null, chuva = null, ultimoPassaro = 0, ultimaSirene = 0, ultimoBipe = 0;
+  let ctx = null, ruido = null, transito = null, chuva = null, ultimoPassaro = 0, ultimaSirene = 0, ultimoBipe = 0, ultimoGrilo = 0, ultimaBatucada = 0, ultimoForro = 0, fogoTocado = 0;
   function iniciar() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -591,6 +591,21 @@ const Ambiente = (() => {
     if (h >= 6 && h < 18 && !s.chuva && agora - ultimoPassaro > 4000 + Math.random() * 6000) { ultimoPassaro = agora; [0, 140, 260].forEach(ms => setTimeout(() => bip(2400 + Math.random() * 900, .09, .025, 'sine', 3000), ms)); }
     if (Mapa.emergencia && Mapa.emergencia() && agora - ultimaSirene > 3000) { ultimaSirene = agora; bip(700, 1.4, .03, 'triangle', 1100); setTimeout(() => bip(1100, 1.4, .03, 'triangle', 700), 1400); }
     if (conta(s, 'semaforoSonoro') && dist < 9 && agora - ultimoBipe > 1000) { ultimoBipe = agora; bip(1800, .06, .02, 'square'); }
+    // grilos à noite
+    if ((h >= 19.5 || h < 5) && !s.chuva && agora - ultimoGrilo > 900 + Math.random() * 1400) { ultimoGrilo = agora; [0, 70, 140].forEach(ms => setTimeout(() => bip(4300 + Math.random() * 300, .04, .01), ms)); }
+    // festas: batucada no Carnaval, triângulo e sanfona na Festa Junina, estouro dos fogos no Ano Novo
+    const festas = typeof festasAtivas === 'function' ? festasAtivas() : [];
+    if (festas.includes('carnaval') && h >= 9 && h < 22 && agora - ultimaBatucada > 1600) {
+      ultimaBatucada = agora;
+      [0, 200, 400, 500, 600, 800, 1000, 1200, 1300, 1400].forEach((ms, k) => setTimeout(() => k % 3 === 0 ? bip(85, .16, .07 * perto, 'sine', 55) : bip(900 + (k % 2) * 300, .03, .02 * perto, 'square'), ms));
+    }
+    if (festas.includes('junina') && (h >= 16 || h < 1) && agora - ultimoForro > 2400) {
+      ultimoForro = agora;
+      [0, 300, 450, 600, 900, 1200, 1350, 1500].forEach((ms, k) => setTimeout(() => bip(2600, .05, .015 * perto, 'triangle'), ms));
+      [[392, 0], [494, 0], [440, 600], [523, 600], [392, 1200], [494, 1200]].forEach(([f, ms]) => setTimeout(() => bip(f, .55, .012 * perto, 'sawtooth'), ms));
+    }
+    const fogo = Mapa.ultimoFogo ? Mapa.ultimoFogo() : 0;
+    if (fogo && fogo !== fogoTocado) { fogoTocado = fogo; bip(110, .35, .06, 'triangle', 40); [60, 110, 170, 230].forEach(ms => setTimeout(() => bip(3000 + Math.random() * 2000, .02, .012, 'square'), ms + 120)); }
   }
   return { iniciar, atualizar };
 })();

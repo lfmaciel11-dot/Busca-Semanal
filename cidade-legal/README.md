@@ -308,6 +308,17 @@ O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viadu
 - **Arrecadação ao longo do dia**: a cada hora do relógio da cidade (~9 s de dia, ~4 s à noite) entra no caixa 1/6 do saldo previsto para o mês — no mínimo 💰 40 enquanto as contas estão no azul —, além do balanço mensal. Um dia (≈ 2 min 45 s) rende cerca de quatro meses de saldo, e uma casa (💰 120) sai em uns 20 a 30 segundos mesmo com o caixa zerado. Quando falta dinheiro, o aviso diz quanto falta e em quantos segundos dá para construir, e o prédio continua escolhido para clicar de novo. Se as despesas superam a receita, nada entra. O valor aparece no painel Construir (☀️ +X/h) e no Orçamento.
 - **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
 
+### Vida urbana (festas, moradores, jornal, turismo e bairros)
+
+Código em `vida-urbana.js` (regras e textos) e na seção "Vida urbana" de `cena3d.js` (o que aparece no 3D).
+
+- **Festas na cidade**: o Carnaval (fevereiro) traz bandeirolas na avenida e um bloco pulando com estandarte e confete; a Festa Junina (junho) monta um arraial num lote livre, com fogueira acesa, mastro de São João, bandeirinhas, barracas e quadrilha dançando em roda à noite; no Natal (dezembro) há árvore enfeitada com presentes e varais de luzinhas que piscam; no Ano Novo (janeiro) há fogos de artifício à noite. Aos domingos (a cada 7 amanheceres) monta a **feira livre**, com barracas de frutas. Cada festa traz uma lei no Diário (13º salário, fogos com estampido — STF, ADPF 567 —, competência municipal para feiras).
+- **Balões dos moradores**: sobre as casas aparecem balões com o que falta (🏫 🏥 🚓 🌳 ⚖️ 💧 🚽 ⚡ 🚌), reclamações de imposto ou dívida e elogios (😊 🌳 📸). Clicar abre a fala do morador, a lei por trás dela e um botão para construir a solução (ou tirar a licença, ou abrir o Orçamento).
+- **Jornal da cidade**: ao virar o mês sai uma edição (botão 📰, com aviso) com a obra inaugurada, as festas, leis sancionadas ou vetadas, reclamações, turistas, população e contas, além de números do mês e um "Você sabia?" de Direito Municipal.
+- **Turismo**: museus, teatro, estádio, centro cultural, shopping, parques, Portal, rodoviária e aeroporto atraem visitantes; festas e segurança aumentam o movimento. Os turistas pagam ISS de hotéis, bares e passeios (LC 116/2003), que entra na receita. Na rua aparecem turistas de chapéu, mochila e câmera, e um ônibus de excursão quando o movimento é grande.
+- **Mais vida nas ruas**: crianças de mochila indo e voltando da escola nos horários de aula, gari de colete varrendo de manhã, caminhão de lixo só à noite, fila do posto de saúde que cresce quando falta atendimento, cachorros passeando com os donos em praças e parques e, no som ambiente, grilos à noite, batucada no Carnaval, forró na Festa Junina e estouro dos fogos.
+- **Bairros com identidade**: Beira-Rio tem casas coloridas, varal e coqueiros; Serra Norte, casas de madeira com chaminé e araucária; Chácaras, cerca de madeira e pomar; Distrito Industrial, vila operária de tijolo; Jardim Sul, canteiros floridos; Vila Esperança, blocos aparentes e telha de fibrocimento, que viram reboco colorido quando a cidade constrói o Núcleo de Regularização Fundiária (Reurb). Um bairro com 4 moradias, escola, saúde, segurança e lazer fica **completo**: ganha selo ⭐ na aba Bairros, XP, felicidade e uma placa com o nome na entrada.
+
 ## Mais jeitos de jogar
 
 - **Ampliar prédios** (nível 1 a 3): cada nível soma 50% aos efeitos e deixa o prédio mais alto.
