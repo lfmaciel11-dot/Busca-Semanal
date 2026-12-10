@@ -336,9 +336,18 @@ const multManut = l => 1 + .3 * (((l && l.nivel) || 1) - 1);
 const ampliavel = tipo => PREDIOS[tipo] && PREDIOS[tipo].cat !== 'enfeite' && !['prefeitura', 'ruaLocal', 'ponteLocal', 'iluminacao'].includes(tipo);
 const custoAmpliar = l => Math.round(PREDIOS[l.tipo].custo * .8 * (l.nivel || 1));
 
+// Comércio e serviços privados vivem dos moradores: sem clientes, rendem menos
+const VAREJO = ['mercado', 'shopping', 'banco', 'posto', 'estacionamento', 'pontoTaxi', 'micromobilidade', 'motofrete', 'encomendas', 'cartorio',
+  'teatro', 'museu', 'cultura', 'trabalhoApp', 'rodoviaria', 'estadio', 'terminal', 'portal', 'telecom'];
+const clientesDoComercio = pop => 60 + pop * 2.5; // visitantes + moradores (em renda/mês que o comércio consegue faturar)
+function potencialDoLote(i) {
+  const p = PREDIOS[s.mapa[i].tipo];
+  return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1);
+}
 function rendaDoLote(i) {
   const p = PREDIOS[s.mapa[i].tipo];
-  let r = p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1) * (1 + (s.bonusRenda || 0));
+  let r = potencialDoLote(i) * (1 + (s.bonusRenda || 0));
+  if (VAREJO.includes(s.mapa[i].tipo)) r *= s.demandaComercio === undefined ? 1 : s.demandaComercio;
   if (conta(s, 'fazenda')) r *= 1.2;
   if (naZonaIdeal(i)) r *= BONUS_ZONA;
   r *= fatorImposto(s.mapa[i].tipo);
@@ -358,20 +367,36 @@ function calcular() {
     if (p.servico) servicos[p.servico] = (servicos[p.servico] || 0) + m; // nível maior atende mais gente
   });
   // Serviços públicos insuficientes reduzem a felicidade (cada unidade atende ~60 pessoas)
-  const faltas = [];
+  // A falta de um serviço pesa aos poucos: quanto mais gente sem atendimento, menos felicidade (até −6)
+  const faltas = [], descoberto = {};
+  let penalServicos = 0;
   for (const k in SERVICOS) {
-    const basica = INFRA_BASICA[k];
-    if (basica ? popCap > 60 && (servicos[k] || 0) * basica < popCap : popCap > 30 && (servicos[k] || 0) * 60 < popCap) faltas.push(k);
+    const basica = INFRA_BASICA[k], cap = basica || 60, limiar = basica ? 60 : 30;
+    const fora = Math.max(0, popCap - (servicos[k] || 0) * cap);
+    if (popCap > limiar && fora > 0) {
+      faltas.push(k); descoberto[k] = Math.round(fora);
+      penalServicos += 6 * Math.min(1, fora / cap);
+    }
   }
   felBonus += Math.min(12, felEnfeites); // enfeites ajudam, mas até um limite
   felBonus += humorImpostos();           // imposto alto irrita, baixo agrada
-  const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - faltas.length * 6)));
+  const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penalServicos)));
   const pop = Math.round(popCap * Math.min(1, 0.55 + fel / 100));
   s.felicidade = fel; s.pop = pop;
+  // o comércio fatura até onde há clientes
+  let potVarejo = 0;
+  s.mapa.forEach((t, i) => { if (t && VAREJO.includes(t.tipo)) potVarejo += potencialDoLote(i); });
+  s.demandaComercio = potVarejo > 0 ? Math.max(.3, Math.min(1, clientesDoComercio(pop) / potVarejo)) : 1;
   let renda = 0;
   s.mapa.forEach((t, i) => { if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) renda += rendaDoLote(i); });
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas };
+  // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
+  const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
+  const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
+  const parcela = s.emprestimo ? s.emprestimo.parcela : 0;
+  const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb;
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita,
+    saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
 /* ── Renderização ─────────────────────────────────────────────────────────── */
@@ -419,7 +444,7 @@ function renderDica(c) {
       : pe.oc ? `🚨 <b>${pe.oc === 'incendio' ? 'Incêndio' : 'Acidente'}</b> na cidade — clique no balão para agir.`
       : `❗ <b>${s.pendentes.length} cidadão(s)</b> esperando atendimento — clique no balão${p ? ` sobre ${p.icone} ${p.nome}` : ''}.`;
   } else if (c.faltas.length) {
-    h = `⚠️ Faltam serviços públicos: ${c.faltas.map(k => SERVICOS[k]).join(', ')}.`;
+    h = `⚠️ Faltam serviços públicos: ${c.faltas.map(k => `${SERVICOS[k]} (${fmt(c.descoberto[k])} sem atendimento)`).join(', ')}.`;
   } else {
     h = 'Escolha um prédio no painel e clique num terreno vazio. Depois, avance o mês!';
   }
@@ -452,8 +477,8 @@ function clicarLote(i) {
 function renderConstruir(c) {
   const n = nivelAtual();
   let h = `<div class="resumo-financas">
-    <span>Receita: <b class="pos">+${fmt(c.renda)}</b>/mês</span>
-    <span>Manutenção: <b class="neg">−${fmt(c.manut)}</b>/mês</span>
+    <span>Receita: <b class="pos">+${fmt(c.receita)}</b>/mês</span>
+    <span>Despesas: <b class="neg">−${fmt(c.manut + c.parcela)}</b>/mês</span>
   </div><div class="categorias">${CATEGORIAS.map(g => `<button class="chip ${g.id === categoriaAtual ? 'ativo' : ''}" data-cat="${g.id}">${g.icone} ${g.nome}</button>`).join('')}</div><ul class="lista-predios">`;
   for (const k in PREDIOS) {
     if (k === 'prefeitura') continue;
@@ -874,7 +899,7 @@ function alternarDemolir(ligar = !modoDemolir) {
 /* ── Passagem do tempo ────────────────────────────────────────────────────── */
 function proximoMes() {
   const c = calcular();
-  const saldo = c.renda - c.manut;
+  const saldo = c.saldo;
 
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
@@ -896,10 +921,21 @@ function proximoMes() {
   if (mesIdx === 7) registrar('🌼 Agosto é época dos <b>ipês-amarelos</b> — repare nas árvores da cidade!');
   if (mesIdx === 8) registrar('🌷 Começa a primavera.');
   registrar(`📅 Balanço do mês: ${saldo >= 0 ? '+' : ''}${fmt(saldo)} · ${fmt(c.pop)} habitantes · ${c.fel}% de felicidade.`);
-  if (s.dinheiro < 0) {
-    registrar('⚠️ Contas no vermelho! A <b>Lei de Responsabilidade Fiscal (LC 101/2000)</b> exige equilíbrio entre receitas e despesas.');
-    s.reputacao = Math.max(-30, s.reputacao - 3);
+  if (s.emprestimo) {
+    s.emprestimo.restantes--;
+    if (s.emprestimo.restantes <= 0) { registrar('💳 Empréstimo quitado! A cidade pode contratar outra operação de crédito se precisar.'); s.emprestimo = null; }
   }
+  if (s.dinheiro < 0) {
+    const juros = Math.ceil(-s.dinheiro * .02);
+    s.dinheiro -= juros;
+    s.mesesVermelho = (s.mesesVermelho || 0) + 1;
+    registrar(`⚠️ Contas no vermelho (juros de atraso: 💰 ${juros}). A <b>Lei de Responsabilidade Fiscal (LC 101/2000)</b> exige equilíbrio entre receitas e despesas. Dica: no 📊 Orçamento dá para pedir um empréstimo.`);
+    s.reputacao = Math.max(-30, s.reputacao - 3);
+    if (s.mesesVermelho === 3) {
+      registrar('🏛️ O <b>Tribunal de Contas</b> deu parecer contrário às contas da prefeitura (CF, art. 31). A população ficou desconfiada.');
+      s.reputacao = Math.max(-30, s.reputacao - 6);
+    }
+  } else s.mesesVermelho = 0;
   if (s.reputacao > 0) s.reputacao -= 0.5; // reputação volta lentamente ao neutro
 
   // cidadãos que esperaram demais vão embora insatisfeitos
@@ -1166,7 +1202,11 @@ function verificarMissoes() {
    Imposto mais alto arrecada mais e irrita a população. Aumento só vale depois
    da anterioridade anual e nonagesimal; redução pode valer no mês seguinte. */
 const aliquota = k => (s.impostos && s.impostos[k]) || IMPOSTOS[k].padrao;
-const fatorImposto = tipo => RESIDENCIAIS.includes(tipo) ? aliquota('iptu') / IMPOSTOS.iptu.padrao : aliquota('iss') / IMPOSTOS.iss.padrao;
+// Curva de Laffer: acima do padrão, cada aumento arrecada menos (sonegação, imóveis vazios, empresas
+// que vão para a cidade vizinha); muito alto, a arrecadação chega a cair
+const laffer = r => r <= 1 ? r : r * Math.exp(-.52 * (r - 1) * (r - 1));
+const fatorAliquota = (k, v) => laffer(v / IMPOSTOS[k].padrao);
+const fatorImposto = tipo => RESIDENCIAIS.includes(tipo) ? fatorAliquota('iptu', aliquota('iptu')) : fatorAliquota('iss', aliquota('iss'));
 const humorImpostos = () => -Math.round((aliquota('iptu') - IMPOSTOS.iptu.padrao) * 5 + (aliquota('iss') - IMPOSTOS.iss.padrao) * 3);
 const fmtAliq = v => v.toLocaleString('pt-BR', { minimumFractionDigits: v % 1 ? 1 : 0, maximumFractionDigits: 2 }) + '%';
 
@@ -1191,6 +1231,26 @@ function aplicarImpostosPendentes() {
   s.impostosPendentes = (s.impostosPendentes || []).filter(p => p.vigencia > s.mes);
 }
 
+/* Operação de crédito: dinheiro agora, pago em 12 parcelas com juros. A LRF limita o endividamento
+   e exige autorização em lei (LC 101/2000, art. 32); a parcela não pode pesar demais na receita. */
+function ofertaEmprestimo(c) {
+  const valor = Math.max(300, Math.min(3000, Math.floor(c.receita * 3 / 50) * 50));
+  return { valor, parcela: Math.ceil(valor * 1.12 / 12) };
+}
+function caixaEmprestimo(c) {
+  if (s.emprestimo) return `<p class="nota">💳 Empréstimo em andamento: faltam <b>${s.emprestimo.restantes}</b> parcelas de 💰 ${fmt(s.emprestimo.parcela)}.</p>`;
+  const o = ofertaEmprestimo(c);
+  return `<div class="emprestimo"><div><b>💳 Operação de crédito</b><small>Receba 💰 ${fmt(o.valor)} agora e pague 12 parcelas de 💰 ${fmt(o.parcela)} (juros de 12%). A LRF exige autorização em lei e limita a dívida à capacidade de pagamento da cidade (LC 101/2000, art. 32).</small></div>
+    <button class="btn" id="m-emprestimo">Pedir 💰 ${fmt(o.valor)}</button></div>`;
+}
+function contratarEmprestimo(c) {
+  if (s.emprestimo) return;
+  const o = ofertaEmprestimo(c);
+  s.emprestimo = { parcela: o.parcela, restantes: 12, valor: o.valor };
+  s.dinheiro += o.valor;
+  registrar(`💳 A Câmara autorizou um empréstimo de 💰 ${fmt(o.valor)}, pago em 12 parcelas de 💰 ${fmt(o.parcela)}. Dívida pública precisa caber no orçamento (LRF, art. 32).`);
+  som('moeda'); toast(`💳 Empréstimo de 💰 ${fmt(o.valor)} liberado`);
+}
 function abrirOrcamento() {
   const c = calcular(), rec = receitasPorImposto(), temCamara = conta(s, 'camara') > 0;
   const novo = { iptu: aliquota('iptu'), iss: aliquota('iss') };
@@ -1206,11 +1266,16 @@ function abrirOrcamento() {
   abrirModal(`<div class="cab-modal" style="--cor:#9A7208"><span class="icone-grande">📊</span>
       <div><small>Orçamento de ${esc(s.nome)} · ${nomeMes(s.mes)} · Ano ${anoDe(s.mes)}</small><h2>Orçamento e impostos</h2></div></div>
     <div class="orcamento">
-      <div><small>Receita de IPTU</small><b class="pos">+${fmt(rec.iptu)}</b></div>
-      <div><small>Receita de ISS</small><b class="pos">+${fmt(rec.iss)}</b></div>
-      <div><small>Manutenção</small><b class="neg">−${fmt(c.manut)}</b></div>
-      <div><small>Saldo do mês</small><b class="${c.renda - c.manut >= 0 ? 'pos' : 'neg'}">${c.renda - c.manut >= 0 ? '+' : ''}${fmt(c.renda - c.manut)}</b></div>
+      <div><small>IPTU (moradias)</small><b class="pos">+${fmt(rec.iptu)}</b></div>
+      <div><small>ISS (comércio e serviços)</small><b class="pos">+${fmt(rec.iss)}</b></div>
+      <div title="Fundo de Participação dos Municípios: a União divide parte do IR e do IPI conforme a população (CF, art. 159)"><small>FPM (repasse federal)</small><b class="pos">+${fmt(c.repasses.fpm)}</b></div>
+      <div title="SUS paga parte dos postos e hospitais; o Fundeb, parte das escolas e creches (CF, arts. 198 e 212-A)"><small>SUS + Fundeb</small><b class="pos">+${fmt(c.repasses.sus + c.repasses.fundeb)}</b></div>
+      <div><small>Manutenção dos prédios</small><b class="neg">−${fmt(c.manut)}</b></div>
+      ${c.parcela ? `<div><small>Parcela do empréstimo (${s.emprestimo.restantes}x)</small><b class="neg">−${fmt(c.parcela)}</b></div>` : ''}
+      <div><small>Previsão do próximo mês</small><b class="${c.saldo >= 0 ? 'pos' : 'neg'}">${c.saldo >= 0 ? '+' : ''}${fmt(c.saldo)}</b></div>
     </div>
+    ${c.demanda < .99 ? `<p class="nota">🛒 O comércio está faturando <b>${Math.round(c.demanda * 100)}%</b> do que poderia: faltam clientes. Mais moradores = mais vendas.</p>` : ''}
+    ${caixaEmprestimo(c)}
     ${linha('iptu')}${linha('iss')}
     <p class="nota" id="m-previsao"></p>
     <ul class="pontos regras-imposto">
@@ -1218,6 +1283,7 @@ function abrirOrcamento() {
       <li>Aumento só vale no ano seguinte e depois de 90 dias da lei — anterioridade anual e nonagesimal (CF, art. 150, III, "b" e "c"). Redução pode valer logo.</li>
       <li>O ISS municipal tem alíquota mínima de 2% e máxima de 5% (LC 116/2003, arts. 8º e 8º-A). O IPTU pode ser progressivo conforme o valor do imóvel (CF, art. 156, §1º).</li>
       <li>Tributo não pode ter efeito de confisco (CF, art. 150, IV).</li>
+      <li>Imposto alto demais arrecada menos (curva de Laffer): cresce a sonegação, imóveis ficam vazios e empresas vão para a cidade vizinha.</li>
     </ul>
     <div class="botoes">
       <button class="btn" id="m-fechar">Fechar</button>
@@ -1227,7 +1293,7 @@ function abrirOrcamento() {
     const previa = () => {
       const v = { iptu: +cx.querySelector('#m-iptu').value, iss: +cx.querySelector('#m-iss').value };
       ['iptu', 'iss'].forEach(k => { cx.querySelector(`#m-${k}-v`).textContent = fmtAliq(v[k]); });
-      const novaRec = rec.iptu * v.iptu / aliquota('iptu') + rec.iss * v.iss / aliquota('iss');
+      const novaRec = rec.iptu * fatorAliquota('iptu', v.iptu) / fatorAliquota('iptu', aliquota('iptu')) + rec.iss * fatorAliquota('iss', v.iss) / fatorAliquota('iss', aliquota('iss'));
       const humor = -Math.round((v.iptu - IMPOSTOS.iptu.padrao) * 5 + (v.iss - IMPOSTOS.iss.padrao) * 3) - humorImpostos();
       const datas = ['iptu', 'iss'].filter(k => v[k] !== aliquota(k)).map(k => `${IMPOSTOS[k].nome} a partir de ${nomeMes(vigenciaDe(k, v[k]))}/${anoDe(vigenciaDe(k, v[k]))}`);
       cx.querySelector('#m-previsao').innerHTML = datas.length
@@ -1236,6 +1302,8 @@ function abrirOrcamento() {
     };
     ['iptu', 'iss'].forEach(k => { cx.querySelector(`#m-${k}`).oninput = previa; });
     previa();
+    const be = cx.querySelector('#m-emprestimo');
+    if (be) be.onclick = () => { contratarEmprestimo(c); fecharModal(); render(); };
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelector('#m-enviar').onclick = () => {
       const mudou = [];

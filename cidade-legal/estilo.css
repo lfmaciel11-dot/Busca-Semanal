@@ -796,3 +796,9 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
   .barra-passeio .chip { flex: 1 1 0; min-width: 0; padding: 5px 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
   .passeio-rotulo, .barra-passeio .so-largo { display: none; }
 }
+
+/* orçamento: operação de crédito */
+.emprestimo { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--panel2); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; line-height: 1.35; }
+.emprestimo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.emprestimo .btn { flex: none; }
+@media (max-width: 520px) { .emprestimo { flex-direction: column; align-items: stretch; } }

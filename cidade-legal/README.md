@@ -296,6 +296,16 @@ As ruas locais (🛣️) mudam de forma sozinhas conforme as ruas vizinhas: reta
 
 O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viaduto e em curva (art. 206, II), e em cruzamento, entrando na contramão (art. 206, IV). Na rotatória, os carros contornam a ilha central e esperam quem já está circulando; no retorno, alguns fazem a meia-volta quando a outra faixa está livre.
 
+### Economia e caixa
+
+- **Receitas**: IPTU (moradias), ISS (comércio e serviços) e repasses — FPM (20 + 0,5 por morador), SUS (metade da manutenção de saúde) e Fundeb (metade da manutenção de escolas e creches).
+- **Comércio depende de clientes**: lojas, mercados e shoppings faturam conforme a população (60 + 2,5 clientes por morador). Cidade só de lojas fatura ~30%.
+- **Curva de Laffer**: aumentar imposto acima do padrão arrecada mais até certo ponto; alíquotas altas demais arrecadam menos (sonegação e fuga de empresas).
+- **Serviços com penalidade gradual**: a felicidade cai na proporção de moradores sem atendimento, em vez de cair de uma vez ao passar de 30 ou 60 moradores.
+- **Operação de crédito**: no Orçamento, a cidade pode pedir empréstimo (até 3 meses de receita, 12 parcelas, juros de 12%) — LRF, art. 32.
+- **Saldo negativo**: juros de mora de 2% ao mês; após 3 meses no vermelho o Tribunal de Contas emite parecer contrário (reputação −6).
+- **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
+
 ## Mais jeitos de jogar
 
 - **Ampliar prédios** (nível 1 a 3): cada nível soma 50% aos efeitos e deixa o prédio mais alto.
