@@ -47,7 +47,7 @@
   <div class="moldura-mapa">
     <canvas id="mapa" class="mapa-iso" tabindex="0" aria-label="Mapa da cidade. Use as setas para escolher um lote e Enter para agir." aria-describedby="anuncio"></canvas>
     <div class="controles-mapa hud">
-      <button id="btn-passeio" class="btn icone" title="Modo passeio: a câmera gira sozinha" aria-label="Modo passeio"><svg class="ico"><use href="#i-video"/></svg></button>
+      <button id="btn-passeio" class="btn icone" title="Modo passeio: desça para a rua e acompanhe um morador ou um carro" aria-label="Modo passeio na rua"><svg class="ico"><use href="#i-video"/></svg></button>
       <button id="btn-foto" class="btn icone" title="Cartão-postal da cidade" aria-label="Cartão-postal da cidade"><svg class="ico"><use href="#i-foto"/></svg></button>
       <button id="btn-minimapa" class="btn icone" title="Minimapa" aria-label="Mostrar ou esconder o minimapa"><svg class="ico"><use href="#i-mapa"/></svg></button>
       <button id="btn-visoes" class="btn icone" title="Visões de cobertura dos serviços" aria-label="Visões de cobertura dos serviços"><svg class="ico"><use href="#i-camadas"/></svg></button>
@@ -58,6 +58,13 @@
       <button id="btn-demolir" class="btn icone" title="Demolir: clique no que quer tirar (volta metade do valor)" aria-label="Modo demolir"><svg class="ico"><use href="#i-demolir"/></svg></button>
       <button id="btn-desfazer" class="btn icone" title="Desfazer a última ação do mês (Ctrl+Z)" aria-label="Desfazer a última ação"><svg class="ico"><use href="#i-desfazer"/></svg></button>
       <button id="btn-placas" class="btn icone" title="Placas: só quando importa / todas" aria-label="Alternar placas dos prédios"><svg class="ico"><use href="#i-placa"/></svg></button>
+    </div>
+    <div id="barra-passeio" class="barra-passeio hud oculto" role="group" aria-label="Modo passeio">
+      <span id="passeio-rotulo" class="passeio-rotulo" aria-live="polite">🚶 Passeando com um morador</span>
+      <button id="passeio-pessoa" class="chip" type="button">👤 <span class="so-largo">Outra </span>pessoa</button>
+      <button id="passeio-carro" class="chip" type="button">🚗 <span class="so-largo">Seguir </span>carro</button>
+      <button id="passeio-aereo" class="chip" type="button" title="Sai da rua e gira a câmera devagar sobre a cidade">🎥 <span class="so-largo">Volta </span>aérea</button>
+      <button id="passeio-sair" class="chip" type="button">✖ Sair</button>
     </div>
     <canvas id="minimapa" class="minimapa hud" width="160" height="120" aria-label="Minimapa: clique para levar a câmera até o ponto"></canvas>
     <div id="visoes" class="visoes hud oculto" role="group" aria-label="Visões de cobertura"></div>

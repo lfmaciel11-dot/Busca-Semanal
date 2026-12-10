@@ -1,0 +1,43 @@
+// Modo passeio: a câmera desce para a calçada, acompanha um morador ou um carro e volta ao normal.
+const path = require('path');
+const { abrirJogo, comecar, verificar, rodar, RAIZ } = require('./comum');
+const clicar = (pag, sel) => pag.evaluate(q => document.querySelector(q).click(), sel);
+const estado = pag => pag.evaluate(() => Mapa.emPasseio());
+
+rodar('Modo passeio', async nav => {
+  const { pag, erros } = await abrirJogo(nav);
+  await comecar(pag);
+  await pag.waitForTimeout(1500);
+  const antes = await pag.evaluate(() => Mapa.alvoCamera());
+  await clicar(pag, '#btn-passeio');
+  await pag.waitForTimeout(800);
+  let e = await estado(pag);
+  verificar(e && e.tipo === 'pessoa', 'botão de passeio segue um morador');
+  verificar(e && e.y > .05 && e.dist < 1.5, 'câmera na altura da rua, perto da pessoa');
+  verificar(!(await pag.$eval('#barra-passeio', b => b.classList.contains('oculto'))), 'barra do passeio aparece');
+  const p1 = { x: e.x, z: e.z };
+  await pag.waitForTimeout(1500);
+  e = await estado(pag);
+  verificar(Math.hypot(e.x - p1.x, e.z - p1.z) > .02, 'câmera anda junto com o morador');
+  await clicar(pag, '#passeio-carro');
+  await pag.waitForTimeout(800);
+  e = await estado(pag);
+  verificar(e && e.tipo === 'carro' && e.dist < 1.6, 'troca para seguir um carro');
+  verificar(/trânsito/.test(await pag.$eval('#passeio-rotulo', x => x.textContent)), 'rótulo diz que está no trânsito');
+  await pag.waitForTimeout(2500);
+  e = await estado(pag);
+  verificar(e && e.dist < 1.6 && Math.abs(e.x) < 22 && Math.abs(e.z) < 18, 'carro continua sendo seguido de perto');
+  await pag.screenshot({ path: path.join(RAIZ, 'dist', 'passeio-carro.png') });
+  await pag.keyboard.press('Escape');
+  await pag.waitForTimeout(400);
+  verificar(!(await estado(pag)), 'Esc sai do passeio');
+  verificar(await pag.$eval('#barra-passeio', b => b.classList.contains('oculto')), 'barra some ao sair');
+  const depois = await pag.evaluate(() => Mapa.alvoCamera());
+  verificar(Math.abs(depois.dist - antes.dist) < .5 && Math.abs(depois.x - antes.x) < .5, 'câmera volta para onde estava');
+  // construir com o passeio aberto devolve a câmera para cima (focar sai do passeio)
+  await clicar(pag, '#btn-passeio'); await pag.waitForTimeout(300);
+  await pag.evaluate(() => Mapa.focar(LINHA_RUA * LARGURA + 3));
+  await pag.waitForTimeout(300);
+  verificar(!(await estado(pag)), 'focar um lote encerra o passeio');
+  verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
+});

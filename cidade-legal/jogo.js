@@ -1652,7 +1652,24 @@ document.addEventListener('DOMContentLoaded', () => {
   atualizarDesfazer();
   $('btn-placas').onclick = () => { const todas = Mapa.alternarPlacas(); renderMapa(); toast(todas ? '🏷️ Mostrando as placas de todos os prédios' : '🏷️ Placas só quando importa (casos, obras e mouse)'); };
   if (Mapa.passeio) {
-    $('btn-passeio').onclick = () => { const on = Mapa.passeio(); $('btn-passeio').classList.toggle('ativo', on); };
+    const atualizarPasseio = info => {
+      const aereo = !info && Mapa.voltaAerea && Mapa.girando && Mapa.girando();
+      $('btn-passeio').classList.toggle('ativo', !!info || !!aereo);
+      $('barra-passeio').classList.toggle('oculto', !info);
+      document.querySelector('.app').classList.toggle('em-passeio', !!info);
+      if (info) $('passeio-rotulo').textContent = info.tipo === 'carro' ? '🚗 Dentro do trânsito' : '🚶 Passeando com um morador';
+    };
+    addEventListener('passeio-rua', e => atualizarPasseio(e.detail));
+    $('btn-passeio').onclick = () => {
+      som('clique');
+      if (Mapa.girando && Mapa.girando()) { Mapa.voltaAerea(); atualizarPasseio(null); return; }
+      if (Mapa.emPasseio()) { Mapa.passeio(false); return; }
+      if (!Mapa.passeio('pessoa')) toast('🚶 Ainda não há ninguém na rua: construa casas perto da avenida');
+    };
+    $('passeio-pessoa').onclick = () => Mapa.passeio('pessoa');
+    $('passeio-carro').onclick = () => Mapa.passeio('carro');
+    $('passeio-sair').onclick = () => Mapa.passeio(false);
+    $('passeio-aereo').onclick = () => { Mapa.voltaAerea(); atualizarPasseio(null); };
     $('btn-foto').onclick = () => { som('moeda'); Mapa.foto(`${s.nome.replace(/[^\w\-]+/g, '-').toLowerCase() || 'cidade'}.png`); toast('📸 Foto da cidade salva!'); };
   } else { $('btn-passeio').hidden = true; $('btn-foto').hidden = true; }
   if (Mapa.graficos) {
@@ -1666,6 +1683,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); desfazerUltima(); return; }
     if (e.key === 'Escape' && modoDemolir && $('modal').classList.contains('oculto')) { alternarDemolir(false); return; }
+    if (e.key === 'Escape' && Mapa.emPasseio && Mapa.emPasseio() && $('modal').classList.contains('oculto')) { Mapa.passeio(false); return; }
     if (e.key === 'Escape') {
       // provas não podem ser puladas com Esc; aulas, informações e casos ainda não respondidos sim
       const cx = $('modal-caixa');

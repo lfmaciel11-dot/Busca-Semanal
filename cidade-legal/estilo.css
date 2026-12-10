@@ -777,3 +777,22 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
 .quiz-contexto { margin: 8px 0; font-size: 14px; }
 .aula-relampago h3 { margin: 12px 0 4px; font-size: 15px; }
 .aula-relampago { max-height: 52vh; overflow: auto; }
+
+/* modo passeio: câmera na altura da rua */
+.barra-passeio {
+  position: absolute; z-index: 17; transform: translateX(-50%); bottom: max(var(--gap-hud, 10px), env(safe-area-inset-bottom, 0px));
+  left: calc((100% - var(--painel-l, 0px) - var(--gap-hud, 10px) * 2 - 60px) / 2);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px;
+  max-width: calc(100% - 32px); line-height: 1.3;
+}
+.barra-passeio.oculto { display: none; }
+.passeio-rotulo { font-family: "Fredoka", sans-serif; font-weight: 600; padding: 0 6px; white-space: nowrap; }
+.barra-passeio .chip { padding: 5px 12px; white-space: nowrap; }
+.app.em-passeio .ajuda-mapa, .app.em-passeio .minimapa { visibility: hidden; }
+.app.painel-fechado .barra-passeio { left: 50%; }
+@media (max-width: 760px) {
+  .barra-passeio, .app.painel-fechado .barra-passeio { left: 8px; right: 8px; transform: none; max-width: none; flex-wrap: nowrap; gap: 4px; padding: 4px; border-radius: 16px; bottom: calc(var(--painel-h) + 76px); transition: bottom .35s; }
+  .app.painel-fechado .barra-passeio { bottom: 116px; }
+  .barra-passeio .chip { flex: 1 1 0; min-width: 0; padding: 5px 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .passeio-rotulo, .barra-passeio .so-largo { display: none; }
+}

@@ -3563,7 +3563,7 @@ const Cena = (() => {
       if (k.obj.userData.cadeirante && !reduzido) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
       k.obj.position.y = Math.abs(passo) * .006;
       // à noite, metade das pessoas está em casa
-      k.obj.visible = k.p > k.ini + .05 && k.p < k.fim - .05 && !(luzes > .6 && n % 2);
+      k.obj.visible = k.obj.userData.seguida || (k.p > k.ini + .05 && k.p < k.fim - .05 && !(luzes > .6 && n % 2));
     });
   }
 
@@ -3997,6 +3997,89 @@ const Cena = (() => {
 
   /* ── Laço de animação ───────────────────────────────────────────────────── */
   let ultimo = performance.now();
+  /* ── Modo passeio: a câmera desce para a rua e acompanha um morador ou um carro ── */
+  let passeioRua = null, arrastando = false;
+  function alvosPasseio(tipo) {
+    if (tipo === 'carro') return carros.concat(carrosLocais).map(k => k.obj).filter(o => o && o.parent);
+    return pessoas.filter(k => k.obj.parent && !k.obj.userData.cadeirante).map(k => k.obj)
+      .concat(pessoas.filter(k => k.obj.parent && k.obj.userData.cadeirante).map(k => k.obj));
+  }
+  function escolherNoPasseio(tipo) {
+    let lista = alvosPasseio(tipo);
+    if (!lista.length) { tipo = tipo === 'carro' ? 'pessoa' : 'carro'; lista = alvosPasseio(tipo); }
+    if (!lista.length) return false;
+    const atual = passeioRua.obj, iAtual = lista.indexOf(atual);
+    // prefere quem está visível agora (à noite parte das pessoas está em casa)
+    let obj = null;
+    for (let d = 1; d <= lista.length && !obj; d++) { const o = lista[(iAtual + d + lista.length) % lista.length]; if (o.visible && o !== atual) obj = o; }
+    obj = obj || lista[(iAtual + 1) % lista.length];
+    if (atual) atual.userData.seguida = false;
+    obj.userData.seguida = true;
+    passeioRua.tipo = tipo; passeioRua.obj = obj; passeioRua.ant = null;
+    // câmera atrás e um pouco acima, olhando na direção em que o alvo anda
+    const p = obj.getWorldPosition(new THREE.Vector3()), frente = (tipo === 'carro' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)).applyQuaternion(obj.getWorldQuaternion(new THREE.Quaternion()));
+    frente.y = 0; if (frente.lengthSq() < 1e-6) frente.set(0, 0, 1); frente.normalize();
+    const alt = tipo === 'carro' ? .11 : .12;
+    controls.target.set(p.x, alt, p.z);
+    camera.position.copy(controls.target).addScaledVector(frente, tipo === 'carro' ? -.85 : -.6).add(new THREE.Vector3(0, tipo === 'carro' ? .2 : .1, 0));
+    return true;
+  }
+  function entrarNoPasseio(tipo) {
+    if (passeioRua) { const ok = escolherNoPasseio(tipo); avisarPasseio(); return ok; }
+    passeioRua = { obj: null, salvo: {
+      min: controls.minDistance, max: controls.maxDistance, pmin: controls.minPolarAngle, pmax: controls.maxPolarAngle,
+      near: camera.near, far: camera.far, alvo: controls.target.clone(), pos: camera.position.clone(),
+      mouse: { ...controls.mouseButtons }, toque: { ...controls.touches }, pan: controls.enablePan, giro: controls.autoRotate } };
+    if (!escolherNoPasseio(tipo)) { sairDoPasseio(); return false; }
+    voo = null; controls.autoRotate = false;
+    controls.minDistance = .3; controls.maxDistance = 3.5;
+    controls.minPolarAngle = .35; controls.maxPolarAngle = 1.62;
+    controls.enablePan = false;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    camera.near = .03; camera.far = 90; camera.updateProjectionMatrix();
+    avisarPasseio();
+    return true;
+  }
+  function sairDoPasseio() {
+    if (!passeioRua) return;
+    const v = passeioRua.salvo;
+    if (passeioRua.obj) passeioRua.obj.userData.seguida = false;
+    passeioRua = null; marcasDeBairro(true);
+    Object.assign(controls, { minDistance: v.min, maxDistance: v.max, minPolarAngle: v.pmin, maxPolarAngle: v.pmax, enablePan: v.pan });
+    controls.mouseButtons = v.mouse; controls.touches = v.toque;
+    camera.near = v.near; camera.far = v.far; camera.updateProjectionMatrix();
+    controls.target.copy(v.alvo); camera.position.copy(v.pos); controls.update();
+    avisarPasseio();
+  }
+  function avisarPasseio() {
+    dispatchEvent(new CustomEvent('passeio-rua', { detail: passeioRua ? { tipo: passeioRua.tipo } : null }));
+  }
+  function marcasDeBairro(ver) { Object.values(zonas).forEach(z => { z[1].visible = ver; z[2].visible = ver; }); }
+  function seguirNoPasseio(dt) {
+    marcasDeBairro(false); // na altura da rua, bordas e placas de bairro à venda cortariam a tela
+    let o = passeioRua.obj;
+    if (!o || !o.parent) { if (!escolherNoPasseio(passeioRua.tipo)) { sairDoPasseio(); return; } o = passeioRua.obj; avisarPasseio(); }
+    const p = o.getWorldPosition(new THREE.Vector3());
+    p.y = (passeioRua.tipo === 'carro' ? .11 : .12);
+    const delta = p.clone().sub(controls.target);
+    if (delta.lengthSq() > 2.5) { // deu a volta no fim da calçada: corta direto, sem atravessar a cidade voando
+      controls.target.add(delta); camera.position.add(delta); passeioRua.ant = p; return;
+    }
+    controls.target.add(delta); camera.position.add(delta);
+    // sem o jogador mexendo, a câmera vai voltando para trás do alvo, como quem acompanha a pé
+    const ant = passeioRua.ant; passeioRua.ant = p;
+    if (!ant || arrastando || reduzido) return;
+    const mov = p.clone().sub(ant); mov.y = 0;
+    if (mov.lengthSq() < 1e-8) return;
+    const off = camera.position.clone().sub(controls.target), h = Math.hypot(off.x, off.z);
+    const atras = mov.normalize().multiplyScalar(-h);
+    const k = Math.min(1, dt * 1.6);
+    off.x += (atras.x - off.x) * k; off.z += (atras.z - off.z) * k;
+    const h2 = Math.hypot(off.x, off.z) || 1; off.x *= h / h2; off.z *= h / h2;
+    camera.position.copy(controls.target).add(off);
+  }
+
   function quadro(agora) {
     requestAnimationFrame(quadro);
     const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
@@ -4051,6 +4134,7 @@ const Cena = (() => {
       if (x >= 1) voo = null;
     }
     moverPorTeclado(dt);
+    if (passeioRua) seguirNoPasseio(dt);
     controls.update();
     // névoa acompanha o zoom: de perto o horizonte fica suave, de longe dá para ver a cidade inteira
     const distCam = camera.position.distanceTo(controls.target);
@@ -4144,6 +4228,7 @@ const Cena = (() => {
       }
     }
     if (graficosAltos && composer) {
+      passoFinal.uniforms.forca.value = passeioRua ? 0 : 3.2 * renderer.getPixelRatio(); // sem efeito maquete na rua
       passoBrilho.strength = .12 + .7 * luzes; passoBrilho.threshold = .92 - .25 * luzes;
       const foco = hover >= 0 ? hover : cursor;
       passoContorno.selectedObjects = foco >= 0 && predios[foco] && !s.selecionado ? [predios[foco].userData.corpo] : [];
@@ -4265,10 +4350,13 @@ const Cena = (() => {
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.addEventListener('change', () => {
+      if (passeioRua) return; // no passeio o alvo é quem está sendo seguido (carros saem um pouco do mapa)
       controls.target.x = Math.max(-LARGURA / 2 - 4, Math.min(LARGURA / 2 + 4, controls.target.x));
       controls.target.z = Math.max(-ALTURA / 2 - 4, Math.min(ALTURA / 2 + 4, controls.target.z));
       controls.target.y = 0;
     });
+    controls.addEventListener('start', () => { arrastando = true; });
+    controls.addEventListener('end', () => { arrastando = false; });
     // teclado: W A S D movem, Q E giram (setas continuam escolhendo o lote para quem usa leitor de tela)
     const teclas = new Set();
     addEventListener('keydown', e => {
@@ -4285,7 +4373,7 @@ const Cena = (() => {
       const v = new THREE.Vector3(), passo = dt * (4 + dir.length() * .9);
       if (teclas.has('w')) v.add(frente); if (teclas.has('s')) v.sub(frente);
       if (teclas.has('d')) v.add(lado); if (teclas.has('a')) v.sub(lado);
-      if (v.lengthSq()) { v.setLength(passo); controls.target.add(v); camera.position.add(v); }
+      if (v.lengthSq() && !passeioRua) { v.setLength(passo); controls.target.add(v); camera.position.add(v); }
       const giro = (teclas.has('q') ? 1 : 0) - (teclas.has('e') ? 1 : 0);
       if (giro) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), giro * dt * 1.4); camera.position.copy(controls.target).add(dir); }
       controls.dispatchEvent({ type: 'change' });
@@ -4364,6 +4452,7 @@ const Cena = (() => {
     visao(k) { visaoAtiva = k; return desenharVisao(); },
     focar(i, perto, distancia) {
       if (!pronto || i < 0) return;
+      sairDoPasseio();
       const alvo = new THREE.Vector3(posX(i % LARGURA), 0, posZ(Math.floor(i / LARGURA)));
       const dir = camera.position.clone().sub(controls.target);
       const dist = distancia || (perto ? 6.5 : Math.min(Math.max(dir.length(), 7), 11));
@@ -4373,6 +4462,7 @@ const Cena = (() => {
     },
     focarPonto(x, z, distancia = 8) { // ponto do mundo (para mostrar a cachoeira e outros arredores)
       if (!pronto) return;
+      sairDoPasseio();
       const dir = camera.position.clone().sub(controls.target).setLength(distancia);
       controls.target.set(x, 0, z); camera.position.copy(controls.target).add(dir); voo = null;
     },
@@ -4381,7 +4471,14 @@ const Cena = (() => {
       if (alternar) { graficosAltos = !graficosAltos; escolhaDoUsuario = true; try { localStorage.setItem('cidade-legal-graficos', graficosAltos ? 'altos' : 'leves'); } catch (e) { /* ignora */ } }
       return graficosAltos;
     },
-    passeio() { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },
+    passeio(tipo) { // tipo: 'pessoa' | 'carro' entra ou troca o alvo; false sai; sem nada alterna
+      if (!pronto) return false;
+      if (tipo === false || (tipo === undefined && passeioRua)) { sairDoPasseio(); return false; }
+      return entrarNoPasseio(tipo || 'pessoa');
+    },
+    emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
+    girando: () => !!(controls && controls.autoRotate),
+    voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },
     hora: () => hora,
     emergencia: () => emergenciaAtiva(),
     alvoCamera: () => controls && { x: controls.target.x + LARGURA / 2 - .5, z: controls.target.z + ALTURA / 2 - .5, dist: camera.position.distanceTo(controls.target) },
@@ -4404,7 +4501,7 @@ const Cena = (() => {
       } else brotando[i] = performance.now();
     },
     zoom(delta) {
-      if (delta === 0) { camera.position.copy(VISTA.pos); controls.target.copy(VISTA.alvo); controls.update(); return; }
+      if (delta === 0) { sairDoPasseio(); camera.position.copy(VISTA.pos); controls.target.copy(VISTA.alvo); controls.update(); return; }
       const dir = camera.position.clone().sub(controls.target);
       const d = Math.max(controls.minDistance, Math.min(controls.maxDistance, dir.length() * (delta > 0 ? .72 : 1.38)));
       camera.position.copy(controls.target).add(dir.setLength(d));

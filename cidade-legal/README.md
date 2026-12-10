@@ -329,7 +329,7 @@ As texturas são geradas por computador (`python3 ferramentas/gerar_texturas.py`
 
 ## Clima e eventos
 
-Cada mês pode ser chuvoso (mais no verão, menos no inverno), com chuva visível na cidade. Eventos trazem uma dica de lei no Diário Oficial: Carnaval (fevereiro), Festa Junina (junho), eleições municipais (outubro, a cada 4 anos — reeleição se a aprovação for boa), temporais (os Bombeiros reduzem os estragos) e auditorias do Tribunal de Contas. No mapa, 🎥 liga o modo passeio e 📸 salva uma foto da cidade.
+Cada mês pode ser chuvoso (mais no verão, menos no inverno), com chuva visível na cidade. Eventos trazem uma dica de lei no Diário Oficial: Carnaval (fevereiro), Festa Junina (junho), eleições municipais (outubro, a cada 4 anos — reeleição se a aprovação for boa), temporais (os Bombeiros reduzem os estragos) e auditorias do Tribunal de Contas. No mapa, 🎥 liga o modo passeio (a câmera desce para a calçada e acompanha um morador ou um carro; Esc ou ✖ volta) e 📸 salva uma foto da cidade.
 
 ## Como adicionar conteúdo
 
@@ -364,3 +364,6 @@ O progresso fica salvo no navegador (localStorage).
 - **Porto:** cais virado para a água, contêineres empilhados, portêiner que move a carga, navio atracado e torre de luz.
 - **Rodoviária:** terminal com abóbada, marquise, plataforma coberta, vagas inclinadas com três ônibus e relógio.
 - **Aeroporto:** pista com balizas que acendem à noite, terminal envidraçado, ponte de embarque, avião de linha, torre de controle e biruta.
+
+### Modo passeio
+O botão 🎥 coloca a câmera na altura da rua, atrás de um morador que anda pela calçada da avenida. Arrastar gira o olhar e a roda (ou o pinça) aproxima. Quando o jogador solta, a câmera volta sozinha para trás de quem está sendo seguido. A barra do passeio troca de pessoa (👤), passa a seguir um carro no trânsito (🚗), liga a volta aérea antiga, com a câmera girando devagar sobre a cidade (🎥), ou sai (✖ ou Esc). Ao sair, a câmera volta exatamente para onde estava. Construir algo ou recentralizar também encerra o passeio. Na rua, o efeito maquete e as marcas dos bairros à venda ficam desligados. À noite, a pessoa seguida continua na rua. Teste: `ferramentas/testes/passeio.js`.
