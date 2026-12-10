@@ -13,7 +13,7 @@
 const Cena = (() => {
   let renderer, scene, camera, controls, cv, aoClicar, aoClicarPessoa, pessoaSobMouse = -1;
   let sol, lua, hemi, estrelas, plano, destaque, rotulo, relogioEl, ceuMat, solDisco, luaDisco, grama;
-  let mostrarPlacas = true, reduzido = false;
+  let mostrarPlacas = true, reduzido = false, diaParado = 0;
   let hora = 9, lapso = null, estacaoAtual = '', bairrosDesenhados = '', voo = null;
   const pessoas = [], zonas = {};
   const predios = {};      // lote → THREE.Group
@@ -4335,7 +4335,11 @@ const Cena = (() => {
       hora = (lapso.de + 24 * suave(x)) % 24;
       if (x >= 1) lapso = null;
     } else if (!reduzido) {
+      const antes = hora;
       hora = (hora + dt * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
+      if (antes < 6 && hora >= 6) dispatchEvent(new CustomEvent('novo-dia')); // amanheceu: arrecadação do dia
+    } else if ((diaParado += dt) >= 165) { // movimento reduzido: o relógio fica parado, mas os dias passam
+      diaParado = 0; dispatchEvent(new CustomEvent('novo-dia'));
     }
     const luzes = aplicarHora(hora);
     atualizarAmbiente();

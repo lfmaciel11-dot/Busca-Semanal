@@ -8192,7 +8192,7 @@ const TEXTURAS = {
 const Cena = (() => {
   let renderer, scene, camera, controls, cv, aoClicar, aoClicarPessoa, pessoaSobMouse = -1;
   let sol, lua, hemi, estrelas, plano, destaque, rotulo, relogioEl, ceuMat, solDisco, luaDisco, grama;
-  let mostrarPlacas = true, reduzido = false;
+  let mostrarPlacas = true, reduzido = false, diaParado = 0;
   let hora = 9, lapso = null, estacaoAtual = '', bairrosDesenhados = '', voo = null;
   const pessoas = [], zonas = {};
   const predios = {};      // lote → THREE.Group
@@ -12514,7 +12514,11 @@ const Cena = (() => {
       hora = (lapso.de + 24 * suave(x)) % 24;
       if (x >= 1) lapso = null;
     } else if (!reduzido) {
+      const antes = hora;
       hora = (hora + dt * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
+      if (antes < 6 && hora >= 6) dispatchEvent(new CustomEvent('novo-dia')); // amanheceu: arrecadação do dia
+    } else if ((diaParado += dt) >= 165) { // movimento reduzido: o relógio fica parado, mas os dias passam
+      diaParado = 0; dispatchEvent(new CustomEvent('novo-dia'));
     }
     const luzes = aplicarHora(hora);
     atualizarAmbiente();
@@ -13074,7 +13078,7 @@ function instalarVia(i) {
   const tipo = s.selecionado, p = PREDIOS[tipo];
   const erro = validarVia(tipo, i);
   if (erro) { toast(erro); return; }
-  if (s.dinheiro < p.custo) { toast('💸 Orçamento insuficiente.'); s.selecionado = null; render(); return; }
+  if (s.dinheiro < p.custo) { toast('💸 Orçamento insuficiente. A arrecadação do dia entra ao amanhecer, ou passe o mês.'); s.selecionado = null; render(); return; }
   const antes = copia(s.mapa[i]);
   s.dinheiro -= p.custo;
   if (p.acess) (s.mapa[i].acess = s.mapa[i].acess || []).push(tipo); else s.mapa[i].via = tipo;
@@ -13428,6 +13432,7 @@ function renderConstruir(c) {
   const n = nivelAtual();
   let h = `<div class="resumo-financas">
     <span>Receita: <b class="pos">+${fmt(c.receita)}</b>/mês</span>
+    <span title="Entra no caixa a cada amanhecer">☀️ <b class="${arrecadacaoDiaria(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoDiaria(c))}</b>/dia</span>
     <span>Despesas: <b class="neg">−${fmt(c.manut + c.parcela)}</b>/mês</span>
   </div><div class="categorias">${CATEGORIAS.map(g => `<button class="chip ${g.id === categoriaAtual ? 'ativo' : ''}" data-cat="${g.id}">${g.icone} ${g.nome}</button>`).join('')}</div><ul class="lista-predios">`;
   for (const k in PREDIOS) {
@@ -13709,7 +13714,7 @@ function construirEm(i, custoFinal) {
   const aeroporto = j => s.mapa[j] && s.mapa[j].tipo === 'aeroporto';
   if (tipo === 'aeroporto' && vizinhos(i, 2).some(residencial)) { toast('✈️ Zona de ruído: o aeroporto precisa ficar a pelo menos 2 lotes de moradias (Código Brasileiro de Aeronáutica, arts. 43 a 46).'); return; }
   if (RESIDENCIAIS.includes(tipo) && vizinhos(i, 2).some(aeroporto)) { toast('✈️ Zona de ruído do aeroporto: moradias precisam ficar a pelo menos 2 lotes de distância.'); return; }
-  if (s.dinheiro < p.custo) { toast('💸 Orçamento insuficiente.'); s.selecionado = null; render(); return; }
+  if (s.dinheiro < p.custo) { toast('💸 Orçamento insuficiente. A arrecadação do dia entra ao amanhecer, ou passe o mês.'); s.selecionado = null; render(); return; }
   if (custoFinal === undefined && precisaLicitacao(tipo)) { abrirLicitacao(tipo, i); return; } // obra pública: primeiro a licitação
   const custo = custoFinal ?? p.custo, antes = copia(s.mapa[i]);
   s.dinheiro -= custo;
@@ -13847,6 +13852,32 @@ function alternarDemolir(ligar = !modoDemolir) {
 }
 
 /* ── Passagem do tempo ────────────────────────────────────────────────────── */
+// Arrecadação do dia: a cada amanhecer entra no caixa 1/5 do saldo previsto para o mês.
+// Tributos e repasses chegam aos poucos (o FPM, por exemplo, é creditado a cada dez dias).
+const FRACAO_DIARIA = 5;
+const arrecadacaoDiaria = c => Math.max(0, Math.round(c.saldo / FRACAO_DIARIA));
+function arrecadarDia() {
+  if (!s) return;
+  const c = calcular(), v = arrecadacaoDiaria(c);
+  s.dias = (s.dias || 0) + 1;
+  if (v <= 0) {
+    if (!s.avisoDiaSemReceita) { s.avisoDiaSemReceita = true; toast('📉 Hoje não entrou dinheiro: as despesas estão maiores que a receita. Veja o 📊 Orçamento.', true); }
+    return;
+  }
+  s.avisoDiaSemReceita = false;
+  s.dinheiro += v;
+  const pref = s.mapa.findIndex(t => t && t.tipo === 'prefeitura');
+  if (pref >= 0) flutuar(pref, `+${fmt(v)} hoje`, 'pos');
+  s.mapa.map((t, k) => (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda ? k : -1)).filter(k => k >= 0)
+    .sort(() => Math.random() - .5).slice(0, 4).forEach((k, j) => setTimeout(() => flutuar(k, '💰', 'pos'), 200 + j * 160));
+  som('moeda');
+  if (!s.viuArrecadacaoDiaria) {
+    s.viuArrecadacaoDiaria = true;
+    registrar(`☀️ <b>Arrecadação do dia</b>: a cada amanhecer entra no caixa uma parte do saldo do mês (💰 ${fmt(v)} hoje). Na vida real os tributos são pagos ao longo do mês e o FPM chega a cada dez dias. Se o caixa acabar, espere o dia raiar ou passe o mês.`);
+  }
+  render();
+}
+
 function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
@@ -14222,6 +14253,7 @@ function abrirOrcamento() {
       <div title="SUS paga parte dos postos e hospitais; o Fundeb, parte das escolas e creches (CF, arts. 198 e 212-A)"><small>SUS + Fundeb</small><b class="pos">+${fmt(c.repasses.sus + c.repasses.fundeb)}</b></div>
       <div><small>Manutenção dos prédios</small><b class="neg">−${fmt(c.manut)}</b></div>
       ${c.parcela ? `<div><small>Parcela do empréstimo (${s.emprestimo.restantes}x)</small><b class="neg">−${fmt(c.parcela)}</b></div>` : ''}
+      <div title="A cada amanhecer entra no caixa 1/5 do saldo do mês, além do balanço mensal"><small>Arrecadação do dia (ao amanhecer)</small><b class="${arrecadacaoDiaria(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoDiaria(c))}</b></div>
       <div><small>Previsão do próximo mês</small><b class="${c.saldo >= 0 ? 'pos' : 'neg'}">${c.saldo >= 0 ? '+' : ''}${fmt(c.saldo)}</b></div>
     </div>
     ${c.demanda < .99 ? `<p class="nota">🛒 O comércio está faturando <b>${Math.round(c.demanda * 100)}%</b> do que poderia: faltam clientes. Mais moradores = mais vendas.</p>` : ''}
@@ -14596,6 +14628,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!salvo) boasVindas();
 
   $('btn-mes').onclick = proximoMes;
+  addEventListener('novo-dia', arrecadarDia); // o relógio da cena avisa quando amanhece
   window.addEventListener('miniaturas-prontas', () => render()); // o menu ganha as miniaturas 3D
   $('btn-orcamento').onclick = abrirOrcamento;
   $('btn-salvar').onclick = abrirSalvar;
