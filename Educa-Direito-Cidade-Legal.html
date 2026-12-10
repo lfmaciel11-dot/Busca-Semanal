@@ -11702,7 +11702,7 @@ const Cena = (() => {
       if (e.modo === 'roda') {
         if (!reduzido) e.ang += e.v * dt;
         e.obj.position.set(Math.cos(e.ang) * e.raio, .03, Math.sin(e.ang) * e.raio);
-        e.obj.rotation.y = -e.ang + (e.v > 0 ? Math.PI : 0);
+        e.obj.rotation.y = -e.ang + (e.v > 0 ? 0 : Math.PI); // de frente para o sentido da volta
         e.obj.position.y = .03 + Math.abs(animarPasso(e.obj, t * 9 + e.fase, true)) * .005;
       } else {
         animarPasso(e.obj, 0, false);
@@ -11730,7 +11730,7 @@ const Cena = (() => {
       if (k.p > k.fim) k.p = k.ini;
       if (k.p < k.ini) k.p = k.fim;
       const calcada = .445 * k.lado + (n % 3 - 1) * .015;
-      if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? -Math.PI / 2 : Math.PI / 2; }
+      if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; } // rosto (+z) para onde anda
       else { k.obj.position.set(posX(COLUNA_RUA) + calcada, 0, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
       const passo = k.obj.userData.cadeirante ? 0 : animarPasso(k.obj, t * 9 + k.fase, true);
       if (k.obj.userData.cadeirante && !reduzido) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
@@ -12649,6 +12649,7 @@ const Cena = (() => {
       if (tipo === false || (tipo === undefined && passeioRua)) { sairDoPasseio(); return false; }
       return entrarNoPasseio(tipo || 'pessoa');
     },
+    pedestres: () => pessoas.map(k => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.sin(r), fz: Math.cos(r) }; }),
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
     girando: () => !!(controls && controls.autoRotate),
     voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },

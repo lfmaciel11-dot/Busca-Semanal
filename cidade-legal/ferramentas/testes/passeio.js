@@ -4,7 +4,7 @@ const { abrirJogo, comecar, verificar, rodar, RAIZ } = require('./comum');
 const clicar = (pag, sel) => pag.evaluate(q => document.querySelector(q).click(), sel);
 const estado = pag => pag.evaluate(() => Mapa.emPasseio());
 
-rodar('Modo passeio', async nav => {
+const testePasseio = async nav => {
   const { pag, erros } = await abrirJogo(nav);
   await comecar(pag);
   await pag.waitForTimeout(1500);
@@ -40,4 +40,27 @@ rodar('Modo passeio', async nav => {
   await pag.waitForTimeout(300);
   verificar(!(await estado(pag)), 'focar um lote encerra o passeio');
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
-});
+};
+
+// Todo pedestre da avenida anda de frente: o rosto (+z local) aponta para onde ele se move.
+const testeFrente = async nav => {
+  const { pag } = await abrirJogo(nav);
+  await comecar(pag);
+  await pag.waitForTimeout(1200);
+  const amostra = () => pag.evaluate(() => Mapa.pedestres());
+  const a = await amostra();
+  await pag.waitForTimeout(700);
+  const b = await amostra();
+  let conferidos = 0, errados = 0;
+  a.forEach((p, k) => {
+    const q = b[k]; if (!q) return;
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d < .002 || d > 1) return; // parado ou deu a volta no fim da calçada
+    conferidos++;
+    if ((dx * q.fx + dz * q.fz) / d < .7) errados++;
+  });
+  verificar(conferidos >= 2, `pedestres em movimento conferidos: ${conferidos}`);
+  verificar(errados === 0, `pedestres andando de costas: ${errados}`);
+};
+
+(async () => { await rodar('Modo passeio', testePasseio); await rodar('Pedestres andam de frente', testeFrente); })();
