@@ -483,7 +483,7 @@ function renderConstruir(c) {
   const n = nivelAtual();
   let h = `<div class="resumo-financas">
     <span>Receita: <b class="pos">+${fmt(c.receita)}</b>/mês</span>
-    <span title="Entra no caixa a cada hora do relógio da cidade (~7 s)">☀️ <b class="${arrecadacaoTurno(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoTurno(c))}</b>/h</span>
+    <span title="Entra no caixa a cada hora do relógio da cidade (~20 s)">☀️ <b class="${arrecadacaoTurno(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoTurno(c))}</b>/h</span>
     <span>Despesas: <b class="neg">−${fmt(c.manut + c.parcela)}</b>/mês</span>
   </div><div class="categorias">${CATEGORIAS.map(g => `<button class="chip ${g.id === categoriaAtual ? 'ativo' : ''}" data-cat="${g.id}">${g.icone} ${g.nome}</button>`).join('')}</div><ul class="lista-predios">`;
   for (const k in PREDIOS) {
@@ -904,10 +904,10 @@ function alternarDemolir(ligar = !modoDemolir) {
 }
 
 /* ── Passagem do tempo ────────────────────────────────────────────────────── */
-// Arrecadação ao longo do dia: a cada hora do relógio da cidade (~7 s) entra 1/6 do saldo do mês,
-// no mínimo 💰 40 enquanto as contas estão no azul. Tributos e repasses chegam aos poucos na vida real
-// (o FPM, por exemplo, é creditado a cada dez dias). Um dia inteiro rende cerca de quatro meses de saldo.
-const FRACAO_TURNO = 6, PISO_TURNO = 40, TURNOS_DIA = 24, SEG_TURNO = 7;
+// Arrecadação ao longo do dia: a cada hora do relógio da cidade (~20 s em média) entra metade do saldo do mês,
+// no mínimo 💰 120 enquanto as contas estão no azul. Tributos e repasses chegam aos poucos na vida real
+// (o FPM, por exemplo, é creditado a cada dez dias). O dia dura ~8 min e rende cerca de doze meses de saldo.
+const FRACAO_TURNO = 2, PISO_TURNO = 120, TURNOS_DIA = 24, SEG_TURNO = 20;
 const arrecadacaoTurno = c => c.saldo < 0 ? 0 : Math.max(PISO_TURNO, Math.round(c.saldo / FRACAO_TURNO));
 function faltaCaixa(custo) {
   const falta = Math.ceil(custo - s.dinheiro), v = arrecadacaoTurno(calcular());
@@ -1331,7 +1331,7 @@ function abrirOrcamento() {
       <div title="Visitantes gastam em hotéis, bares e passeios: o município cobra ISS sobre esses serviços (LC 116/2003, itens 9.01 e 9.02). Museus, teatro, estádio, parques e festas atraem turistas."><small>Turismo (${fmt(c.turismo.turistas)} visitantes)</small><b class="pos">+${fmt(c.turismo.receita)}</b></div>
       <div><small>Manutenção dos prédios</small><b class="neg">−${fmt(c.manut)}</b></div>
       ${c.parcela ? `<div><small>Parcela do empréstimo (${s.emprestimo.restantes}x)</small><b class="neg">−${fmt(c.parcela)}</b></div>` : ''}
-      <div title="A cada hora do relógio (~7 s) entra 1/6 do saldo do mês (mínimo 40), além do balanço mensal"><small>Arrecadação por hora (dia: +${fmt(arrecadacaoTurno(c) * TURNOS_DIA)})</small><b class="${arrecadacaoTurno(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoTurno(c))}</b></div>
+      <div title="A cada hora do relógio (~20 s) entra metade do saldo do mês (mínimo 120), além do balanço mensal"><small>Arrecadação por hora (dia: +${fmt(arrecadacaoTurno(c) * TURNOS_DIA)})</small><b class="${arrecadacaoTurno(c) ? 'pos' : 'neg'}">+${fmt(arrecadacaoTurno(c))}</b></div>
       <div><small>Previsão do próximo mês</small><b class="${c.saldo >= 0 ? 'pos' : 'neg'}">${c.saldo >= 0 ? '+' : ''}${fmt(c.saldo)}</b></div>
     </div>
     ${c.demanda < .99 ? `<p class="nota">🛒 O comércio está faturando <b>${Math.round(c.demanda * 100)}%</b> do que poderia: faltam clientes. Mais moradores = mais vendas.</p>` : ''}

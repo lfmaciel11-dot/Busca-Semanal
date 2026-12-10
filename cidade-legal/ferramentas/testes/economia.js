@@ -38,7 +38,7 @@ rodar('Economia e caixa', async nav => {
   const txt = await pag.$eval('#modal-caixa', e => e.textContent);
   verificar(/FPM/.test(txt) && /Previsão do próximo mês/.test(txt) && /parcela/i.test(txt), 'orçamento mostra repasses, parcela e previsão');
   verificar(/Arrecadação por hora/.test(txt), 'orçamento mostra a arrecadação por hora');
-  // arrecadação do dia: a cada hora entra 1/6 do saldo do mês
+  // arrecadação do dia: a cada hora entra metade do saldo do mês
   const dia = await pag.evaluate(() => {
     const c = calcular(), antes = s.dinheiro;
     dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: 6 } }));
@@ -46,9 +46,9 @@ rodar('Economia e caixa', async nav => {
     const manut = PREDIOS.prefeitura.efeito.manutencao; PREDIOS.prefeitura.efeito.manutencao = 99999;
     const a2 = s.dinheiro; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: 6 } }));
     PREDIOS.prefeitura.efeito.manutencao = manut;
-    return { ganho, esperado: c.saldo < 0 ? 0 : Math.max(40, Math.round(c.saldo / 6)), negativo: s.dinheiro - a2, cabecalho: /\/h\b/.test(document.body.innerText) };
+    return { ganho, esperado: c.saldo < 0 ? 0 : Math.max(120, Math.round(c.saldo / 2)), negativo: s.dinheiro - a2, cabecalho: /\/h\b/.test(document.body.innerText) };
   });
-  verificar(dia.ganho > 0 && dia.ganho === dia.esperado, `amanhecer: entram 💰 ${dia.ganho} (1/6 do saldo do mês, mínimo 40)`);
+  verificar(dia.ganho > 0 && dia.ganho === dia.esperado, `amanhecer: entram 💰 ${dia.ganho} (metade do saldo do mês, mínimo 120)`);
   verificar(dia.negativo === 0, 'com despesas maiores que a receita, o dia não arrecada');
   verificar(dia.cabecalho, 'painel Construir mostra quanto entra por hora');
   const antesSol = await pag.evaluate(() => { s.dinheiro = 100; Mapa.definirHora(5.97); return s.dinheiro; });

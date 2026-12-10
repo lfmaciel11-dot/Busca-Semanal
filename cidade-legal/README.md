@@ -74,7 +74,7 @@ Tudo em `cidade-viva.js`:
 - **🏘️ Bairros que crescem**: com a cidade feliz e sem faltar serviços, as moradias sobem de nível sozinhas.
 - **🔁 Revisão espaçada**: o que foi errado volta como pergunta semanas depois, até fixar.
 - **🚨 Ocorrências**: incêndios e acidentes aparecem no mapa, com fogo e fumaça, carros batidos e triângulo de sinalização. Com Bombeiros, posto de saúde ou delegacia, o socorro chega de sirene ligada, os outros carros abrem a faixa da esquerda (CTB, art. 29, VII) e o veículo de emergência passa no vermelho. Sem eles, há prejuízo. Cada ocorrência traz uma pergunta (Lei Kiss, omissão de socorro, CTB arts. 46, 176, 178, 304 e 305).
-- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes ficam quase apagados e piscam (lâmpada velha).
+- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes ficam quase apagados.
 - **🗺️ Minimapa** clicável e **🖼️ cartão-postal** da cidade.
 - **🔊 Sons ambientes**: trânsito (mais forte no rush e de perto), chuva, pássaros de dia, sirene nas emergências e o bipe do semáforo sonoro.
 - **👩‍🏫 Turma** (Modo professor): o aluno copia um **código de entrega**; o professor cola os códigos no **Painel da turma** (ranking, medalhas e áreas que a turma mais erra). Na **Competição**, todos digitam a mesma semente e começam com a mesma cidade.
@@ -305,7 +305,7 @@ O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viadu
 - **Operação de crédito**: no Orçamento, a cidade pode pedir empréstimo (até 3 meses de receita, 12 parcelas, juros de 12%) — LRF, art. 32.
 - **Saldo negativo**: juros de mora de 2% ao mês; após 3 meses no vermelho o Tribunal de Contas emite parecer contrário (reputação −6).
 - **Começo mais leve**: a cidade começa com 💰 1.000, e os primeiros serviços de cada área custam menos — escola 170, biblioteca 160, posto de saúde 180, delegacia 210, Defensoria 210, praça 110, estação de água 210, esgoto 220 e usina 250. Os prédios maiores (hospital, fórum, teatro…) mantêm o preço.
-- **Arrecadação ao longo do dia**: a cada hora do relógio da cidade (~9 s de dia, ~4 s à noite) entra no caixa 1/6 do saldo previsto para o mês — no mínimo 💰 40 enquanto as contas estão no azul —, além do balanço mensal. Um dia (≈ 2 min 45 s) rende cerca de quatro meses de saldo, e uma casa (💰 120) sai em uns 20 a 30 segundos mesmo com o caixa zerado. Quando falta dinheiro, o aviso diz quanto falta e em quantos segundos dá para construir, e o prédio continua escolhido para clicar de novo. Se as despesas superam a receita, nada entra. O valor aparece no painel Construir (☀️ +X/h) e no Orçamento.
+- **Arrecadação ao longo do dia**: a cada hora do relógio da cidade (~28 s de dia, ~11 s à noite; o dia todo dura ~8 min) entra no caixa metade do saldo previsto para o mês — no mínimo 💰 120 enquanto as contas estão no azul —, além do balanço mensal. Um dia (≈ 8 min) rende cerca de doze meses de saldo, e uma casa (💰 120) sai na hora seguinte do relógio (uns 10 a 30 segundos) mesmo com o caixa zerado. Quando falta dinheiro, o aviso diz quanto falta e em quantos segundos dá para construir, e o prédio continua escolhido para clicar de novo. Se as despesas superam a receita, nada entra. O valor aparece no painel Construir (☀️ +X/h) e no Orçamento.
 - **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
 
 ### Vida urbana (festas, moradores, jornal, turismo e bairros)
@@ -375,7 +375,7 @@ O progresso fica salvo no navegador (localStorage).
 - **Cachoeira:** ao norte, onde o rio entra na cidade — morro com poço no alto, queda d'água animada, paredão de pedras, espuma e névoa.
 - **Lagoas:** contorno orgânico, praia, taboas, vitórias-régias com flores e patos.
 - **Ruas:** meio-fio com volume, bocas de lobo, tampas de bueiro, trilhas de pneu, manchas de óleo, rachaduras e remendos.
-- **Iluminação:** postes com braço e luminária LED a cada dois lotes nas avenidas (alternando as calçadas) e também nas ruas locais retas; postes coloniais nas praças; à noite, halo em volta das lâmpadas, poças de luz no chão e quatro luzes reais que acompanham a câmera e iluminam fachadas, pessoas e carros perto dos postes.
+- **Iluminação:** postes com braço e luminária LED a cada dois lotes nas avenidas (alternando as calçadas) e também nas ruas locais retas; postes coloniais nas praças; à noite, halo em volta das lâmpadas, poças de luz no chão e quatro luzes reais que acompanham a câmera (acendem e apagam devagar, sem piscar) e iluminam fachadas, pessoas e carros perto dos postes.
 - **Semáforos:** braço sobre a faixa, placa de contraste, palas e brilho da luz acesa.
 - **Carros:** para-choques, placas, lanternas que acendem e luz dos faróis no asfalto à noite.
 - **Pessoas e árvores:** sapatos, saias, penteados variados; copas mais cheias com galhos, pinheiros em quatro camadas e palmeiras.

@@ -25,6 +25,7 @@ const Cena = (() => {
   const baloes = {};       // lote → sprite ❗
   const brotando = {};     // lote → instante da construção
   const carros = [], nuvens = [], postes = [], luzesRua = [];
+  let ruaIluminada = false;
   const animados = []; // funções (t) chamadas a cada quadro: espuma, cachoeira, brilho das luzes
   let fantasma = null, fantasmaTipo = null, hover = -1, cursor = -1;
   let moverPorTeclado = () => {};
@@ -282,7 +283,7 @@ const Cena = (() => {
     const led = caixa(.09, .004, .036, matLampada, .25, .661, 0); led.castShadow = false; braco.add(led);
     const halo = new THREE.Sprite(matHalo); halo.position.set(.25, .64, 0); halo.scale.setScalar(.27); halo.raycast = () => {}; halo.renderOrder = 6; braco.add(halo);
     const cabeca = new THREE.Object3D(); cabeca.position.set(.25, .6, 0); braco.add(cabeca); cabecasPoste.push(cabeca);
-    braco.add(pocaDeLuz(.52, .22, .014, 0));
+    braco.add(pocaDeLuz(.52, .22, .022 / esc, 0));
     g.add(braco);
     g.position.set(x, 0, z); g.scale.setScalar(esc);
     return g;
@@ -4198,12 +4199,10 @@ const Cena = (() => {
     estrelas.material.opacity = 1 - dia;
     const iluminada = conta(s, 'iluminacao') > 0; // sem iluminação pública, os postes ficam quase apagados
     basicosDia.forEach(m => m.color.copy(m.userData.base).multiplyScalar(.18 + .82 * dia));
-    const falha = !iluminada && Math.sin(performance.now() / 90) > .93; // lâmpada velha piscando
-    luzesAgora = luzes; matPoca.opacity = luzes * (iluminada ? .72 : falha ? .2 : .03);
-    matHalo.opacity = luzes * (iluminada ? .85 : falha ? .35 : .05);
-    luzesRua.forEach(l => { l.intensity = l.userData.ativa ? luzes * (iluminada ? 1.7 : 0) : 0; });
+    luzesAgora = luzes; ruaIluminada = iluminada; matPoca.opacity = luzes * (iluminada ? .72 : .03);
+    matHalo.opacity = luzes * (iluminada ? .85 : .05);
     PECAS.lanterna.emissiveIntensity = .15 + luzes * 1.6; PECAS.facho.opacity = luzes * .32;
-    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 2.4 : falha ? 1 : .12) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
+    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 2.4 : .12) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
     nuvens.forEach(n => n.children.forEach(b => { b.material.color.copy(lerpCor('#3A4763', '#FFFFFF', dia)).lerp(new THREE.Color('#FFC59A'), crep * .5); b.material.opacity = .3 + .65 * dia; if (nublado) b.material.color.lerp(new THREE.Color('#6B7380'), .6); }));
     return luzes;
   }
@@ -4712,29 +4711,43 @@ const Cena = (() => {
   function posicionarLuzesRua() {
     for (let k = cabecasPoste.length - 1; k >= 0; k--) if (!naCena(cabecasPoste[k])) cabecasPoste.splice(k, 1);
     const alvo = controls ? controls.target : new THREE.Vector3(), v = new THREE.Vector3();
-    const perto = luzesAgora > .05 ? cabecasPoste.map(c => { const p = c.getWorldPosition(new THREE.Vector3()); return [p.distanceToSquared(v.copy(alvo).setY(p.y)), p]; }).sort((a, b) => a[0] - b[0]).slice(0, luzesRua.length) : [];
-    luzesRua.forEach((l, k) => { l.userData.ativa = !!perto[k]; if (perto[k]) l.position.copy(perto[k][1]); });
+    const perto = luzesAgora > .05 ? cabecasPoste.map(c => [c.getWorldPosition(new THREE.Vector3()), c]).map(([p, c]) => [p.distanceToSquared(v.copy(alvo).setY(p.y)), p, c]).sort((a, b) => a[0] - b[0]).slice(0, luzesRua.length) : [];
+    const desejadas = new Set(perto.map(x => x[2]));
+    // a luz que sai do grupo apaga devagar; só depois de apagada vai para outro poste (sem salto nem piscada)
+    luzesRua.forEach(l => { if (l.userData.alvo && !desejadas.has(l.userData.alvo)) l.userData.alvo = null; });
+    perto.forEach(([, p, c]) => {
+      if (luzesRua.some(l => l.userData.alvo === c)) return;
+      const livre = luzesRua.find(l => !l.userData.alvo && l.userData.peso < .02);
+      if (livre) { livre.userData.alvo = c; livre.position.copy(p); }
+    });
+  }
+  function suavizarLuzesRua(dt) {
+    luzesRua.forEach(l => {
+      const u = l.userData; u.peso = Math.max(0, Math.min(1, u.peso + (u.alvo ? 1 : -1) * dt * 1.5));
+      l.intensity = u.peso * luzesAgora * (ruaIluminada ? 1.7 : 0);
+    });
   }
   function quadro(agora) {
     requestAnimationFrame(quadro);
     const dtReal = Math.min(1, Math.max(0, (agora - ultimo) / 1000)); // o relógio (e a arrecadação) seguem o tempo real, mesmo com poucos quadros por segundo
     const dt = Math.min(.05, dtReal); ultimo = agora;
     const t = relogio();
-    // relógio: o dia (6h–19h) dura ~2 min e a noite ~45 s; "Próximo mês" passa um dia inteiro em 3 s
+    // relógio: o dia (6h–19h) dura ~6 min e a noite ~2 min; "Próximo mês" passa um dia inteiro em 3 s
     if (lapso) {
       const x = Math.min(1, (agora - lapso.ini) / 3000);
       hora = (lapso.de + 24 * suave(x)) % 24;
       if (x >= 1) lapso = null;
     } else if (!reduzido) {
       const antes = hora;
-      hora = (hora + dtReal * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
-      // a cada hora do relógio entra uma parte da arrecadação (~9 s de dia, ~4 s à noite; às 6h é o amanhecer)
+      hora = (hora + dtReal * (hora >= 6 && hora < 19 ? 13 / 360 : 11 / 120)) % 24;
+      // a cada hora do relógio entra uma parte da arrecadação (~28 s de dia, ~11 s à noite; às 6h é o amanhecer)
       if (Math.floor(antes) !== Math.floor(hora)) dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: Math.floor(hora) } }));
-    } else if ((diaParado += dtReal) >= 165 / 24) { // movimento reduzido: o relógio fica parado, mas o caixa continua entrando
+    } else if ((diaParado += dtReal) >= 480 / 24) { // movimento reduzido: o relógio fica parado, mas o caixa continua entrando
       diaParado = 0; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: -1 } }));
     }
     const luzes = aplicarHora(hora);
     if (agora > (luzesRua.checar || 0)) { luzesRua.checar = agora + 500; posicionarLuzesRua(); }
+    suavizarLuzesRua(dtReal);
     atualizarAmbiente();
     const hh = Math.floor(hora), mm = Math.floor((hora % 1) * 60);
     const rushAgora = (hora >= 7 && hora < 9) || (hora >= 17 && hora < 19);
@@ -4949,7 +4962,7 @@ const Cena = (() => {
     camera.position.copy(VISTA.pos);
 
     hemi = new THREE.HemisphereLight('#DFF2FF', '#6A8F4E', .65); scene.add(hemi);
-    for (let k = 0; k < 4; k++) { const l = new THREE.PointLight('#FFC98A', 0, 2.4, 1.6); l.userData.ativa = false; luzesRua.push(l); scene.add(l); }
+    for (let k = 0; k < 4; k++) { const l = new THREE.PointLight('#FFC98A', 0, 2.4, 1.6); l.userData = { alvo: null, peso: 0 }; luzesRua.push(l); scene.add(l); }
     lua = new THREE.DirectionalLight('#9DB7FF', .3); scene.add(lua);
     sol = new THREE.DirectionalLight('#FFF4E0', 1.05);
     sol.position.set(10, 18, 8); sol.castShadow = true;
