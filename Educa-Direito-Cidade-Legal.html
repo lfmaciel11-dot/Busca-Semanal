@@ -9624,9 +9624,8 @@ const Cena = (() => {
     const farol = new THREE.MeshStandardMaterial({ color: '#FFF6C8', emissive: '#FFF0A0', emissiveIntensity: 0 });
     materiaisNoturnos.push(farol); farol.userData = { farol: true };
     g.add(caixa(.01, .02, .03, farol, .182, .065, .045)); g.add(caixa(.01, .02, .03, farol, .182, .065, -.045));
-    g.add(caixa(.012, .016, .15, PECAS.parachoque, .181, .035, 0)); g.add(caixa(.012, .016, .15, PECAS.parachoque, -.181, .035, 0));
-    g.add(caixa(.004, .014, .04, PECAS.placa, .188, .045, 0)); g.add(caixa(.004, .014, .04, PECAS.placa, -.188, .045, 0));
-    [-1, 1].forEach(l => g.add(caixa(.012, .01, .016, PECAS.parachoque, .055, .1, l * .086)));            // retrovisores
+    // uma peça só atravessa o carro e aparece nas duas pontas: para-choques e placas (menos objetos para desenhar)
+    g.add(caixa(.374, .016, .15, PECAS.parachoque, 0, .035, 0)); g.add(caixa(.38, .014, .04, PECAS.placa, 0, .045, 0));
     g.add(caixa(.008, .018, .03, PECAS.lanterna, -.183, .07, .045)); g.add(caixa(.008, .018, .03, PECAS.lanterna, -.183, .07, -.045));
     garantirTexPoca();
     const luzChao = new THREE.Mesh(new THREE.PlaneGeometry(.34, .18), PECAS.facho); luzChao.rotation.x = -Math.PI / 2; luzChao.position.set(.34, .008, 0); luzChao.renderOrder = 5; g.add(luzChao);
@@ -11113,8 +11112,7 @@ const Cena = (() => {
     if (estilo === 2) { const coque = malha(new THREE.SphereGeometry(.011, 10, 8), corCabelo, 0, .175, -.014); coque.castShadow = false; g.add(coque); }
     if (estilo === 3) { cabelo.scale.set(1.18, 1.35, 1.18); }
     if (estilo === 4 && !crianca) cabelo.scale.set(.98, .5, .98);
-    const olhos = mat('#1A1A1A');
-    [-.0075, .0075].forEach(x => { const o = malha(new THREE.SphereGeometry(.0028, 6, 4), olhos, x, .155, .019); o.castShadow = false; g.add(o); });
+
     if (n % 7 === 3) { const chapeu = cilindro(.027, .027, .01, '#F5DEB3', 0, .166, 0, 14); chapeu.castShadow = false; g.add(chapeu); }
     if (n % 5 === 2) { const bolsa = caixa(.022, .03, .012, ['#6D4C41', '#AD1457', '#263238'][n % 3], .03, .07, 0); bolsa.castShadow = false; g.add(bolsa); }
     if (crianca) g.scale.setScalar(.68);
