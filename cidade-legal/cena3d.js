@@ -4327,7 +4327,8 @@ const Cena = (() => {
 
   function quadro(agora) {
     requestAnimationFrame(quadro);
-    const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
+    const dtReal = Math.min(1, Math.max(0, (agora - ultimo) / 1000)); // o relógio (e a arrecadação) seguem o tempo real, mesmo com poucos quadros por segundo
+    const dt = Math.min(.05, dtReal); ultimo = agora;
     const t = relogio();
     // relógio: o dia (6h–19h) dura ~2 min e a noite ~45 s; "Próximo mês" passa um dia inteiro em 3 s
     if (lapso) {
@@ -4336,10 +4337,10 @@ const Cena = (() => {
       if (x >= 1) lapso = null;
     } else if (!reduzido) {
       const antes = hora;
-      hora = (hora + dt * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
-      // a cada 3 horas do relógio entra uma parte da arrecadação (~20 s; às 6h é o amanhecer)
-      if (Math.floor(antes / 3) !== Math.floor(hora / 3)) dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: Math.floor(hora / 3) * 3 } }));
-    } else if ((diaParado += dt) >= 165 / 8) { // movimento reduzido: o relógio fica parado, mas o caixa continua entrando
+      hora = (hora + dtReal * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
+      // a cada hora do relógio entra uma parte da arrecadação (~9 s de dia, ~4 s à noite; às 6h é o amanhecer)
+      if (Math.floor(antes) !== Math.floor(hora)) dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: Math.floor(hora) } }));
+    } else if ((diaParado += dtReal) >= 165 / 24) { // movimento reduzido: o relógio fica parado, mas o caixa continua entrando
       diaParado = 0; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: -1 } }));
     }
     const luzes = aplicarHora(hora);

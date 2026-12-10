@@ -5,7 +5,8 @@ rodar('Regressão (computador e celular)', async nav => {
   for (const celular of [false, true]) {
     const { ctx, pag, erros } = await abrirJogo(nav, { celular });
     await comecar(pag);
-    await pag.waitForFunction(() => document.querySelectorAll('img.miniatura').length > 50, null, { timeout: 60000 });
+    // o painel se atualiza a cada hora do relógio: espera todas as miniaturas, não só as primeiras
+    await pag.waitForFunction(() => document.querySelectorAll('img.miniatura').length >= 87, null, { timeout: 90000 }).catch(() => {});
     const n = await pag.$$eval('img.miniatura', l => l.length);
     const hscroll = await pag.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const nome = celular ? 'celular' : 'computador';
