@@ -37,23 +37,31 @@ rodar('Economia e caixa', async nav => {
   await pag.evaluate(() => abrirOrcamento());
   const txt = await pag.$eval('#modal-caixa', e => e.textContent);
   verificar(/FPM/.test(txt) && /Previsão do próximo mês/.test(txt) && /parcela/i.test(txt), 'orçamento mostra repasses, parcela e previsão');
-  verificar(/Arrecadação do dia/.test(txt), 'orçamento mostra a arrecadação do dia');
-  // arrecadação do dia: ao amanhecer entra 1/5 do saldo do mês
+  verificar(/Arrecadação a cada 3 h/.test(txt), 'orçamento mostra a arrecadação a cada 3 h');
+  // arrecadação do dia: a cada 3 horas entra 1/4 do saldo do mês
   const dia = await pag.evaluate(() => {
     const c = calcular(), antes = s.dinheiro;
-    dispatchEvent(new CustomEvent('novo-dia'));
+    dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: 6 } }));
     const ganho = s.dinheiro - antes;
     const manut = PREDIOS.prefeitura.efeito.manutencao; PREDIOS.prefeitura.efeito.manutencao = 99999;
-    const a2 = s.dinheiro; dispatchEvent(new CustomEvent('novo-dia'));
+    const a2 = s.dinheiro; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: 6 } }));
     PREDIOS.prefeitura.efeito.manutencao = manut;
-    return { ganho, esperado: Math.max(0, Math.round(c.saldo / 5)), negativo: s.dinheiro - a2, cabecalho: /\/dia/.test(document.body.innerText) };
+    return { ganho, esperado: c.saldo < 0 ? 0 : Math.max(40, Math.round(c.saldo / 4)), negativo: s.dinheiro - a2, cabecalho: /\/3 h/.test(document.body.innerText) };
   });
-  verificar(dia.ganho > 0 && dia.ganho === dia.esperado, `amanhecer: entram 💰 ${dia.ganho} (1/5 do saldo do mês)`);
+  verificar(dia.ganho > 0 && dia.ganho === dia.esperado, `amanhecer: entram 💰 ${dia.ganho} (1/4 do saldo do mês, mínimo 40)`);
   verificar(dia.negativo === 0, 'com despesas maiores que a receita, o dia não arrecada');
-  verificar(dia.cabecalho, 'painel Construir mostra quanto entra por dia');
+  verificar(dia.cabecalho, 'painel Construir mostra quanto entra a cada 3 horas');
   const antesSol = await pag.evaluate(() => { s.dinheiro = 100; Mapa.definirHora(5.97); return s.dinheiro; });
   await pag.waitForFunction(() => s.dinheiro > 100, null, { timeout: 30000 }).catch(() => {});
   const depoisSol = await pag.evaluate(() => s.dinheiro);
   verificar(depoisSol > antesSol, `o relógio da cidade amanhece e o caixa sobe (${antesSol} → ${depoisSol})`);
+  const falta = await pag.evaluate(() => {
+    s.dinheiro = 10; s.selecionado = 'casa';
+    const i = s.mapa.findIndex((l, k) => !l && s.bairros[bairroDe(k).id] && beiraRua(k));
+    construirEm(i);
+    return { msg: document.querySelector('.toast') ? document.querySelector('.toast').textContent : '', sel: s.selecionado, vazio: !s.mapa[i] };
+  });
+  verificar(/Faltam/.test(falta.msg) && /3 horas/.test(falta.msg), 'sem caixa, o aviso diz quanto falta e quando o dinheiro entra: ' + falta.msg);
+  verificar(falta.sel === 'casa' && falta.vazio, 'a casa continua escolhida para clicar de novo');
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });

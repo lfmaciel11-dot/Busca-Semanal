@@ -4337,9 +4337,10 @@ const Cena = (() => {
     } else if (!reduzido) {
       const antes = hora;
       hora = (hora + dt * (hora >= 6 && hora < 19 ? 13 / 120 : 11 / 45)) % 24;
-      if (antes < 6 && hora >= 6) dispatchEvent(new CustomEvent('novo-dia')); // amanheceu: arrecadação do dia
-    } else if ((diaParado += dt) >= 165) { // movimento reduzido: o relógio fica parado, mas os dias passam
-      diaParado = 0; dispatchEvent(new CustomEvent('novo-dia'));
+      // a cada 3 horas do relógio entra uma parte da arrecadação (~20 s; às 6h é o amanhecer)
+      if (Math.floor(antes / 3) !== Math.floor(hora / 3)) dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: Math.floor(hora / 3) * 3 } }));
+    } else if ((diaParado += dt) >= 165 / 8) { // movimento reduzido: o relógio fica parado, mas o caixa continua entrando
+      diaParado = 0; dispatchEvent(new CustomEvent('arrecadar', { detail: { hora: -1 } }));
     }
     const luzes = aplicarHora(hora);
     atualizarAmbiente();

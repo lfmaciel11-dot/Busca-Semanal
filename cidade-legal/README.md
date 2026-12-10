@@ -305,7 +305,7 @@ O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viadu
 - **Operação de crédito**: no Orçamento, a cidade pode pedir empréstimo (até 3 meses de receita, 12 parcelas, juros de 12%) — LRF, art. 32.
 - **Saldo negativo**: juros de mora de 2% ao mês; após 3 meses no vermelho o Tribunal de Contas emite parecer contrário (reputação −6).
 - **Começo mais leve**: a cidade começa com 💰 1.000, e os primeiros serviços de cada área custam menos — escola 170, biblioteca 160, posto de saúde 180, delegacia 210, Defensoria 210, praça 110, estação de água 210, esgoto 220 e usina 250. Os prédios maiores (hospital, fórum, teatro…) mantêm o preço.
-- **Arrecadação do dia**: a cada amanhecer no relógio da cidade (um dia ≈ 2 min 45 s), entra no caixa 1/5 do saldo previsto para o mês (cinco dias equivalem a um mês), além do balanço mensal. Com o caixa zerado, dá para esperar o dia raiar e continuar construindo. Se as despesas superam a receita, o dia não arrecada. O valor aparece no painel Construir (☀️ +X/dia) e no Orçamento.
+- **Arrecadação ao longo do dia**: a cada 3 horas do relógio da cidade (~20 s de jogo) entra no caixa 1/4 do saldo previsto para o mês — no mínimo 💰 40 enquanto as contas estão no azul —, além do balanço mensal. Um dia (≈ 2 min 45 s) rende cerca de dois meses de saldo, e uma casa (💰 120) sai em cerca de 1 minuto mesmo no começo. Quando falta dinheiro, o aviso diz quanto falta e em quantos segundos dá para construir, e o prédio continua escolhido para clicar de novo. Se as despesas superam a receita, nada entra. O valor aparece no painel Construir (☀️ +X/3 h) e no Orçamento.
 - **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
 
 ## Mais jeitos de jogar
