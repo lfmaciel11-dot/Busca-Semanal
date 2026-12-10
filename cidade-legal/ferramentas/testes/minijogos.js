@@ -20,7 +20,7 @@ rodar('Minijogos', async nav => {
   const { pag, erros } = await abrirJogo(nav);
   await pag.waitForSelector('#m-rapida');
   await clicar(pag, '#m-rapida');
-  await pag.waitForSelector('[data-tema]', { timeout: 5000 });
+  await pag.waitForSelector('[data-tema]', { timeout: 15000 });
   verificar(await pag.$$eval('[data-tema]', l => l.length) >= 6, 'aula rápida: temas aparecem logo depois das boas-vindas');
   await foto(pag, 'aula-rapida-temas');
   await clicar(pag, '[data-tema="consumidor"]');

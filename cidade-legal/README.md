@@ -356,3 +356,11 @@ O progresso fica salvo no navegador (localStorage).
 - **Semáforos:** braço sobre a faixa, placa de contraste, palas e brilho da luz acesa.
 - **Carros:** para-choques, placas, lanternas que acendem e luz dos faróis no asfalto à noite.
 - **Pessoas e árvores:** sapatos, saias, penteados variados; copas mais cheias com galhos, pinheiros em quatro camadas e palmeiras.
+- **Pessoas (2ª rodada):** pescoço, ombros, cintura, mãos, nariz, orelhas e olhos; calça, bermuda, saia ou vestido; manga curta ou longa; chapéu, bolsa, mochila; idosos de cabelo grisalho. Cada pessoa tem 5 peças (antes eram ~12).
+- **Carros:** três modelos (sedã, hatch e SUV) com caixas de roda, cabine de vidro, teto e colunas pintados, rodas, grade, placas e retrovisores; ônibus de viagem com frente arredondada e pintura da empresa.
+- **Árvores:** copas irregulares com sombra interna, galhos e raiz; ipê largo, palmeira e araucária; as matas de fora usam as mesmas copas.
+- **Grama e campo:** manchas mais verdes e mais secas; margens molhadas no rio e pedra no morro da cachoeira.
+- **Pontes:** nas avenidas, ponte em arco de aço com pendurais e pilares; nas ruas, ponte de tijolos em arco com balaústres e lampiões.
+- **Porto:** cais virado para a água, contêineres empilhados, portêiner que move a carga, navio atracado e torre de luz.
+- **Rodoviária:** terminal com abóbada, marquise, plataforma coberta, vagas inclinadas com três ônibus e relógio.
+- **Aeroporto:** pista com balizas que acendem à noite, terminal envidraçado, ponte de embarque, avião de linha, torre de controle e biruta.
