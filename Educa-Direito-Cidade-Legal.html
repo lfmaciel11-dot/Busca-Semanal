@@ -8172,9 +8172,10 @@ const Cena = (() => {
   const baloes = {};       // lote → sprite ❗
   const brotando = {};     // lote → instante da construção
   const carros = [], nuvens = [], postes = [];
+  const animados = []; // funções (t) chamadas a cada quadro: espuma, cachoeira, brilho das luzes
   let fantasma = null, fantasmaTipo = null, hover = -1, cursor = -1;
   let moverPorTeclado = () => {};
-  let texAgua = [], matRua, matCruz, matAvenida, matGrama, matCampo, chuva, pmrem, envCena, envAlvo, envDia = -1, envChuva = null, diaAtual = 1;
+  let matAguaRio = null, texAgua = [], matRua, matCruz, matAvenida, matGrama, matCampo, chuva, pmrem, envCena, envAlvo, envDia = -1, envChuva = null, diaAtual = 1;
   const relogio = () => performance.now() / 1000;
 
   const posX = c => c - LARGURA / 2 + .5;
@@ -8190,6 +8191,22 @@ const Cena = (() => {
     return m;
   }
   const materiaisNoturnos = []; // materiais que acendem à noite
+  let luzesAgora = 0;            // 0 de dia, 1 à noite (atualizado em aplicarHora)
+  // poça de luz amarelada no chão sob os postes (soma de cor; some de dia)
+  let texPoca = null;
+  const matPoca = new THREE.MeshBasicMaterial({ color: '#FFC877', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  function pocaDeLuz(raio, x = 0, y = .02, z = 0) {
+    garantirTexPoca();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(raio * 2, raio * 2), matPoca);
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 5; m.castShadow = m.receiveShadow = false; return m;
+  }
+  function garantirTexPoca() {
+    if (!texPoca) {
+      texPoca = canvasTex(128, 128, (ctx) => { const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); });
+      matPoca.map = texPoca; matPoca.needsUpdate = true;
+      PECAS.facho.map = texPoca; PECAS.facho.needsUpdate = true;
+    }
+  }
   const materiaisReflexo = [];  // vidros, água e metais: refletem o céu
 
   function canvasTex(w, h, desenhar, linear = false) {
@@ -8413,15 +8430,38 @@ const Cena = (() => {
     primavera: { copa: '#4BAE4E', clara: '#7CCB5A', pinho: '#2E7D4F', grama: '#5DB847', tinta: '#C4D8B2' },
   };
   // Árvore: copa em tufos arredondados com textura de folhas (tinta da estação); pinheiro em camadas
+  // Árvore: copa em tufos arredondados com textura de folhas (tinta da estação); pinheiro em camadas;
+  // tipo 3 = palmeira (coqueiro) com tronco curvo, folhas pendentes e cocos
+  const geoTufo = new THREE.IcosahedronGeometry(1, 2);
   function arvore(tipo = 0, esc = 1) {
-    const g = new THREE.Group();
-    const tronco = cilindro(.022 * esc, .038 * esc, .26 * esc, '#6D4C35', 0, 0, 0, 8); g.add(tronco);
+    const g = new THREE.Group(), casca = mat('#6D4C35', { roughness: .95 });
+    if (tipo === 3) {
+      const anel = mat('#8A6A4C', { roughness: .95 });
+      let x = 0, y = 0;
+      for (let k = 0; k < 6; k++) { // tronco em gomos, inclinando aos poucos
+        const seg = cilindro(.02 * esc * (1 - k * .06), .024 * esc * (1 - k * .06), .1 * esc, k % 2 ? casca : anel, x, y, 0, 7);
+        seg.rotation.z = -k * .05; g.add(seg); x += Math.sin(k * .05) * .1 * esc; y += .095 * esc;
+      }
+      const folha = new THREE.ConeGeometry(.035, .3, 4); folha.translate(0, .15, 0); folha.scale(1, 1, .22);
+      for (let k = 0; k < 8; k++) {
+        const f = malha(folha, FOLHAS.pinho, x, y, 0); f.scale.setScalar(esc);
+        f.rotation.set(0, k / 8 * Math.PI * 2, 0); f.rotateX(1.15 + (k % 2) * .25); g.add(f);
+      }
+      [0, 2.1, 4.2].forEach(a => g.add(malha(new THREE.SphereGeometry(.018 * esc, 8, 6), mat('#6B4F1D'), x + Math.cos(a) * .025 * esc, y - .02 * esc, Math.sin(a) * .025 * esc)));
+      return g;
+    }
+    g.add(cilindro(.022 * esc, .042 * esc, .26 * esc, casca, 0, 0, 0, 8));
     if (tipo === 1) {
-      [[.17, .24, .2], [.13, .2, .33], [.085, .16, .45]].forEach(([r, h, y]) => g.add(malha(new THREE.ConeGeometry(r * esc, h * esc, 12), FOLHAS.pinho, 0, y * esc, 0)));
+      [[.18, .22, .18], [.15, .2, .28], [.115, .18, .38], [.075, .15, .48]].forEach(([r, h, y], k) => {
+        const c = malha(new THREE.ConeGeometry(r * esc, h * esc, 10), FOLHAS.pinho, 0, y * esc, 0); c.rotation.y = k; g.add(c);
+      });
     } else {
+      // dois galhos saindo do tronco e uma copa de 8 tufos de tamanhos diferentes
+      [-1, 1].forEach(l => { const gl = cilindro(.008 * esc, .013 * esc, .12 * esc, casca, l * .03 * esc, .2 * esc, 0, 5); gl.rotation.z = -l * .6; g.add(gl); });
       const m1 = tipo === 2 ? FOLHAS.ipe : FOLHAS.copa, m2 = tipo === 2 ? FOLHAS.ipe : FOLHAS.clara;
-      [[0, .36, 0, .165, m1], [.095, .32, .05, .115, m2], [-.085, .33, -.045, .12, m1], [.02, .46, -.02, .115, m2], [-.03, .3, .09, .1, m2]]
-        .forEach(([x, y, z, r, m]) => g.add(malha(new THREE.SphereGeometry(r * esc, 11, 8), m, x * esc, y * esc, z * esc)));
+      [[0, .37, 0, .16, m1], [.1, .32, .05, .115, m2], [-.09, .33, -.05, .12, m1], [.02, .47, -.02, .115, m2], [-.03, .3, .1, .1, m2],
+        [.07, .41, -.08, .1, m1], [-.08, .43, .06, .095, m2], [.1, .28, -.06, .08, m1]]
+        .forEach(([x, y, z, r, m], k) => { const tf = malha(geoTufo, m, x * esc, y * esc, z * esc); tf.scale.set(r * esc, r * esc * (.85 + (k % 3) * .07), r * esc); tf.rotation.y = k; g.add(tf); });
     }
     return g;
   }
@@ -8755,7 +8795,7 @@ const Cena = (() => {
       g.userData.altura = .9;
     },
     arvore(g, n) {
-      const a = arvore(n % 3 === 2 ? 2 : n % 2, 1.15); g.add(a);
+      const a = arvore(n % 5 === 3 ? 3 : n % 3 === 2 ? 2 : n % 2, 1.15); g.add(a);
       g.add(cilindro(.12, .12, .02, '#6D4C41', 0, 0, 0, 12));
       g.userData.altura = .7;
     },
@@ -8984,9 +9024,16 @@ const Cena = (() => {
       const lamp = new THREE.MeshStandardMaterial({ color: '#FFF6D0', emissive: '#FFD27A', emissiveIntensity: 0 });
       materiaisNoturnos.push(lamp); lamp.userData = { farol: true };
       [[-.22, -.22], [.22, .22], [-.22, .22], [.22, -.22]].forEach(([x, z]) => {
-        g.add(cilindro(.014, .02, .7, '#263238', x, .03, z, 8));
-        g.add(cilindro(.06, .03, .05, '#263238', x, .72, z, 10));
-        g.add(malha(new THREE.SphereGeometry(.035, 10, 8), lamp, x, .7, z));
+        // poste colonial: base larga, coluna fina com anel, lanterna de vidro e chapéu
+        const ferro = mat('#1F2A2E', { metalness: .4, roughness: .5 });
+        g.add(cilindro(.03, .036, .06, ferro, x, .03, z, 10));
+        g.add(cilindro(.011, .016, .6, ferro, x, .09, z, 8));
+        g.add(cilindro(.02, .02, .015, ferro, x, .3, z, 10));
+        g.add(cilindro(.022, .012, .03, ferro, x, .66, z, 8));
+        g.add(malha(new THREE.CylinderGeometry(.034, .024, .07, 6), lamp, x, .725, z));
+        g.add(cilindro(.012, .052, .035, ferro, x, .76, z, 6));
+        g.add(malha(new THREE.SphereGeometry(.01, 6, 4), ferro, x, .8, z));
+        g.add(pocaDeLuz(.28, x, .045, z));
       });
       g.add(caixa(.24, .05, .07, IMG.madeira_cor ? pbr('madeira', 1) : mat('#8D6E63'), 0, .08, 0));
       g.userData.altura = .9;
@@ -9026,12 +9073,37 @@ const Cena = (() => {
       g.userData.altura = .25;
     },
     lagoa(g, n) {
-      g.add(cilindro(.47, .47, .015, '#D7C49E', 0, 0, 0, 32));
-      const espelho = cilindro(.4, .4, .012, matAguaLimpa(), 0, .006, 0, 32); espelho.castShadow = false; g.add(espelho);
-      for (let k = 0; k < 10; k++) {
-        const a = k / 10 * Math.PI * 2 + n;
-        if (k % 3 === 0) { const junco = malha(new THREE.ConeGeometry(.02, .16, 5), FOLHAS.pinho, Math.cos(a) * .43, .08, Math.sin(a) * .43); junco.castShadow = false; g.add(junco); }
-        if (k % 4 === 1) { const folha = cilindro(.045, .045, .004, '#4CAF50', Math.cos(a) * .22, .02, Math.sin(a) * .22, 12); folha.castShadow = false; g.add(folha); }
+      // contorno irregular (orgânico), praia de areia, pedras, taboas e vitórias-régias
+      const raio = (a, r) => r * (1 + .07 * Math.sin(3 * a + n) + .045 * Math.sin(5 * a + 2 * n) + .03 * Math.cos(7 * a));
+      const disco = (r, y, material) => {
+        const f = new THREE.Shape();
+        for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2, rr = raio(a, r); k ? f.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : f.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+        const m = malha(new THREE.ShapeGeometry(f, 2), material, 0, y, 0); m.rotation.x = -Math.PI / 2; m.castShadow = false; g.add(m); return m;
+      };
+      disco(.47, .012, IMG.terra_cor ? pbr('terra', 1, 1, { color: '#D8C79E' }) : mat('#C9B48A'));
+      disco(.43, .016, mat('#5E5A3C', { roughness: 1 })); // lama na beira
+      disco(.4, .02, matAguaRio || matAguaLimpa());
+      const pedra = new THREE.MeshStandardMaterial({ color: '#8D8A82', roughness: .9, flatShading: true });
+      for (let k = 0; k < 12; k++) {
+        const a = k / 12 * Math.PI * 2 + n * .7 + Math.sin(k * 3.1) * .2, rr = raio(a, .45);
+        const p = malha(new THREE.DodecahedronGeometry(.022 + (k % 3) * .008, 0), pedra, Math.cos(a) * rr, .018, -Math.sin(a) * rr);
+        p.scale.y = .6; p.rotation.y = k; g.add(p);
+      }
+      const haste = mat('#4E7D3A'), espiga = mat('#6B4426');
+      [0, 2.1, 4.2].forEach((a0, j) => {
+        const a = a0 + n, rr = raio(a, .41), cx = Math.cos(a) * rr, cz = -Math.sin(a) * rr;
+        for (let k = 0; k < 6; k++) {
+          const x = cx + Math.sin(k * 2.3 + j) * .035, z = cz + Math.cos(k * 1.7 + j) * .035, h = .12 + (k % 3) * .035;
+          const folha = malha(new THREE.ConeGeometry(.006, h, 3), FOLHAS.pinho, x, .015 + h / 2, z); folha.rotation.set(Math.sin(k) * .25, 0, Math.cos(k) * .25); folha.castShadow = false; g.add(folha);
+          if (k % 2 === 0) { const e = malha(new THREE.CapsuleGeometry(.007, .03, 2, 6), espiga, x, .03 + h, z); e.castShadow = false; g.add(e); g.add(malha(new THREE.CylinderGeometry(.002, .002, h, 3), haste, x, .02 + h / 2, z)); }
+        }
+      });
+      const vitoria = mat('#3E8E3A', { roughness: .6, side: THREE.DoubleSide });
+      for (let k = 0; k < 7; k++) {
+        const a = k * 2.4 + n, r = .12 + (k % 3) * .08;
+        const folha = malha(new THREE.CircleGeometry(.03 + (k % 2) * .012, 14, .3, Math.PI * 2 - .4), vitoria, Math.cos(a) * r, .024, Math.sin(a) * r);
+        folha.rotation.set(-Math.PI / 2, 0, a); folha.castShadow = false; g.add(folha);
+        if (k % 3 === 0) { const flor = malha(new THREE.SphereGeometry(.011, 8, 6), mat('#F48FB1'), Math.cos(a) * r, .03, Math.sin(a) * r); flor.scale.y = .6; flor.castShadow = false; g.add(flor); }
       }
       const patos = [0, 1].map(k => {
         const p = new THREE.Group();
@@ -9042,7 +9114,7 @@ const Cena = (() => {
       });
       g.userData.tick = t => patos.forEach((p, k) => {
         const a = t * (.35 + k * .1) + k * Math.PI;
-        p.position.set(Math.cos(a) * (.18 + k * .08), .015 + Math.sin(t * 3 + k) * .004, Math.sin(a) * (.18 + k * .08));
+        p.position.set(Math.cos(a) * (.18 + k * .08), .022 + Math.sin(t * 3 + k) * .004, Math.sin(a) * (.18 + k * .08));
         p.rotation.y = -a - Math.PI / 2;
       });
       g.userData.altura = .3;
@@ -9400,24 +9472,39 @@ const Cena = (() => {
       v: p >= 7.5 && p < 12.5 ? 'verde' : p >= 12.5 ? 'amarelo' : 'vermelho',
     };
   }
-  const LUZES = {};
+  const LUZES = {}, HALOS = {};
+  let texHalo = null;
   ['h', 'v'].forEach(eixo => {
-    LUZES[eixo] = {};
+    LUZES[eixo] = {}; HALOS[eixo] = {};
     [['vermelho', '#FF1744'], ['amarelo', '#FFC400'], ['verde', '#00E676']].forEach(([nome, cor]) => {
       LUZES[eixo][nome] = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: .05 });
+      HALOS[eixo][nome] = new THREE.SpriteMaterial({ color: cor, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     });
   });
   const semaforos = {};
   function criarSemaforo(i) {
-    const g = new THREE.Group();
+    if (!texHalo) {
+      texHalo = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+      ['h', 'v'].forEach(e => Object.values(HALOS[e]).forEach(m => { m.map = texHalo; m.needsUpdate = true; }));
+    }
+    const g = new THREE.Group(), metal = mat('#2F3740', { metalness: .45, roughness: .5 }), preto = mat('#16181B', { roughness: .6 });
     const cabeca = (eixo, x, z, rot) => {
-      g.add(cilindro(.012, .014, .5, '#37474F', x, 0, z, 6));
+      // braço: do poste da esquina até sobre a faixa de quem chega
+      const bx = eixo === 'v' ? -Math.sign(x) * .2 : 0, bz = eixo === 'h' ? -Math.sign(z) * .2 : 0;
+      g.add(cilindro(.013, .016, .58, metal, x, 0, z, 8));
+      g.add(cilindro(.022, .026, .03, '#6B7178', x, 0, z, 8));
+      const braco = caixa(Math.abs(bx) + .01, .012, Math.abs(bz) + .01, metal, x + bx / 2, .56, z + bz / 2); g.add(braco);
       const c = new THREE.Group();
-      c.add(caixa(.05, .15, .045, '#212121', 0, 0, 0));
+      c.add(caixa(.075, .175, .008, mat('#111317'), 0, -.012, -.026));       // placa de fundo (contraste)
+      c.add(caixa(.052, .155, .045, preto, 0, 0, 0));
       ['vermelho', 'amarelo', 'verde'].forEach((nome, k) => {
-        const l = malha(new THREE.SphereGeometry(.015, 10, 8), LUZES[eixo][nome], 0, .122 - k * .045, .024); l.castShadow = false; c.add(l);
+        const y = .124 - k * .047;
+        const l = malha(new THREE.SphereGeometry(.016, 12, 8), LUZES[eixo][nome], 0, y, .02); l.scale.z = .5; l.castShadow = false; c.add(l);
+        const pala = malha(new THREE.CylinderGeometry(.02, .02, .03, 10, 1, true, -Math.PI / 2, Math.PI), mat('#16181B', { roughness: .6, side: THREE.DoubleSide }), 0, y + .003, .034);
+        pala.rotation.x = -Math.PI / 2; pala.castShadow = false; c.add(pala);
+        const halo = new THREE.Sprite(HALOS[eixo][nome]); halo.scale.set(.11, .11, 1); halo.position.set(0, y, .05); c.add(halo);
       });
-      c.position.set(x, .44, z); c.rotation.y = rot; g.add(c);
+      c.position.set(x + bx, .45, z + bz); c.rotation.y = rot; g.add(c);
     };
     cabeca('h', -.46, .46, -Math.PI / 2); cabeca('h', .46, -.46, Math.PI / 2);
     cabeca('v', .46, .46, 0); cabeca('v', -.46, -.46, Math.PI);
@@ -9433,12 +9520,19 @@ const Cena = (() => {
   }
   function acenderSemaforos(t) {
     const e = estadoSemaforo(t);
-    ['h', 'v'].forEach(eixo => Object.entries(LUZES[eixo]).forEach(([nome, m]) => { m.emissiveIntensity = e[eixo] === nome ? 2.2 : .04; }));
+    ['h', 'v'].forEach(eixo => Object.entries(LUZES[eixo]).forEach(([nome, m]) => { const ligado = e[eixo] === nome; m.emissiveIntensity = ligado ? 2.2 : .04; HALOS[eixo][nome].opacity = ligado ? .35 + .55 * luzesAgora : 0; }));
     return e;
   }
 
   /* ── Veículos ───────────────────────────────────────────────────────────── */
   const CORES_CARRO = ['#E53935', '#1E88E5', '#FDD835', '#43A047', '#FB8C00', '#8E24AA', '#ECEFF1'];
+  // peças compartilhadas pelos carros; a lanterna e o facho dos faróis acendem à noite (aplicarHora)
+  const PECAS = {
+    parachoque: new THREE.MeshStandardMaterial({ color: '#2A2D31', roughness: .55, metalness: .2 }),
+    placa: new THREE.MeshStandardMaterial({ color: '#F2F2F2', roughness: .4 }),
+    lanterna: new THREE.MeshStandardMaterial({ color: '#B71C1C', emissive: '#FF1A1A', emissiveIntensity: .15 }),
+    facho: new THREE.MeshBasicMaterial({ color: '#FFE9B0', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+  };
   function criarVeiculo(tipo, cor = '#E53935') {
     const g = new THREE.Group();
     const roda = (x, z) => {
@@ -9530,8 +9624,12 @@ const Cena = (() => {
     const farol = new THREE.MeshStandardMaterial({ color: '#FFF6C8', emissive: '#FFF0A0', emissiveIntensity: 0 });
     materiaisNoturnos.push(farol); farol.userData = { farol: true };
     g.add(caixa(.01, .02, .03, farol, .182, .065, .045)); g.add(caixa(.01, .02, .03, farol, .182, .065, -.045));
-    const lanterna = mat('#B71C1C', { emissive: '#5A0000' });
-    g.add(caixa(.008, .018, .03, lanterna, -.183, .07, .045)); g.add(caixa(.008, .018, .03, lanterna, -.183, .07, -.045));
+    g.add(caixa(.012, .016, .15, PECAS.parachoque, .181, .035, 0)); g.add(caixa(.012, .016, .15, PECAS.parachoque, -.181, .035, 0));
+    g.add(caixa(.004, .014, .04, PECAS.placa, .188, .045, 0)); g.add(caixa(.004, .014, .04, PECAS.placa, -.188, .045, 0));
+    [-1, 1].forEach(l => g.add(caixa(.012, .01, .016, PECAS.parachoque, .055, .1, l * .086)));            // retrovisores
+    g.add(caixa(.008, .018, .03, PECAS.lanterna, -.183, .07, .045)); g.add(caixa(.008, .018, .03, PECAS.lanterna, -.183, .07, -.045));
+    garantirTexPoca();
+    const luzChao = new THREE.Mesh(new THREE.PlaneGeometry(.34, .18), PECAS.facho); luzChao.rotation.x = -Math.PI / 2; luzChao.position.set(.34, .008, 0); luzChao.renderOrder = 5; g.add(luzChao);
     return g;
   }
   /* ── Motos e patinetes (frente para +x) ── */
@@ -10472,6 +10570,98 @@ const Cena = (() => {
   }
 
   /* ── Terreno ────────────────────────────────────────────────────────────── */
+  /* ── Margens do rio: praia de areia e seixos, espuma na beira, pedras e juncos ── */
+  let semente3d = 11;
+  const rand3d = () => (semente3d = (semente3d * 16807) % 2147483647) / 2147483647;
+  function texAreia() {
+    const tx = canvasTex(256, 128, (ctx, W, H) => {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#6F6A3E'); g.addColorStop(.2, '#9C8A62'); g.addColorStop(.6, '#8A7652'); g.addColorStop(1, '#5E5040');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (let k = 0; k < 1400; k++) { const v = Math.random() < .5 ? 0 : 255; ctx.fillStyle = `rgba(${v},${v},${v},.06)`; ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+      for (let k = 0; k < 150; k++) { // seixos arredondados
+        const x = Math.random() * W, y = H * (.25 + Math.random() * .75), r = 2 + Math.random() * 4.5, c = 120 + Math.floor(Math.random() * 90);
+        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 1, y + 1.2, r, r * .7, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = `rgb(${c},${c - 6},${c - 14})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * .7, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.ellipse(x - r * .3, y - r * .25, r * .35, r * .2, 0, 0, 7); ctx.fill();
+      }
+      for (let k = 0; k < 220; k++) { ctx.fillStyle = `rgba(70,${110 + Math.random() * 60},50,.7)`; ctx.fillRect(Math.random() * W, Math.random() * H * .18, 1.5, 3 + Math.random() * 4); } // capim
+    });
+    tx.wrapS = THREE.RepeatWrapping; return tx;
+  }
+  function texEspuma() {
+    const tx = canvasTex(256, 64, (ctx, W, H) => {
+      ctx.clearRect(0, 0, W, H);
+      for (let k = 0; k < 520; k++) {
+        const y = Math.pow(Math.random(), 1.8) * H, a = .85 * (1 - y / H);
+        ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.ellipse(Math.random() * W, y, 2 + Math.random() * 7, 1 + Math.random() * 2.2, 0, 0, 7); ctx.fill();
+      }
+      const g = ctx.createLinearGradient(0, 0, 0, H * .3); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .3);
+    });
+    tx.wrapS = THREE.RepeatWrapping; return tx;
+  }
+  function montarMargens(ehAgua) {
+    const areia = [], espuma = [], pedras = [], juncos = [];
+    // faixa inclinada ao longo de uma borda: a (início) → b (fim), n = normal para a água
+    const faixa = (lista, ax, az, bx, bz, nx, nz, d0, d1, y0, y1, comp) => {
+      const k = lista.p.length / 3;
+      [[ax + nx * d0, y0, az + nz * d0, 0, 0], [bx + nx * d0, y0, bz + nz * d0, comp, 0], [bx + nx * d1, y1, bz + nz * d1, comp, 1], [ax + nx * d1, y1, az + nz * d1, 0, 1]]
+        .forEach(([x, y, z, u, v]) => { lista.p.push(x, y, z); lista.uv.push(u, v); });
+      lista.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    };
+    // quina convexa: leque que liga o fim de duas faixas
+    const quina = (lista, kx, kz, n1, n2, d0, d1, y0, y1) => {
+      const k = lista.p.length / 3, dx = (n1[0] + n2[0]) * .71, dz = (n1[1] + n2[1]) * .71;
+      [[n1[0], n1[1]], [dx, dz], [n2[0], n2[1]]].forEach(([nx, nz]) => {
+        lista.p.push(kx + nx * d0, y0, kz + nz * d0, kx + nx * d1, y1, kz + nz * d1); lista.uv.push(0, 0, .3, 1);
+      });
+      lista.i.push(k, k + 1, k + 3, k, k + 3, k + 2, k + 2, k + 3, k + 5, k + 2, k + 5, k + 4);
+    };
+    const A = { p: [], uv: [], i: [] }, F = { p: [], uv: [], i: [] };
+    s.mapa.forEach((l, i) => {
+      if (l && ['agua', 'ponte', 'rua'].includes(l.tipo)) return;
+      const r = Math.floor(i / LARGURA), c = i % LARGURA, cx = posX(c), cz = posZ(r);
+      DIRV.forEach(([dx, dz], d) => {
+        if (!ehAgua(r + dz, c + dx)) return;
+        const [px, pz] = DIRV[(d + 1) % 4];
+        const mx = cx + dx * .5, mz = cz + dz * .5;
+        const ax = mx - px * .5, az = mz - pz * .5, bx = mx + px * .5, bz = mz + pz * .5;
+        faixa(A, ax, az, bx, bz, dx, dz, -.05, .17, .004, -.1, 2);
+        faixa(F, ax, az, bx, bz, dx, dz, .05, .2, -.056, -.056, 1.4);
+        if (ehAgua(r + pz, c + px)) { // a próxima borda (sentido horário) também é água: quina convexa
+          quina(A, bx, bz, [dx, dz], [px, pz], -.05, .17, .004, -.1);
+          quina(F, bx, bz, [dx, dz], [px, pz], .05, .2, -.056, -.056);
+        }
+        for (let k = 0; k < 3; k++) {
+          const t = rand3d() - .5, o = .02 + rand3d() * .08, x = mx + px * t + dx * o, z = mz + pz * t + dz * o;
+          if (rand3d() < .55) pedras.push([x, -.04 + rand3d() * .02, z, .5 + rand3d() * .9, rand3d() * 6]);
+          else if (rand3d() < .6) for (let j = 0; j < 5; j++) juncos.push([x + (rand3d() - .5) * .07, -.06, z + (rand3d() - .5) * .07, .6 + rand3d() * .7, (rand3d() - .5) * .3]);
+        }
+      });
+    });
+    const geo = L => { // faixas quase planas: normal para cima e material dos dois lados
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(L.p.map((v, n) => n % 3 === 1 ? 1 : 0), 3)); g.setIndex(L.i); return g;
+    };
+    if (!A.p.length) return;
+    const praia = new THREE.Mesh(geo(A), new THREE.MeshStandardMaterial({ map: texAreia(), roughness: .95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    praia.receiveShadow = true; scene.add(praia);
+    const mEsp = new THREE.MeshBasicMaterial({ map: texEspuma(), transparent: true, opacity: .4, depthWrite: false, side: THREE.DoubleSide });
+    const esp = new THREE.Mesh(geo(F), mEsp); esp.renderOrder = 3; scene.add(esp);
+    animados.push(t => { mEsp.map.offset.x = Math.sin(t * .35) * .06 + t * .015; mEsp.opacity = .32 + Math.sin(t * 1.3) * .1; });
+    const o = new THREE.Object3D();
+    const instanciar = (lista, g, m, rotX) => {
+      if (!lista.length) return;
+      const im = new THREE.InstancedMesh(g, m, lista.length);
+      lista.forEach(([x, y, z, e, r], n) => { o.position.set(x, y, z); o.rotation.set(rotX ? r : 0, rotX ? 0 : r, rotX ? r * .7 : 0); o.scale.setScalar(e); o.updateMatrix(); im.setMatrixAt(n, o.matrix); });
+      im.castShadow = true; im.receiveShadow = true; scene.add(im);
+    };
+    const geoPedra = new THREE.DodecahedronGeometry(.04, 0); geoPedra.scale(1, .55, .85);
+    instanciar(pedras, geoPedra, new THREE.MeshStandardMaterial({ color: '#8D8A82', roughness: .9, flatShading: true }));
+    const geoJunco = new THREE.ConeGeometry(.007, .16, 4); geoJunco.translate(0, .08, 0);
+    instanciar(juncos, geoJunco, FOLHAS.pinho, true);
+  }
   function montarTerreno() {
     const matriz = new THREE.Object3D();
     const lotes = { grama: [], agua: [], rua: [], ponte: [] };
@@ -10512,7 +10702,7 @@ const Cena = (() => {
     grama.receiveShadow = true; scene.add(grama);
 
     // água: textura de ondas que desliza, com relevo e reflexo do céu
-    const matAgua = IMG.agua_cor ? pbr('agua', 1, 1, { color: '#7FA9C2', transparent: true, opacity: .93, roughness: .1, metalness: .1 })
+    const matAgua = IMG.agua_cor ? pbr('agua', 1, 1, { color: '#6A9EA0', transparent: true, opacity: .93, roughness: .1, metalness: .1 })
       : new THREE.MeshStandardMaterial({ color: '#3FA7DE', transparent: true, opacity: .9, roughness: .2 });
     texAgua = [matAgua.map, matAgua.normalMap].filter(Boolean);
     materiaisReflexo.push(matAgua);
@@ -10522,6 +10712,8 @@ const Cena = (() => {
       matriz.position.set(posX(i % LARGURA), -.1, posZ(Math.floor(i / LARGURA))); matriz.updateMatrix(); agua.setMatrixAt(n, matriz.matrix);
     });
     scene.add(agua);
+    matAguaRio = matAgua;
+    montarMargens(ehAgua);
 
     // ruas: asfalto, calçadas de piso, meio-fio e pintura; girada nos trechos verticais
     matRua = materialRua(false); matCruz = materialRua(true); matAvenida = materialRua(false, true);
@@ -10556,21 +10748,89 @@ const Cena = (() => {
     // postes de luz ao longo das avenidas
     const lampada = new THREE.MeshStandardMaterial({ color: '#FFF6D0', emissive: '#FFD27A', emissiveIntensity: 0 });
     materiaisNoturnos.push(lampada); lampada.userData = { farol: true, poste: true };
-    const poste = (x, z) => {
+    const metal = mat('#5B6470', { metalness: .5, roughness: .45 });
+    const poste = (x, z, ax, az) => { // (ax, az): sentido do braço, para dentro da pista
       const g = new THREE.Group();
-      g.add(cilindro(.015, .02, .55, '#4A5260', 0, 0, 0, 6));
-      g.add(malha(new THREE.SphereGeometry(.045, 8, 6), lampada, 0, .57, 0));
+      g.add(cilindro(.026, .03, .04, '#7A808A', 0, 0, 0, 8));            // base
+      g.add(cilindro(.011, .017, .6, metal, 0, .02, 0, 8));             // coluna
+      const braco = new THREE.Group(); braco.rotation.y = Math.atan2(-az, ax);
+      const curva = new THREE.Mesh(new THREE.TorusGeometry(.06, .007, 6, 10, Math.PI / 2), metal);
+      curva.position.set(.06, .62, 0); curva.rotation.z = Math.PI / 2; braco.add(curva);
+      braco.add(caixa(.16, .012, .012, metal, .14, .676, 0));
+      braco.add(caixa(.11, .02, .05, mat('#3A414B', { metalness: .4, roughness: .5 }), .25, .665, 0)); // luminária
+      const led = caixa(.09, .004, .036, lampada, .25, .661, 0); led.castShadow = false; braco.add(led);
+      braco.add(pocaDeLuz(.42, .24, .012, 0));
+      g.add(braco);
       g.position.set(x, 0, z); scene.add(g); postes.push(g);
     };
     ['h', 'v'].forEach(e => caminhoAvenida(e).forEach((i, k) => {
       const d = ligacoesAvenida(i), horizontal = d.includes(1) && d.includes(3), vertical = d.includes(0) && d.includes(2);
       if (k % 3 !== 1 || s.mapa[i].tipo === 'ponte' || horizontal === vertical) return; // só em trecho reto
-      poste(posX(i % LARGURA) + (vertical ? .46 : 0), posZ(Math.floor(i / LARGURA)) - (horizontal ? .46 : 0));
+      poste(posX(i % LARGURA) + (vertical ? .46 : 0), posZ(Math.floor(i / LARGURA)) - (horizontal ? .46 : 0), vertical ? -1 : 0, horizontal ? 1 : 0);
     }));
 
     // plano invisível para descobrir o lote clicado
     plano = new THREE.Mesh(new THREE.PlaneGeometry(LARGURA, ALTURA), new THREE.MeshBasicMaterial({ visible: false }));
     plano.rotation.x = -Math.PI / 2; scene.add(plano);
+  }
+
+  // Cachoeira: queda d'água em parábola (textura que escorre), pedras, poço de cima, espuma e névoa embaixo
+  function montarCachoeira(C, altura) {
+    const g = new THREE.Group(); scene.add(g);
+    const dx = C.px - C.cx, dz = C.pz - C.cz, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, vx = -uz, vz = ux;
+    const topo = altura(C.cx, C.cz);
+    // poço de cima, no platô
+    const poco = new THREE.Mesh(new THREE.CircleGeometry(.42, 24), matAguaRio); poco.rotation.x = -Math.PI / 2; poco.position.set(C.cx + ux * .3, topo + .03, C.cz + uz * .3); g.add(poco);
+    // véu d'água: faixa curva do alto (s = .95) até o poço de baixo (s = 1.8)
+    const texQueda = canvasTex(128, 256, (ctx, W, H) => {
+      ctx.clearRect(0, 0, W, H);
+      for (let k = 0; k < 140; k++) {
+        const x = Math.random() * W, w = 1 + Math.random() * 4, a = .35 + Math.random() * .55;
+        const gr = ctx.createLinearGradient(0, 0, 0, H); const y0 = Math.random();
+        gr.addColorStop(0, `rgba(255,255,255,${a * .3})`); gr.addColorStop(y0, `rgba(255,255,255,${a})`); gr.addColorStop(1, `rgba(220,240,255,${a * .5})`);
+        ctx.fillStyle = gr; ctx.fillRect(x, 0, w, H);
+      }
+    });
+    texQueda.wrapS = texQueda.wrapT = THREE.RepeatWrapping; texQueda.repeat.set(1.5, 1);
+    const matQueda = new THREE.MeshBasicMaterial({ map: texQueda, color: '#E8F6FF', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+    const N = 14, larg = .55, pos = [], uv = [], idx = [];
+    for (let k = 0; k <= N; k++) {
+      const f = k / N, s = .95 + f * .85, y = topo - .02 - (topo + .1) * f * f, lw = larg * (1 + f * .35);
+      [-1, 1].forEach(lado => { pos.push(C.cx + ux * s + vx * lado * lw / 2, y, C.cz + uz * s + vz * lado * lw / 2); uv.push(lado < 0 ? 0 : 1, 1 - f); });
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const queda = new THREE.Mesh(geo, matQueda); queda.renderOrder = 4; g.add(queda);
+    // pedras dos dois lados da queda e na borda do platô
+    const rocha = new THREE.MeshStandardMaterial({ color: '#7E776C', roughness: .95, flatShading: true });
+    const o = new THREE.Object3D(), lista = [];
+    for (let k = 0; k < 26; k++) {
+      const lado = k % 2 ? 1 : -1, s = .85 + (k / 26) * .9, off = larg * .55 + .1 + Math.sin(k * 1.9) * .12;
+      const x = C.cx + ux * s + vx * lado * off, z = C.cz + uz * s + vz * lado * off;
+      lista.push([x, altura(x, z) - .05, z, .22 + Math.abs(Math.sin(k * 2.7)) * .22, k]);
+    }
+    for (let k = 0; k <= 9; k++) { // paredão de pedra atrás do véu
+      const f = k / 9, s = .9 + f * .75, y = topo - .02 - (topo + .1) * f * f - .18;
+      [-1, 0, 1].forEach(l => { const x = C.cx + ux * (s - .2) + vx * l * .2, z = C.cz + uz * (s - .2) + vz * l * .2; lista.push([x, Math.max(y, altura(x, z) - .1), z, .2 + ((k + l) % 3) * .05, k * 7 + l]); });
+    }
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, x = C.cx + Math.cos(a) * .8, z = C.cz + Math.sin(a) * .8; if (Math.cos(a) * ux + Math.sin(a) * uz > .8) continue; lista.push([x, altura(x, z) - .08, z, .18 + (k % 3) * .06, k * 3]); }
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, x = C.px + Math.cos(a) * .55, z = C.pz + Math.sin(a) * .55; lista.push([x, -.12, z, .09 + (k % 3) * .04, k * 5]); }
+    const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rocha, lista.length);
+    lista.forEach(([x, y, z, e, r], n) => { o.position.set(x, y, z); o.rotation.set(r * .7, r, r * .3); o.scale.set(e, e * .8, e); o.updateMatrix(); im.setMatrixAt(n, o.matrix); });
+    im.castShadow = true; im.receiveShadow = true; g.add(im);
+    // espuma e névoa no pé da queda
+    const fim = [C.cx + ux * 1.8, C.cz + uz * 1.8];
+    const espuma = new THREE.Mesh(new THREE.CircleGeometry(.38, 24), new THREE.MeshBasicMaterial({ map: texEspuma(), transparent: true, opacity: .75, depthWrite: false }));
+    espuma.rotation.x = -Math.PI / 2; espuma.position.set(fim[0], -.065, fim[1]); g.add(espuma);
+    const nevoa = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (ctx) => {
+      const gr = ctx.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
+    }), transparent: true, depthWrite: false, opacity: .6 }));
+    nevoa.position.set(fim[0], .12, fim[1]); nevoa.scale.set(.9, .5, 1); g.add(nevoa);
+    animados.push(t => {
+      texQueda.offset.y = t * 1.1;
+      espuma.material.map.offset.x = t * .05; espuma.rotation.z = t * .2;
+      const p = 1 + Math.sin(t * 2.3) * .08; nevoa.scale.set(.9 * p, .5 * p, 1); nevoa.material.opacity = .45 + Math.sin(t * 3.1) * .12;
+    });
   }
 
   /* ── Arredores: campo, morros, plantações, rios e estradas além do mapa ─── */
@@ -10585,10 +10845,18 @@ const Cena = (() => {
       [MZ, 1, posX(CURSO_RIO[ALTURA - 1]), t => 3 + 3 * Math.sin(t * .06 + .5)], // afasta-se da estrada do sul
       ...CORREGO.filter(([r]) => r === ALTURA - 1).slice(0, 1).map(([, c]) => [MZ, 1, posX(c), t => -3 * Math.sin(t * .08)]),
     ];
-    const distCanal = (x, z) => Math.min(...canais.map(([z0, sentido, x0, meandro]) => {
-      const t = (z - z0) * sentido;
-      return t < 0 ? Infinity : Math.abs(x - (x0 + suave(0, 10, t) * meandro(t)));
-    }));
+    // cachoeira ao norte, ao lado do rio que entra na cidade: morro com poço em cima, queda e poço embaixo
+    const [z0N, , x0N, meandroN] = canais[0];
+    const CAI = { px: x0N + 3.4, pz: z0N - 4, cx: x0N + 4.6, cz: z0N - 5.4, h: 1.7 };
+    const xRiacho = x0N + suave(0, 10, 4) * meandroN(4);
+    const distCanal = (x, z) => Math.min(
+      Math.hypot(x - CAI.px, z - CAI.pz) - .45,                                                     // poço de baixo
+      Math.abs(z - CAI.pz) + Math.max(0, xRiacho - x, x - CAI.px),                                // riacho até o rio
+      ...canais.map(([z0, sentido, x0, meandro]) => {
+        const t = (z - z0) * sentido;
+        return t < 0 ? Infinity : Math.abs(x - (x0 + suave(0, 10, t) * meandro(t)));
+      }));
+    const penhasco = (x, z) => CAI.h * suave(1.9, .9, Math.hypot(x - CAI.cx, z - CAI.cz));
     const saidas = saidasAvenidas();
     const distRua = (x, z) => Math.min(...saidas.map(o => {
       const t = (x - o.x) * o.dx + (z - o.z) * o.dz;
@@ -10598,6 +10866,7 @@ const Cena = (() => {
       const morro = Math.max(0, 1.1 + Math.sin(x * .11 + 1.3) * Math.cos(z * .09 - .7) * 1.7 + Math.sin(x * .23 + z * .17) * .6);
       let h = -.004 + suave(6, 30, distMapa(x, z)) * morro * (1 + distMapa(x, z) * .03);
       h = -.004 + (h + .004) * suave(1.2, 5, distRua(x, z));
+      h += penhasco(x, z);
       return -.22 + (h + .22) * suave(.5, 1.2, distCanal(x, z));
     };
 
@@ -10620,6 +10889,7 @@ const Cena = (() => {
     geo.setIndex(idx); geo.computeVertexNormals();
     matCampo = matGrama.clone(); matCampo.color.multiplyScalar(.86);
     const chao = new THREE.Mesh(geo, matCampo); chao.receiveShadow = true; scene.add(chao);
+    montarCachoeira(CAI, altura);
 
     // água dos rios fora do mapa: quatro faixas em volta do mapa, abaixo do nível do campo
     [[0, -(R + MZ) / 2, 2 * R, R - MZ], [0, (R + MZ) / 2, 2 * R, R - MZ], [-(R + MX) / 2, 0, R - MX, 2 * MZ], [(R + MX) / 2, 0, R - MX, 2 * MZ]].forEach(([x, z, w, h]) => {
@@ -10644,7 +10914,7 @@ const Cena = (() => {
       for (let y = 0; y < 64; y += 8) { ctx.fillStyle = a; ctx.fillRect(0, y, 64, 5); ctx.fillStyle = b; ctx.fillRect(0, y + 5, 64, 3); }
     }));
     const matCultivo = texCultivo.map(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); });
-    const ocupado = [];
+    const ocupado = [[CAI.cx, CAI.cz, 2.3], [CAI.px, CAI.pz, 1.2], [(xRiacho + CAI.px) / 2, CAI.pz, 1.2]];
     const livre = (x, z, folga) => distMapa(x, z) > folga && distCanal(x, z) > folga && distRua(x, z) > folga && ocupado.every(([ox, oz, or]) => Math.hypot(x - ox, z - oz) > or + folga);
     for (let n = 0, tent = 0; n < 22 && tent < 400; tent++) {
       const ang = rand() * Math.PI * 2, d = 2 + rand() * 6;
@@ -10700,6 +10970,35 @@ const Cena = (() => {
         for (let x = 40; x < W; x += 260) { pinta(branco, x, W / 2 - 199, 150, 8); pinta(branco, x, W / 2 + 191, 150, 8); }
       } else for (let x = 50; x < W; x += 230) pinta('#E2B71A', x, W / 2 - 5, 120, 10); // mão dupla: amarela tracejada
     };
+    // desgaste do asfalto: trilhas dos pneus, manchas de óleo, rachaduras, remendo e tampa de bueiro
+    const desgaste = (ctx, S) => {
+      const faixasPneu = cruzamento ? [] : avenida ? [S / 2 - 300, S / 2 - 100, S / 2 + 100, S / 2 + 300] : [S / 2 - 190, S / 2 + 190];
+      faixasPneu.forEach(y => [-38, 38].forEach(o => {
+        const g = ctx.createLinearGradient(0, y + o - 16, 0, y + o + 16);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(10,10,12,.13)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, y + o - 16, S, 32);
+      }));
+      faixasPneu.forEach(y => { for (let k = 0; k < 3; k++) { // óleo pinga no meio da faixa
+        const x = Math.random() * S, r = 14 + Math.random() * 26, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(15,12,10,.3)'); g.addColorStop(1, 'rgba(15,12,10,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r * 1.6, r, 0, 0, 7); ctx.fill();
+      } });
+      ctx.strokeStyle = 'rgba(20,20,20,.38)'; ctx.lineWidth = 1.6;
+      for (let k = 0; k < 9; k++) { // rachaduras finas
+        let x = 140 + Math.random() * (S - 280), y = 150 + Math.random() * (S - 300); ctx.beginPath(); ctx.moveTo(x, y);
+        for (let j = 0; j < 7; j++) { x += (Math.random() - .5) * 46; y += (Math.random() - .3) * 30; ctx.lineTo(x, y); } ctx.stroke();
+      }
+      if (!cruzamento && Math.random() < .9) { // remendo de asfalto mais escuro
+        const x = 200 + Math.random() * 500, y = S / 2 + (Math.random() < .5 ? -260 : 90);
+        ctx.fillStyle = 'rgba(20,22,26,.35)'; ctx.fillRect(x, y, 150, 120); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 3; ctx.strokeRect(x, y, 150, 120);
+      }
+      // tampa de bueiro (poço de visita) de ferro
+      const mx = cruzamento ? S / 2 : S * .36, my = cruzamento ? S / 2 : S / 2 + (avenida ? 200 : 190);
+      ctx.fillStyle = '#2B2A28'; ctx.beginPath(); ctx.arc(mx, my, 38, 0, 7); ctx.fill();
+      ctx.fillStyle = '#4A4844'; ctx.beginPath(); ctx.arc(mx, my, 33, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#2E2D2A'; ctx.lineWidth = 3;
+      for (let k = -24; k <= 24; k += 8) { ctx.beginPath(); ctx.moveTo(mx - 30, my + k); ctx.lineTo(mx + 30, my + k); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(mx, my, 35, 3.6, 5.4); ctx.stroke();
+    };
     const cor = canvasTex(W, W, (ctx) => {
       if (!ladrilhar(ctx, 'asfalto', 'cor', 0, 0, W, W, 1)) { ctx.fillStyle = '#3A3D42'; ctx.fillRect(0, 0, W, W); }
       if (!cruzamento) {
@@ -10708,9 +11007,23 @@ const Cena = (() => {
           for (let px = 0; px < W; px += calc * 2) ladrilhar(ctx, 'piso', 'cor', px, y - calc / 2, calc * 2, calc * 2, 1);
           ctx.restore();
         });
-        ctx.fillStyle = '#A8A6A0'; ctx.fillRect(0, calc, W, guia); ctx.fillRect(0, W - calc - guia, W, guia); // meio-fio
-        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, calc + guia, W, 4); ctx.fillRect(0, W - calc - guia - 4, W, 4);
+        // meio-fio com volume: aresta clara em cima, face mais escura e sombra na sarjeta
+        [[calc, 1], [W - calc - guia, -1]].forEach(([y, s]) => {
+          ctx.fillStyle = '#9C9A93'; ctx.fillRect(0, y, W, guia);
+          ctx.fillStyle = '#D9D7D0'; ctx.fillRect(0, s > 0 ? y : y + guia - 4, W, 4);
+          for (let x = 0; x < W; x += 64) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x, y, 1.5, guia); }
+          const gy = s > 0 ? y + guia : y - 16, gr = ctx.createLinearGradient(0, gy, 0, gy + 16);
+          gr.addColorStop(s > 0 ? 0 : 1, 'rgba(0,0,0,.32)'); gr.addColorStop(s > 0 ? 1 : 0, 'rgba(0,0,0,0)');
+          ctx.fillStyle = gr; ctx.fillRect(0, gy, W, 16);
+          // boca de lobo (bueiro de sarjeta)
+          const bx = s > 0 ? 690 : 250, by = s > 0 ? y + guia + 2 : y - 30;
+          ctx.fillStyle = '#3B3A38'; ctx.fillRect(bx, by, 84, 28); ctx.fillStyle = '#1A1A19';
+          for (let k = 0; k < 7; k++) ctx.fillRect(bx + 6 + k * 11, by + 5, 6, 18);
+        });
+        // sujeira na beira das calçadas
+        ctx.fillStyle = 'rgba(70,60,45,.12)'; ctx.fillRect(0, calc - 8, W, 8); ctx.fillRect(0, W - calc, W, 8);
       }
+      desgaste(ctx, W);
       faixas(ctx, W, 'cor');
     });
     const relevo = canvasTex(512, 512, (ctx) => {
@@ -10786,11 +11099,22 @@ const Cena = (() => {
       const m = malha(geo, typeof cor === 'string' ? mat(cor) : cor, x, y, 0); m.castShadow = false; g.add(m); return m;
     };
     const pe1 = membro(.009, .042, calca, -.011, .062), pe2 = membro(.009, .042, calca, .011, .062);
+    const sapato = mat(['#1B1B1B', '#5D4037', '#ECEFF1', '#B71C1C'][n % 4], { roughness: .5 });
+    [pe1, pe2].forEach(p => { const sp = caixa(.018, .01, .026, sapato, 0, -.064, .004); sp.castShadow = false; p.add(sp); });
     const camisa = CAMISAS[n % CAMISAS.length], pele = mat(PELES[n % PELES.length]);
+    if (n % 6 === 1 && !crianca) { const saia = cilindro(.022, .032, .045, mat(['#AD1457', '#6A1B9A', '#00838F'][n % 3]), 0, .04, 0, 12); saia.castShadow = false; g.add(saia); }
     const corpo = malha(new THREE.CapsuleGeometry(.024, .034, 3, 10), mat(camisa), 0, .094, 0); corpo.castShadow = false; g.add(corpo);
     const br1 = membro(.0075, .038, pele, -.033, .122), br2 = membro(.0075, .038, pele, .033, .122);
     const cabeca = malha(new THREE.SphereGeometry(.021, 14, 10), pele, 0, .152, 0); cabeca.castShadow = false; g.add(cabeca);
-    const cabelo = malha(new THREE.SphereGeometry(.0225, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), mat(CABELOS[n % CABELOS.length]), 0, .156, -.003); cabelo.castShadow = false; g.add(cabelo);
+    const corCabelo = mat(CABELOS[n % CABELOS.length], { roughness: .7 });
+    const cabelo = malha(new THREE.SphereGeometry(.0225, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), corCabelo, 0, .156, -.003); cabelo.castShadow = false; g.add(cabelo);
+    const estilo = n % 5; // curto, comprido, coque, crespo volumoso, careca/raspado
+    if (estilo === 1) { const longo = caixa(.04, .04, .012, corCabelo, 0, .124, -.016); longo.castShadow = false; g.add(longo); }
+    if (estilo === 2) { const coque = malha(new THREE.SphereGeometry(.011, 10, 8), corCabelo, 0, .175, -.014); coque.castShadow = false; g.add(coque); }
+    if (estilo === 3) { cabelo.scale.set(1.18, 1.35, 1.18); }
+    if (estilo === 4 && !crianca) cabelo.scale.set(.98, .5, .98);
+    const olhos = mat('#1A1A1A');
+    [-.0075, .0075].forEach(x => { const o = malha(new THREE.SphereGeometry(.0028, 6, 4), olhos, x, .155, .019); o.castShadow = false; g.add(o); });
     if (n % 7 === 3) { const chapeu = cilindro(.027, .027, .01, '#F5DEB3', 0, .166, 0, 14); chapeu.castShadow = false; g.add(chapeu); }
     if (n % 5 === 2) { const bolsa = caixa(.022, .03, .012, ['#6D4C41', '#AD1457', '#263238'][n % 3], .03, .07, 0); bolsa.castShadow = false; g.add(bolsa); }
     if (crianca) g.scale.setScalar(.68);
@@ -11143,6 +11467,8 @@ const Cena = (() => {
     hemi.color.copy(lerpCor('#4A5E96', '#D6EEFF', dia)); hemi.groundColor.copy(lerpCor('#1A2233', '#5E7F45', dia));
     estrelas.material.opacity = 1 - dia;
     const iluminada = conta(s, 'iluminacao') > 0; // sem iluminação pública, os postes ficam quase apagados
+    luzesAgora = luzes; matPoca.opacity = luzes * (iluminada ? .5 : .04);
+    PECAS.lanterna.emissiveIntensity = .15 + luzes * 1.6; PECAS.facho.opacity = luzes * .32;
     materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 1.8 : .15) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
     nuvens.forEach(n => n.children.forEach(b => { b.material.color.copy(lerpCor('#3A4763', '#FFFFFF', dia)).lerp(new THREE.Color('#FFC59A'), crep * .5); b.material.opacity = .3 + .65 * dia; if (nublado) b.material.color.lerp(new THREE.Color('#6B7380'), .6); }));
     return luzes;
@@ -11355,7 +11681,7 @@ const Cena = (() => {
       if (l || enfeites[i] !== undefined) return;
       const h = (i * 37 + 11) % 11, bloqueado = !s.bairros[bairroDe(i).id];
       if (h < 3 || (bloqueado && h < 7)) {
-        const a = arvore(h % 5 === 4 ? 2 : h % 2, .8 + (i % 3) * .12);
+        const a = arvore(h % 5 === 4 ? 2 : !bloqueado && i % 5 === 1 ? 3 : h % 2, .8 + (i % 3) * .12);
         if (bloqueado && h >= 3) { a.userData.mata = true; const b = arvore(1, .7); b.position.set(.25, 0, -.2); a.add(b); }
         a.position.set(posX(i % LARGURA) + ((i * 7) % 5 - 2) * .08, 0, posZ(Math.floor(i / LARGURA)) + ((i * 3) % 5 - 2) * .08);
         scene.add(a); enfeites[i] = a;
@@ -11494,6 +11820,7 @@ const Cena = (() => {
     sincronizarPessoas(); moverPessoas(dt, t, luzes);
     if (!reduzido) {
       texAgua.forEach((tx, k) => tx.offset.set(t * (k ? -.03 : .05), t * (k ? .04 : .03)));
+      animados.forEach(f => f(t));
       nuvens.forEach(n => { n.position.x += n.userData.v * dt; if (n.position.x > LARGURA) n.position.x = -LARGURA; });
     }
     Object.entries(predios).forEach(([i, g]) => {
@@ -11843,6 +12170,11 @@ const Cena = (() => {
       const p1 = alvo.clone().add(dir.setLength(dist));
       if (reduzido) { controls.target.copy(alvo); camera.position.copy(p1); return; }
       voo = { ini: performance.now(), t0: controls.target.clone(), p0: camera.position.clone(), t1: alvo, p1 };
+    },
+    focarPonto(x, z, distancia = 8) { // ponto do mundo (para mostrar a cachoeira e outros arredores)
+      if (!pronto) return;
+      const dir = camera.position.clone().sub(controls.target).setLength(distancia);
+      controls.target.set(x, 0, z); camera.position.copy(controls.target).add(dir); voo = null;
     },
     graficos(alternar) {
       if (!composer) return false;

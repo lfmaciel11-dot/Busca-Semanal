@@ -345,3 +345,14 @@ Todo o conteúdo jurídico está em `dados.js`:
 O progresso fica salvo no navegador (localStorage).
 
 > Conteúdo educativo e simplificado — não substitui orientação jurídica profissional.
+
+## Visual da cidade (3D)
+
+- **Rios:** margens de areia e seixos, espuma animada na beira, pedras e juncos; água em tom mais natural.
+- **Cachoeira:** ao norte, onde o rio entra na cidade — morro com poço no alto, queda d'água animada, paredão de pedras, espuma e névoa.
+- **Lagoas:** contorno orgânico, praia, taboas, vitórias-régias com flores e patos.
+- **Ruas:** meio-fio com volume, bocas de lobo, tampas de bueiro, trilhas de pneu, manchas de óleo, rachaduras e remendos.
+- **Iluminação:** postes das avenidas com braço e luminária LED; postes coloniais nas praças; à noite, poças de luz no chão.
+- **Semáforos:** braço sobre a faixa, placa de contraste, palas e brilho da luz acesa.
+- **Carros:** para-choques, placas, lanternas que acendem e luz dos faróis no asfalto à noite.
+- **Pessoas e árvores:** sapatos, saias, penteados variados; copas mais cheias com galhos, pinheiros em quatro camadas e palmeiras.
