@@ -74,7 +74,7 @@ Tudo em `cidade-viva.js`:
 - **🏘️ Bairros que crescem**: com a cidade feliz e sem faltar serviços, as moradias sobem de nível sozinhas.
 - **🔁 Revisão espaçada**: o que foi errado volta como pergunta semanas depois, até fixar.
 - **🚨 Ocorrências**: incêndios e acidentes aparecem no mapa, com fogo e fumaça, carros batidos e triângulo de sinalização. Com Bombeiros, posto de saúde ou delegacia, o socorro chega de sirene ligada, os outros carros abrem a faixa da esquerda (CTB, art. 29, VII) e o veículo de emergência passa no vermelho. Sem eles, há prejuízo. Cada ocorrência traz uma pergunta (Lei Kiss, omissão de socorro, CTB arts. 46, 176, 178, 304 e 305).
-- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes ficam quase apagados.
+- **🚗 Hora do rush** (7h–9h e 17h–19h) com mais carros, e madrugada quase vazia; o comércio fecha à noite; sem 💡 Iluminação Pública, os postes acendem com lâmpadas antigas, alaranjadas e mais fracas; com o serviço, viram LED de luz branca-quente e iluminam mais.
 - **🗺️ Minimapa** clicável e **🖼️ cartão-postal** da cidade.
 - **🔊 Sons ambientes**: trânsito (mais forte no rush e de perto), chuva, pássaros de dia, sirene nas emergências e o bipe do semáforo sonoro.
 - **👩‍🏫 Turma** (Modo professor): o aluno copia um **código de entrega**; o professor cola os códigos no **Painel da turma** (ranking, medalhas e áreas que a turma mais erra). Na **Competição**, todos digitam a mesma semente e começam com a mesma cidade.

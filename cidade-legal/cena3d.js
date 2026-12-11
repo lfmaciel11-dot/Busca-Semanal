@@ -4199,10 +4199,18 @@ const Cena = (() => {
     estrelas.material.opacity = 1 - dia;
     const iluminada = conta(s, 'iluminacao') > 0; // sem iluminação pública, os postes ficam quase apagados
     basicosDia.forEach(m => m.color.copy(m.userData.base).multiplyScalar(.18 + .82 * dia));
-    luzesAgora = luzes; ruaIluminada = iluminada; matPoca.opacity = luzes * (iluminada ? .72 : .03);
-    matHalo.opacity = luzes * (iluminada ? .85 : .05);
+    // os postes sempre acendem à noite; sem a 💡 Iluminação Pública são lâmpadas antigas, alaranjadas e mais fracas,
+    // e com o serviço viram LED de luz branca-quente, mais forte
+    luzesAgora = luzes; ruaIluminada = iluminada; matPoca.opacity = luzes * (iluminada ? .72 : .55);
+    matHalo.opacity = luzes * (iluminada ? .85 : .65);
+    if (matLampada.userData.led !== iluminada) {
+      matLampada.userData.led = iluminada;
+      const [a, b] = iluminada ? ['#FFD9A0', '#FFC877'] : ['#FF9F45', '#FF9A3C'];
+      matLampada.emissive.set(a); matHalo.color.set(a); matPoca.color.set(b);
+      luzesRua.forEach(l => l.color.set(iluminada ? '#FFC98A' : '#FF9A45'));
+    }
     PECAS.lanterna.emissiveIntensity = .15 + luzes * 1.6; PECAS.facho.opacity = luzes * .32;
-    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 2.4 : .12) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
+    materiaisNoturnos.forEach(m => { m.emissiveIntensity = m.userData.poste ? luzes * (iluminada ? 2.4 : 1.5) : m.userData.farol ? luzes * 1.8 : luzes * .95; });
     nuvens.forEach(n => n.children.forEach(b => { b.material.color.copy(lerpCor('#3A4763', '#FFFFFF', dia)).lerp(new THREE.Color('#FFC59A'), crep * .5); b.material.opacity = .3 + .65 * dia; if (nublado) b.material.color.lerp(new THREE.Color('#6B7380'), .6); }));
     return luzes;
   }
@@ -4724,7 +4732,7 @@ const Cena = (() => {
   function suavizarLuzesRua(dt) {
     luzesRua.forEach(l => {
       const u = l.userData; u.peso = Math.max(0, Math.min(1, u.peso + (u.alvo ? 1 : -1) * dt * 1.5));
-      l.intensity = u.peso * luzesAgora * (ruaIluminada ? 1.7 : 0);
+      l.intensity = u.peso * luzesAgora * (ruaIluminada ? 1.7 : .9);
     });
   }
   function quadro(agora) {
