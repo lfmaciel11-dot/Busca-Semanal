@@ -8493,7 +8493,7 @@ const Cena = (() => {
     const halo = new THREE.Sprite(matHalo); halo.position.set(.25, .64, 0); halo.scale.setScalar(.27); halo.raycast = () => {}; halo.renderOrder = 6; braco.add(halo);
     const cabeca = new THREE.Object3D(); cabeca.position.set(.25, .6, 0); braco.add(cabeca); cabecasPoste.push(cabeca);
     braco.add(pocaDeLuz(.52, .22, .022 / esc, 0));
-    g.add(braco);
+    g.add(braco); g.userData.braco = braco;
     g.position.set(x, 0, z); g.scale.setScalar(esc);
     return g;
   }
@@ -9266,7 +9266,7 @@ const Cena = (() => {
         });
         else if (i >= 0 && (Math.floor(i / LARGURA) + i % LARGURA) % 2 === 0) { // poste em lotes alternados da rua reta
           const lado = Math.floor(i / LARGURA) % 2 ? 1 : -1, emX = con.includes(1); // rua leste-oeste: poste na borda norte/sul
-          g.add(montarPoste(emX ? 0 : .45 * lado, emX ? .45 * lado : 0, emX ? 0 : -lado, emX ? -lado : 0, .85));
+          g.add(montarPoste(emX ? 0 : .47 * lado, emX ? .47 * lado : 0, emX ? 0 : -lado, emX ? -lado : 0, .85));
         }
       }
       if (i >= 0) { const av = lotesAvenida(); con.forEach(d => {
@@ -11332,8 +11332,10 @@ const Cena = (() => {
       if (k % 2 !== 1 || s.mapa[i].tipo === 'ponte' || horizontal === vertical) return; // só em trecho reto
       const lado = (k >> 1) % 2 ? -1 : 1;
       const g = montarPoste(posX(i % LARGURA) + (vertical ? .46 * lado : 0), posZ(Math.floor(i / LARGURA)) - (horizontal ? .46 * lado : 0), vertical ? -lado : 0, horizontal ? lado : 0);
+      g.userData.av = { i, lado, horizontal };
       scene.add(g); postes.push(g);
     }));
+    ajustarPostesAvenida();
 
     // plano invisível para descobrir o lote clicado
     plano = new THREE.Mesh(new THREE.PlaneGeometry(LARGURA, ALTURA), new THREE.MeshBasicMaterial({ visible: false }));
@@ -12662,8 +12664,22 @@ const Cena = (() => {
   // para a tela aparecer logo e os modelos 3D surgirem aos poucos (sem travar o celular).
   const POR_QUADRO = 36;
   let continuarDepois = false;
+  // poste da avenida não pode ficar onde chega uma rua: troca de calçada ou, se as duas tiverem rua, some
+  function ajustarPostesAvenida() {
+    const ehVia = j => j >= 0 && j < LARGURA * ALTURA && s.mapa[j] && ['rua', 'ruaLocal', 'ponteLocal', 'ponte', 'rotatoria', 'retorno'].includes(s.mapa[j].tipo);
+    postes.forEach(g => {
+      const a = g.userData.av; if (!a) return;
+      const r = Math.floor(a.i / LARGURA), c = a.i % LARGURA;
+      const vizinho = l => a.horizontal ? (r - l >= 0 && r - l < ALTURA ? (r - l) * LARGURA + c : -1) : (c + l >= 0 && c + l < LARGURA ? r * LARGURA + c + l : -1);
+      const lado = !ehVia(vizinho(a.lado)) ? a.lado : !ehVia(vizinho(-a.lado)) ? -a.lado : 0;
+      g.visible = lado !== 0; if (!lado) return;
+      if (a.horizontal) { g.position.z = posZ(r) - .46 * lado; g.userData.braco.rotation.y = Math.atan2(-lado, 0); }
+      else { g.position.x = posX(c) + .46 * lado; g.userData.braco.rotation.y = Math.atan2(0, -lado); }
+    });
+  }
   function atualizar() {
     if (!scene || !pronto) return;
+    ajustarPostesAvenida();
     let orcamento = POR_QUADRO, faltou = false;
     const temReurb = conta(s, 'reurb') > 0;
     s.mapa.forEach((l, i) => {
@@ -12924,11 +12940,12 @@ const Cena = (() => {
   }
 
   // as 4 luzes reais iluminam fachadas, pessoas e carros perto dos postes mais próximos do centro da tela
-  const naCena = o => { while (o.parent) o = o.parent; return o === scene; };
+  const naCena = o => { while (o.parent) { if (!o.visible) return false; o = o.parent; } return o === scene; };
   function posicionarLuzesRua() {
-    for (let k = cabecasPoste.length - 1; k >= 0; k--) if (!naCena(cabecasPoste[k])) cabecasPoste.splice(k, 1);
+    for (let k = cabecasPoste.length - 1; k >= 0; k--) { let o = cabecasPoste[k]; while (o.parent) o = o.parent; if (o !== scene) cabecasPoste.splice(k, 1); }
+    const visiveis = cabecasPoste.filter(naCena);
     const alvo = controls ? controls.target : new THREE.Vector3(), v = new THREE.Vector3();
-    const perto = luzesAgora > .05 ? cabecasPoste.map(c => [c.getWorldPosition(new THREE.Vector3()), c]).map(([p, c]) => [p.distanceToSquared(v.copy(alvo).setY(p.y)), p, c]).sort((a, b) => a[0] - b[0]).slice(0, luzesRua.length) : [];
+    const perto = luzesAgora > .05 ? visiveis.map(c => [c.getWorldPosition(new THREE.Vector3()), c]).map(([p, c]) => [p.distanceToSquared(v.copy(alvo).setY(p.y)), p, c]).sort((a, b) => a[0] - b[0]).slice(0, luzesRua.length) : [];
     const desejadas = new Set(perto.map(x => x[2]));
     // a luz que sai do grupo apaga devagar; só depois de apagada vai para outro poste (sem salto nem piscada)
     luzesRua.forEach(l => { if (l.userData.alvo && !desejadas.has(l.userData.alvo)) l.userData.alvo = null; });
