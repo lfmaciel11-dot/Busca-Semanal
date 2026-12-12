@@ -47,7 +47,7 @@ const GLOSSARIO = {
   'jurisprudência': 'Conjunto de decisões dos tribunais sobre um mesmo tema, que mostra como a lei vem sendo interpretada.',
   'trânsito em julgado': 'Momento em que uma decisão judicial não pode mais ser contestada por recurso.',
   'flagrante': 'Quando a pessoa é surpreendida cometendo o crime ou logo depois dele. Qualquer pessoa pode prender em flagrante (CPP, art. 301).',
-  'audiência de custódia': 'Apresentação do preso a um juiz em até 24 horas, para verificar se a prisão foi legal e se houve maus-tratos.',
+  'audiência de custódia': 'Apresentação do preso a um juiz em até 24 horas, em regra por videoconferência, para verificar se a prisão foi legal e se houve maus-tratos (CPP, art. 310).',
   'legítima defesa': 'Reagir a uma agressão injusta, atual ou iminente, usando moderadamente os meios necessários. Não é crime (CP, art. 25).',
   'inquérito': 'Investigação feita antes do processo para reunir provas. O inquérito policial é feito pela polícia; o inquérito civil, pelo Ministério Público.',
   'ação civil pública': 'Processo para proteger direitos de muitas pessoas ao mesmo tempo, como o meio ambiente e os consumidores (Lei 7.347/1985).',
