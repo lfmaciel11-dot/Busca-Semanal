@@ -1038,7 +1038,7 @@ const PREDIOS = {
       resumo: 'A lombada reduz a velocidade nas ruas de bairro, mas só pode ser instalada pela autoridade de trânsito, dentro do padrão e bem sinalizada.',
       pontos: [
         'É proibido usar lombadas e sonorizadores como redutores de velocidade, salvo nos casos e padrões definidos pelo Contran (CTB, art. 94, parágrafo único).',
-        'A Resolução Contran 600/2016 define onde a lombada pode ser usada, suas medidas e a sinalização obrigatória.',
+        'A Resolução CONTRAN 973/2022 define onde a lombada pode ser usada, suas medidas e a sinalização obrigatória.',
         'A lombada precisa de placa de advertência e de pintura que a deixem visível de dia e de noite.',
         'Nenhuma obra que atrapalhe o trânsito pode ser feita na rua sem permissão do órgão de trânsito; morador não pode fazer lombada por conta própria (CTB, art. 95).',
       ],
@@ -1046,8 +1046,8 @@ const PREDIOS = {
     },
     licenca: [
       { p: 'Um morador pode fazer uma lombada em frente de casa por conta própria?', ops: ['Sim, a rua é dele', 'Não: obra na via depende de permissão do órgão de trânsito', 'Sim, se pintar de amarelo', 'Só nos fins de semana'], c: 1, exp: 'CTB, art. 95.' },
-      { p: 'Quem define os padrões das lombadas?', ops: ['Os moradores', 'O Contran', 'A construtora', 'Ninguém'], c: 1, exp: 'CTB, art. 94, parágrafo único; Resolução Contran 600/2016.' },
-      { p: 'O que toda lombada precisa ter?', ops: ['Nada', 'Sinalização: placa e pintura visíveis', 'Um policial', 'Um pedágio'], c: 1, exp: 'Resolução Contran 600/2016.' },
+      { p: 'Quem define os padrões das lombadas?', ops: ['Os moradores', 'O Contran', 'A construtora', 'Ninguém'], c: 1, exp: 'CTB, art. 94, parágrafo único; Resolução CONTRAN 973/2022.' },
+      { p: 'O que toda lombada precisa ter?', ops: ['Nada', 'Sinalização: placa e pintura visíveis', 'Um policial', 'Um pedágio'], c: 1, exp: 'Resolução CONTRAN 973/2022.' },
     ],
   },
 
@@ -1801,7 +1801,7 @@ Object.assign(PREDIOS, {
       pontos: [
         'A Lei da Reforma Psiquiátrica garante tratamento com humanidade e respeito, de preferência em serviços comunitários, e proíbe internar em instituições com características asilares (Lei 10.216/2001, arts. 2º e 4º, §3º).',
         'A internação só acontece com laudo médico, quando os recursos fora do hospital não bastam, e pode ser voluntária, involuntária ou compulsória (por ordem judicial). A involuntária deve ser comunicada ao Ministério Público em 72 horas (Lei 10.216/2001, arts. 4º, 6º e 8º).',
-        'Os CAPS fazem parte da Rede de Atenção Psicossocial do SUS, com psicólogos, psiquiatras, enfermeiros e assistentes sociais, inclusive para crises e para problemas com álcool e drogas (Portaria GM/MS 3.088/2011).',
+        'Os CAPS fazem parte da Rede de Atenção Psicossocial do SUS, com psicólogos, psiquiatras, enfermeiros e assistentes sociais, inclusive para crises e para problemas com álcool e drogas (Portaria de Consolidação GM/MS nº 3/2017, que incorporou a Portaria GM/MS 3.088/2011).',
         'As redes públicas de educação básica devem ter serviços de psicologia e de serviço social (Lei 13.935/2019), e existe uma Política Nacional de Prevenção da Automutilação e do Suicídio (Lei 13.819/2019).',
       ],
       pratica: 'Marina, 16 anos, anda muito triste e sem dormir. Ela pode procurar a UBS ou o CAPS do bairro, falar com o psicólogo da escola ou ligar 188 (CVV), de graça, a qualquer hora.',
@@ -2018,8 +2018,8 @@ const CASOS = [
   { predio: 'saude', titulo: 'Prontuário', quem: '👩 Cláudia',
     texto: 'Quero uma cópia do meu prontuário para levar a outro médico. O posto disse que o documento "é do posto". Tenho direito?',
     ops: ['Não, é sigiloso até para mim', 'Sim, o paciente tem direito de acesso ao próprio prontuário', 'Só com ordem judicial'], c: 1,
-    exp: 'O paciente tem direito de acesso às suas informações de saúde (Lei 13.787/2018; LGPD, art. 18; Código de Ética Médica, art. 88).',
-    base: 'LGPD, art. 18; CEM, art. 88' },
+    exp: 'O paciente tem direito de acesso às suas informações de saúde (LGPD, art. 18, II; Código de Ética Médica, Res. CFM 2.217/2018, art. 88).',
+    base: 'LGPD, art. 18, II; Código de Ética Médica (Res. CFM 2.217/2018), art. 88' },
 
   // ── Parque / Ambiental ──
   { predio: 'parque', titulo: 'Lixo no rio', quem: '🎣 Pescador',
@@ -2538,7 +2538,7 @@ const CASOS = [
     texto: 'Os carros correm muito na nossa rua. Podemos juntar dinheiro e fazer uma lombada de cimento por conta própria?',
     ops: ['Podem, a rua é de quem mora nela', 'Não: devem pedir à prefeitura, que avalia e instala dentro do padrão do Contran, com sinalização', 'Podem, se for bem alta'], c: 1,
     exp: 'Obras na via dependem de permissão do órgão de trânsito, e as lombadas seguem os padrões do Contran. Uma lombada fora do padrão pode causar acidentes.',
-    base: 'CTB, arts. 94 e 95; Resolução Contran 600/2016' },
+    base: 'CTB, arts. 94 e 95; Resolução CONTRAN 973/2022' },
   { predio: 'rodoviaria', titulo: 'Gratuidade negada', quem: '👵 Dona Cida, 72 anos',
     texto: 'Fui comprar passagem para visitar minha filha em outro estado. Disseram que as vagas gratuitas acabaram e que eu teria que pagar o preço cheio. Está certo?',
     ops: ['Está, acabou a vaga, acabou o direito', 'Não: esgotadas as 2 vagas gratuitas, o idoso de baixa renda tem desconto de pelo menos 50% na passagem', 'Ela só viaja de graça se for de avião'], c: 1,
@@ -2720,11 +2720,11 @@ const BAIRROS = [
     lei: {
       titulo: 'Função social da propriedade urbana',
       pontos: [
-        'A propriedade urbana cumpre sua função social quando atende às exigências do Plano Diretor (CF, art. 182, §2º).',
+        'A propriedade urbana cumpre sua função social quando atende às exigências do Plano Diretor (CF, art. 182, §2º; Estatuto da Cidade, art. 39).',
         'Terreno vazio ou subutilizado pode ser obrigado a ser parcelado ou edificado; se o dono não cumprir, paga IPTU progressivo no tempo (CF, art. 182, §4º).',
         'O IPTU progressivo pode chegar a 15% do valor do imóvel, por até 5 anos, e depois cabe desapropriação paga com títulos da dívida pública (Estatuto da Cidade, arts. 7º e 8º).',
       ],
-      base: 'CF, art. 182, §4º; Lei 10.257/2001',
+      base: 'CF, art. 182, §§2º e 4º; Lei 10.257/2001, arts. 7º, 8º e 39',
     } },
   { id: 'chacaras', nome: 'Chácaras do Oeste', icone: '🐄', preco: 3000, r0: 5, r1: 18, c0: 0, c1: 5,
     lei: {
@@ -2732,9 +2732,9 @@ const BAIRROS = [
       pontos: [
         'Quem define a zona urbana é a lei municipal. Nela o imóvel paga IPTU, imposto do Município (CF, art. 156, I); na zona rural paga ITR, imposto da União (CF, art. 153, VI).',
         'Para cobrar IPTU, a área precisa ter pelo menos dois melhoramentos públicos, como calçamento, água, esgoto, iluminação ou escola a até 3 km (CTN, art. 32, §1º).',
-        'Sítio usado de verdade para agricultura ou pecuária continua pagando ITR, mesmo dentro da zona urbana (DL 57/1966, art. 15; STJ, REsp 1.112.646).',
+        'Sítio usado de verdade para agricultura ou pecuária continua pagando ITR, mesmo dentro da zona urbana (DL 57/1966, art. 15; CTN, art. 32; STJ, REsp 1.112.646/SP, repetitivo).',
       ],
-      base: 'CF, arts. 153, VI, e 156, I; CTN, art. 32',
+      base: 'CF, arts. 153, VI, e 156, I; CTN, art. 32; DL 57/1966, art. 15; STJ, REsp 1.112.646/SP',
     } },
   { id: 'serra', nome: 'Serra Norte', icone: '⛰️', preco: 4200, r0: 0, r1: 4, c0: 0, c1: 31,
     lei: {
@@ -2744,7 +2744,7 @@ const BAIRROS = [
         'Em volta de nascentes, a faixa de 50 metros é Área de Preservação Permanente (Código Florestal, Lei 12.651/2012, art. 4º, IV).',
         'Ocupar ou desmatar área protegida sem autorização é infração e pode ser crime ambiental (Lei 9.605/1998, arts. 38 e 40).',
       ],
-      base: 'Lei 9.985/2000; Lei 12.651/2012, art. 4º',
+      base: 'Lei 9.985/2000; Lei 12.651/2012, art. 4º; Lei 9.605/1998, arts. 38 e 40',
     } },
   { id: 'industrial', nome: 'Distrito Industrial', icone: '🏭', preco: 5500, r0: 5, r1: 18, c0: 26, c1: 31,
     lei: {
@@ -2846,7 +2846,7 @@ CASOS.push(
   { predio: 'hospital', titulo: 'Meu prontuário', quem: '👩 Patrícia',
     texto: 'Quero levar meu prontuário para outro médico, mas o hospital diz que o documento é só deles.',
     ops: ['O hospital tem razão', 'A paciente tem direito de acessar e receber cópia do seu prontuário', 'Só com ordem do juiz'], c: 1,
-    exp: 'O prontuário é guardado pelo hospital, mas as informações pertencem ao paciente, que tem direito de acesso e cópia.', base: 'Código de Ética Médica, art. 88; Lei 13.787/2018' },
+    exp: 'O prontuário é guardado pelo hospital, mas as informações pertencem ao paciente, que tem direito de acesso e cópia.', base: 'LGPD, art. 18, II; Código de Ética Médica (Res. CFM 2.217/2018), art. 88' },
   { predio: 'hospital', titulo: 'Fila da emergência', quem: '😠 Sr. Paulo',
     texto: 'Cheguei primeiro com dor de garganta e passaram na minha frente um rapaz que chegou depois, sangrando. Isso é justo?',
     ops: ['Não, a ordem de chegada é lei', 'Sim: na emergência vale a classificação de risco, e os casos graves vêm primeiro', 'Depende de quem tem plano'], c: 1,
