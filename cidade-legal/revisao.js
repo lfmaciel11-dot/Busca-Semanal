@@ -7,7 +7,7 @@
    e podem ser copiados para o professor ou responsável.
 ══════════════════════════════════════════════════════════════════════════ */
 
-const ATUALIZACAO_CONTEUDO = 'outubro de 2026';
+const ATUALIZACAO_CONTEUDO = 'dezembro de 2026';
 const MUDANCAS_LEGAIS = [
   { ano: 2025, titulo: 'ECA Digital', texto: 'A Lei 15.211/2025 criou regras para proteger crianças e adolescentes em aplicativos, redes sociais e jogos, como verificação de idade e ferramentas de supervisão dos pais.' },
   { ano: 2024, titulo: 'Feminicídio virou crime autônomo', texto: 'A Lei 14.994/2024 transformou o feminicídio em crime próprio (Código Penal, art. 121-A), com pena de 20 a 40 anos, e endureceu a Lei Maria da Penha.' },

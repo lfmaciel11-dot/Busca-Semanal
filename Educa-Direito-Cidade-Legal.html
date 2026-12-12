@@ -4810,7 +4810,7 @@ const PREDIOS = {
     aula: {
       resumo: 'A CLT e o art. 7º da Constituição garantem direitos mínimos a quem trabalha com carteira assinada.',
       pontos: [
-        'Jornada normal de até 8 horas por dia e 44 horas por semana (CF, art. 7º, XIII). O que passar disso é hora extra, paga com no mínimo 50% a mais (art. 7º, XVI).',
+        'Jornada normal de até 8 horas por dia e 40 horas por semana (CF, art. 7º, XIII, com a EC 141/2026); na transição, o limite é de 42 horas semanais. O que passar disso é hora extra, paga com no mínimo 50% a mais (art. 7º, XVI).',
         'Férias anuais remuneradas com um terço a mais (art. 7º, XVII) e 13º salário (art. 7º, VIII).',
         'Quem trabalha mais de 6 horas tem direito a no mínimo 1 hora de intervalo para refeição (CLT, art. 71).',
         'O empregador deve recolher o FGTS — 8% do salário depositados todo mês em conta do trabalhador (Lei 8.036/1990).',
@@ -4819,7 +4819,7 @@ const PREDIOS = {
       pratica: 'Trabalhou 10 horas num dia? As 2 horas a mais são extras e devem ser pagas com adicional de pelo menos 50% (ou compensadas em banco de horas válido).',
     },
     licenca: [
-      { p: 'Qual a jornada máxima normal prevista na Constituição?', ops: ['6h/dia e 30h/semana', '8h/dia e 44h/semana', '10h/dia e 50h/semana', '12h/dia e 60h/semana'], c: 1, exp: 'O art. 7º, XIII, da CF fixa duração do trabalho normal não superior a 8 horas diárias e 44 semanais.' },
+      { p: 'Qual a jornada máxima normal prevista na Constituição?', ops: ['6h/dia e 30h/semana', '8h/dia e 40h/semana', '10h/dia e 50h/semana', '12h/dia e 60h/semana'], c: 1, exp: 'O art. 7º, XIII, da CF, com a EC 141/2026, fixa jornada normal de até 8 horas diárias e 40 semanais; na transição, o limite é de 42 horas semanais.' },
       { p: 'Qual o adicional mínimo da hora extra?', ops: ['10%', '25%', '50%', '100%'], c: 2, exp: 'O art. 7º, XVI, da CF garante remuneração do serviço extraordinário superior, no mínimo, em 50% à do normal.' },
       { p: 'A partir de que idade alguém pode trabalhar como aprendiz?', ops: ['12 anos', '14 anos', '16 anos', '18 anos'], c: 1, exp: 'A CF (art. 7º, XXXIII) proíbe trabalho a menores de 16 anos, salvo na condição de aprendiz, a partir de 14.' },
       { p: 'Além do salário, quanto o trabalhador recebe a mais nas férias?', ops: ['Nada', 'Um terço do salário', 'Metade do salário', 'Dois salários'], c: 1, exp: 'As férias são remuneradas com, pelo menos, um terço a mais do que o salário normal (CF, art. 7º, XVII).' },
@@ -4859,8 +4859,8 @@ const PREDIOS = {
       pontos: [
         'A saúde é direito de todos e dever do Estado (CF, art. 196).',
         'O SUS é universal: atende todas as pessoas, inclusive estrangeiros, sem exigir pagamento (Lei 8.080/90, art. 7º, I).',
-        'O SUS é descentralizado: União, Estados e Municípios dividem as responsabilidades, e o município cuida da atenção básica.',
-        'O paciente tem direito de acesso ao próprio prontuário e às informações sobre seu tratamento.',
+        'O SUS é descentralizado: União, Estados e Municípios dividem as responsabilidades, e o município cuida da atenção básica (Lei 8.080/1990, art. 7º, IX, e art. 18, I; CF, art. 198, I).',
+        'O paciente tem direito de acesso ao próprio prontuário e às informações sobre seu tratamento (Código de Ética Médica, art. 88; LGPD, art. 18, II).',
       ],
       pratica: 'Um turista estrangeiro passou mal na cidade? O posto de saúde deve atendê-lo normalmente: o SUS é universal.',
     },
@@ -4904,7 +4904,7 @@ const PREDIOS = {
         'Não há crime sem lei anterior que o defina, nem pena sem prévia cominação legal — princípio da legalidade (CF, art. 5º, XXXIX; Código Penal, art. 1º).',
         'Legítima defesa: não é crime repelir agressão injusta, atual ou iminente, usando moderadamente os meios necessários (CP, art. 25).',
         'O preso tem direito de permanecer calado e de ter assistência de advogado e da família (CF, art. 5º, LXIII).',
-        'Quem é preso em flagrante deve ser levado a um juiz em até 24 horas — a audiência de custódia (CPP, art. 310).',
+        'Quem é preso em flagrante deve ser levado a um juiz em até 24 horas — a audiência de custódia, em regra por videoconferência (CPP, art. 310).',
         'Ninguém será considerado culpado até o trânsito em julgado da sentença penal condenatória (CF, art. 5º, LVII).',
       ],
       pratica: 'Uma lei nova criou um crime hoje. Quem fez aquilo ontem não pode ser punido: a lei penal não retroage para prejudicar.',
@@ -4948,7 +4948,7 @@ const PREDIOS = {
       pontos: [
         'O município é regido por uma Lei Orgânica, votada em dois turnos e aprovada por 2/3 dos vereadores (CF, art. 29).',
         'Prefeito e vereadores têm mandato de 4 anos (CF, art. 29, I).',
-        'Depois de aprovado pela Câmara, o projeto vai ao prefeito, que pode sancionar (concordar) ou vetar (discordar). O veto pode ser derrubado pelos vereadores.',
+        'Depois de aprovado pela Câmara, o projeto vai ao prefeito, que pode sancionar (concordar) ou vetar (discordar). O veto pode ser derrubado pelos vereadores (CF, art. 66, por simetria; Lei Orgânica do Município).',
         'A Câmara também fiscaliza as contas do prefeito, com o auxílio do Tribunal de Contas (CF, art. 31).',
       ],
       pratica: 'Os vereadores aprovaram uma lei de horário do comércio? Ela só vale depois de sancionada (ou de o veto ser derrubado) e publicada.',
@@ -4970,14 +4970,14 @@ const PREDIOS = {
         'O registro de nascimento e a primeira certidão são gratuitos para todos (Lei 9.534/1997; CF, art. 5º, LXXVI).',
         'A idade mínima para casar é 16 anos, com autorização dos pais até os 18; menores de 16 não podem casar em hipótese alguma (CC, arts. 1.517 e 1.520).',
         'A união estável é reconhecida como entidade familiar: convivência pública, contínua e duradoura com objetivo de constituir família (CC, art. 1.723).',
-        'Divórcio consensual, sem filhos menores ou incapazes, pode ser feito direto no cartório, com advogado (CPC, art. 733).',
+        'Divórcio consensual pode ser feito direto no cartório, com advogado (CPC, art. 733); com filhos menores ou incapazes, só se guarda, convivência e pensão já tiverem sido decididas na Justiça (Res. CNJ 35/2007, art. 34, §2º).',
       ],
-      pratica: 'Casal sem filhos menores quer se divorciar de comum acordo? Não precisa de processo: basta uma escritura no tabelionato, com advogado.',
+      pratica: 'Casal quer se divorciar de comum acordo? Não precisa de processo: basta uma escritura no tabelionato, com advogado. Se houver filhos menores ou incapazes, guarda, convivência e pensão precisam já ter sido decididas na Justiça (Res. CNJ 35/2007, art. 34, §2º).',
     },
     licenca: [
       { p: 'Quanto custa o registro de nascimento?', ops: ['1 salário mínimo', 'Depende da cidade', 'É gratuito', 'R$ 100'], c: 2, exp: 'O registro civil de nascimento e a certidão de óbito são gratuitos (CF, art. 5º, LXXVI; Lei 9.534/97).' },
       { p: 'Uma pessoa de 15 anos pode se casar?', ops: ['Sim, com autorização dos pais', 'Sim, se estiver grávida', 'Não, em nenhuma hipótese', 'Sim, com autorização do juiz'], c: 2, exp: 'Desde a Lei 13.811/2019, o art. 1.520 do CC proíbe, em qualquer caso, o casamento de quem não atingiu 16 anos.' },
-      { p: 'Divórcio consensual sem filhos menores pode ser feito onde?', ops: ['Só no Fórum', 'No cartório, por escritura pública, com advogado', 'Na prefeitura', 'Na igreja'], c: 1, exp: 'O art. 733 do CPC permite o divórcio consensual por escritura pública, com assistência de advogado ou defensor.' },
+      { p: 'Divórcio consensual sem filhos menores pode ser feito onde?', ops: ['Só no Fórum', 'No cartório, por escritura pública, com advogado', 'Na prefeitura', 'Na igreja'], c: 1, exp: 'O art. 733 do CPC permite o divórcio consensual por escritura pública, com assistência de advogado ou defensor. Com filhos menores ou incapazes, também pode ser no cartório, se guarda, convivência e pensão já tiverem sido decididas na Justiça (Res. CNJ 35/2007, art. 34, §2º).' },
     ],
   },
 
@@ -4999,7 +4999,7 @@ const PREDIOS = {
     licenca: [
       { p: 'Qual destes é um dado pessoal SENSÍVEL pela LGPD?', ops: ['Nome', 'Endereço', 'Informação sobre saúde', 'Placa do carro'], c: 2, exp: 'O art. 5º, II, lista como sensíveis dados de saúde, religião, origem racial, biometria, entre outros.' },
       { p: 'O consentimento é a única base legal para tratar dados?', ops: ['Sim, sempre', 'Não, a LGPD prevê outras bases, como cumprir obrigação legal', 'Só para empresas privadas', 'Só para dados sensíveis'], c: 1, exp: 'O art. 7º prevê dez bases legais; o consentimento é apenas uma delas.' },
-      { p: 'Quem fiscaliza o cumprimento da LGPD?', ops: ['O Procon', 'A ANPD', 'A ANATEL', 'O Banco Central'], c: 1, exp: 'A Autoridade Nacional de Proteção de Dados (ANPD) é o órgão responsável.' },
+      { p: 'Quem fiscaliza o cumprimento da LGPD?', ops: ['O Procon', 'A ANPD', 'A ANATEL', 'O Banco Central'], c: 1, exp: 'A Agência Nacional de Proteção de Dados (ANPD) é o órgão responsável (LGPD, art. 55-A).' },
     ],
   },
 
@@ -5039,7 +5039,7 @@ const PREDIOS = {
         'Templos, partidos políticos, sindicatos de trabalhadores e entidades de educação e assistência sem fins lucrativos têm imunidade de impostos sobre seu patrimônio, renda e serviços (CF, art. 150, VI).',
         'O gestor não pode gastar mais do que arrecada: a Lei de Responsabilidade Fiscal (LC 101/2000) impõe limites e transparência nas contas.',
       ],
-      pratica: 'O prefeito quer aumentar o IPTU por decreto em dezembro para cobrar em janeiro? Não pode: precisa de lei e deve respeitar a anterioridade.',
+      pratica: 'O prefeito quer aumentar o IPTU por decreto em dezembro para cobrar em janeiro? Não pode: precisa de lei e deve respeitar a anterioridade. Por decreto, só dá para atualizar a base de cálculo seguindo critérios já fixados em lei municipal (CF, art. 156, §1º, III).',
     },
     licenca: [
       { p: 'Qual destes impostos é municipal?', ops: ['IPVA', 'Imposto de Renda', 'IPTU', 'ICMS'], c: 2, exp: 'IPTU, ITBI e ISS são municipais (CF, art. 156). IPVA e ICMS são estaduais; o IR é federal.' },
@@ -5424,7 +5424,7 @@ const PREDIOS = {
         'Nas cidades, o retorno deve ser feito nos locais indicados pela sinalização ou em locais apropriados, com segurança e fluidez (CTB, art. 39).',
         'É infração gravíssima retornar onde a sinalização proíbe, ou em curvas, aclives, declives, pontes, viadutos e túneis (CTB, art. 206, I e II).',
         'Também é gravíssimo retornar passando por cima da calçada ou do canteiro central, ou entrando na contramão num cruzamento (CTB, art. 206, III e IV).',
-        'A placa R-5a, com a seta em U cortada por uma faixa vermelha, significa "proibido retornar à esquerda".',
+        'A placa R-5a, com a seta em U cortada por uma faixa vermelha, significa "proibido retornar à esquerda" (CTB, Anexo II; Res. CONTRAN 973/2022).',
         'Na conversão à esquerda, o motorista se aproxima do eixo da via e cede passagem aos pedestres, aos ciclistas e aos veículos que vêm em sentido contrário (CTB, art. 38, II e parágrafo único).',
       ],
       pratica: 'Perdeu a entrada e pensou em dar meia-volta no meio da ponte? Não pode: siga até um retorno sinalizado ou uma rotatória.',
@@ -5501,7 +5501,7 @@ const PREDIOS = {
         'Parada é ficar parado só o tempo de embarcar ou desembarcar passageiros; estacionamento é ficar parado por mais tempo que isso (CTB, Anexo I).',
         'A placa R-6a, "Proibido estacionar", deixa parar para embarque e desembarque, mas não estacionar. Desobedecer é infração média (CTB, art. 181, XVIII).',
         'A placa R-6c, "Proibido parar e estacionar", não permite nem a parada rápida. Estacionar ali é infração grave (CTB, art. 181, XIX).',
-        'A pintura amarela junto ao meio-fio reforça a proibição.',
+        'A pintura amarela junto ao meio-fio reforça a proibição (Res. CONTRAN 973/2022).',
       ],
       pratica: 'Dá para deixar um passageiro em frente à escola onde há placa "Proibido estacionar"? Sim, a parada rápida pode. Onde a placa é "Proibido parar e estacionar", não.',
     },
@@ -5613,7 +5613,7 @@ const PREDIOS = {
         'O piso tátil direcional, em linhas, indica o caminho; o de alerta, em pontos, avisa obstáculos, travessias e desníveis (ABNT NBR 16537).',
         'As cidades que precisam de Plano Diretor devem fazer um plano de rotas acessíveis, ligando os principais serviços (Estatuto da Cidade, art. 41, §3º).',
         'A pessoa com deficiência visual pode entrar e ficar com o cão-guia em qualquer lugar aberto ao público (Lei 11.126/2005, art. 1º).',
-        'Lixeiras, mesas e placas não podem bloquear a faixa livre da calçada nem o piso tátil.',
+        'Lixeiras, mesas e placas não podem bloquear a faixa livre da calçada nem o piso tátil (ABNT NBR 9050; Decreto 5.296/2004, art. 15).',
       ],
       pratica: 'O restaurante colocou mesas em cima do piso tátil? Isso tira a rota de quem não enxerga: a fiscalização deve exigir a calçada livre.',
     },
@@ -5745,16 +5745,16 @@ const PREDIOS = {
       resumo: 'A lombada reduz a velocidade nas ruas de bairro, mas só pode ser instalada pela autoridade de trânsito, dentro do padrão e bem sinalizada.',
       pontos: [
         'É proibido usar lombadas e sonorizadores como redutores de velocidade, salvo nos casos e padrões definidos pelo Contran (CTB, art. 94, parágrafo único).',
-        'A Resolução Contran 600/2016 define onde a lombada pode ser usada, suas medidas e a sinalização obrigatória.',
-        'A lombada precisa de placa de advertência e de pintura que a deixem visível de dia e de noite.',
+        'A Resolução CONTRAN 973/2022 define onde a lombada pode ser usada, suas medidas e a sinalização obrigatória.',
+        'A lombada precisa de placa de advertência e de pintura que a deixem visível de dia e de noite (Res. CONTRAN 973/2022).',
         'Nenhuma obra que atrapalhe o trânsito pode ser feita na rua sem permissão do órgão de trânsito; morador não pode fazer lombada por conta própria (CTB, art. 95).',
       ],
       pratica: 'Os vizinhos querem fazer uma lombada de cimento em frente à escola, por conta própria? Não podem: devem pedir à prefeitura, que avalia e instala dentro do padrão.',
     },
     licenca: [
       { p: 'Um morador pode fazer uma lombada em frente de casa por conta própria?', ops: ['Sim, a rua é dele', 'Não: obra na via depende de permissão do órgão de trânsito', 'Sim, se pintar de amarelo', 'Só nos fins de semana'], c: 1, exp: 'CTB, art. 95.' },
-      { p: 'Quem define os padrões das lombadas?', ops: ['Os moradores', 'O Contran', 'A construtora', 'Ninguém'], c: 1, exp: 'CTB, art. 94, parágrafo único; Resolução Contran 600/2016.' },
-      { p: 'O que toda lombada precisa ter?', ops: ['Nada', 'Sinalização: placa e pintura visíveis', 'Um policial', 'Um pedágio'], c: 1, exp: 'Resolução Contran 600/2016.' },
+      { p: 'Quem define os padrões das lombadas?', ops: ['Os moradores', 'O Contran', 'A construtora', 'Ninguém'], c: 1, exp: 'CTB, art. 94, parágrafo único; Resolução CONTRAN 973/2022.' },
+      { p: 'O que toda lombada precisa ter?', ops: ['Nada', 'Sinalização: placa e pintura visíveis', 'Um policial', 'Um pedágio'], c: 1, exp: 'Resolução CONTRAN 973/2022.' },
     ],
   },
 
@@ -5770,14 +5770,14 @@ const PREDIOS = {
         'No ônibus interestadual, cada viagem reserva 2 vagas gratuitas para idosos de baixa renda e dá 50% de desconto aos demais idosos que excederem essas vagas (Estatuto da Pessoa Idosa, art. 40).',
         'Jovens de 15 a 29 anos de baixa renda, com o ID Jovem, têm 2 vagas gratuitas e 2 com desconto de 50% por viagem interestadual (Estatuto da Juventude, Lei 12.852/2013, art. 32).',
         'Pessoas com deficiência de baixa renda têm passe livre no transporte coletivo interestadual (Lei 8.899/1994).',
-        'Criança ou adolescente menor de 16 anos não pode viajar para fora da comarca onde mora sem os pais ou responsável, salvo com autorização expressa deles ou do juiz (ECA, art. 83, com a Lei 13.812/2019).',
+        'Criança ou adolescente menor de 16 anos não pode viajar para fora da comarca onde mora sem os pais ou responsável, salvo com autorização escrita de um dos pais, com firma reconhecida (Res. CNJ 295/2019), ou do juiz (ECA, art. 83, com a Lei 13.812/2019).',
       ],
       pratica: 'Uma senhora de 70 anos, de baixa renda, quer viajar para outro estado e as duas vagas gratuitas já foram usadas? Ela tem direito a pelo menos 50% de desconto na passagem.',
     },
     licenca: [
       { p: 'Quem fiscaliza o ônibus que vai para outro estado?', ops: ['O Município', 'A ANTT', 'A ANAC', 'O Detran'], c: 1, exp: 'A Agência Nacional de Transportes Terrestres (Lei 10.233/2001).' },
       { p: 'Quantas vagas gratuitas para idosos de baixa renda cada ônibus interestadual deve reservar?', ops: ['Nenhuma', '2', '10', 'Todas'], c: 1, exp: 'Estatuto da Pessoa Idosa, art. 40, I.' },
-      { p: 'Um menino de 14 anos pode viajar sozinho para outra cidade, fora da comarca?', ops: ['Sim, sempre', 'Não, sem os pais ou responsável só com autorização expressa deles ou do juiz', 'Sim, se tiver dinheiro da passagem', 'Só de avião'], c: 1, exp: 'ECA, art. 83 (redação da Lei 13.812/2019).' },
+      { p: 'Um menino de 14 anos pode viajar sozinho para outra cidade, fora da comarca?', ops: ['Sim, sempre', 'Não, sem os pais ou responsável só com autorização escrita de um dos pais, com firma reconhecida (Res. CNJ 295/2019), ou do juiz', 'Sim, se tiver dinheiro da passagem', 'Só de avião'], c: 1, exp: 'ECA, art. 83 (redação da Lei 13.812/2019).' },
     ],
   },
   portal: {
@@ -6022,12 +6022,12 @@ const PREDIOS = {
       pontos: [
         'A cooperativa é uma sociedade de pessoas que se unem para uma atividade econômica de proveito comum, sem objetivo de lucro (Lei 5.764/1971, arts. 3º e 4º).',
         'É agricultor familiar quem tem área de até 4 módulos fiscais e usa principalmente a mão de obra da própria família (Lei 11.326/2006, art. 3º).',
-        'Pelo menos 30% do dinheiro federal da merenda escolar (PNAE) deve comprar alimentos da agricultura familiar (Lei 11.947/2009, art. 14).',
+        'Pelo menos 45% do dinheiro federal da merenda escolar (PNAE) deve comprar alimentos da agricultura familiar (Lei 11.947/2009, art. 14, com a Lei 15.226/2025, desde 1º/1/2026).',
       ],
-      pratica: 'A escola municipal quer comprar verduras da cooperativa da cidade para a merenda? Pode e deve: ao menos 30% da verba do PNAE vai para a agricultura familiar.',
+      pratica: 'A escola municipal quer comprar verduras da cooperativa da cidade para a merenda? Pode e deve: ao menos 45% da verba do PNAE vai para a agricultura familiar.',
     },
     licenca: [
-      { p: 'No mínimo, quanto da verba federal da merenda escolar vai para a agricultura familiar?', ops: ['10%', '30%', '50%', '100%'], c: 1, exp: 'Lei 11.947/2009, art. 14: no mínimo 30% dos recursos do PNAE.' },
+      { p: 'No mínimo, quanto da verba federal da merenda escolar vai para a agricultura familiar?', ops: ['10%', '30%', '45%', '100%'], c: 2, exp: 'Lei 11.947/2009, art. 14, com a Lei 15.226/2025: desde 1º/1/2026, no mínimo 45% dos recursos do PNAE.' },
       { p: 'Quem é agricultor familiar, pela Lei 11.326/2006?', ops: ['Quem tem mais de mil hectares', 'Quem tem até 4 módulos fiscais e usa principalmente a mão de obra da família', 'Qualquer pessoa que plante', 'Só quem mora na cidade'], c: 1, exp: 'Os requisitos estão no art. 3º da Lei 11.326/2006.' },
       { p: 'Uma cooperativa é:', ops: ['Uma empresa com um único dono', 'Uma sociedade de pessoas que se unem para uma atividade econômica comum', 'Um órgão da prefeitura', 'Um banco público'], c: 1, exp: 'Lei 5.764/1971, arts. 3º e 4º.' },
     ],
@@ -6208,8 +6208,8 @@ const PREDIOS = {
       pontos: [
         'A navegação aérea e a infraestrutura dos aeroportos são de competência da União, com regulação da ANAC (CF, art. 21, XII, "c"; Lei 11.182/2005).',
         'Em volta dos aeroportos há zonas de proteção que limitam a altura dos prédios e o uso do solo por causa do ruído (Código Brasileiro de Aeronáutica, Lei 7.565/1986, arts. 43 a 46).',
-        'Se o voo atrasar, a companhia deve dar assistência: comunicação a partir de 1 hora, alimentação a partir de 2 horas e hospedagem, se precisar pernoitar, a partir de 4 horas (Resolução ANAC 400/2016, art. 27).',
-        'Em voos internacionais, a indenização por bagagem extraviada segue os limites das Convenções de Varsóvia e Montreal (STF, Tema 210).',
+        'Se o voo atrasar, a companhia deve dar assistência: alimentação a partir de 2 horas (pode ser em crédito) e hospedagem e transporte, se precisar pernoitar, a partir de 4 horas (Resolução ANAC 400/2016, art. 27, com a Resolução 813/2026).',
+        'Em voos internacionais, a indenização por bagagem extraviada segue os limites das Convenções de Varsóvia e Montreal (STF, Tema 210). Isso vale para danos materiais; a indenização por dano moral não segue esses limites (STF, Tema 1.240).',
       ],
       pratica: 'O voo atrasou 3 horas e a companhia não ofereceu nada? Depois de 2 horas de atraso, ela deve oferecer alimentação, como um voucher.',
     },
@@ -6231,7 +6231,7 @@ Object.assign(PREDIOS, {
     aula: {
       resumo: 'A Lei Maria da Penha protege a mulher contra a violência doméstica e familiar, que vai muito além da agressão física.',
       pontos: [
-        'Violência doméstica não é só bater: a lei reconhece cinco formas — física, psicológica, sexual, patrimonial e moral (Lei 11.340/2006, art. 7º).',
+        'Violência doméstica não é só bater: a lei reconhece seis formas — física, psicológica, sexual, patrimonial, moral e vicária, que atinge filhos ou pessoas próximas para ferir a mulher (Lei 11.340/2006, art. 7º, com a Lei 15.384/2026).',
         'A vítima pode pedir medidas protetivas de urgência, como afastar o agressor do lar e proibir que ele se aproxime; o juiz decide em até 48 horas (arts. 18 e 22).',
         'As medidas protetivas valem mesmo sem boletim de ocorrência, sem processo e sem que a violência seja um crime específico (art. 19, §§ 4º e 5º, incluídos pela Lei 14.550/2023).',
         'Descumprir uma medida protetiva é crime (art. 24-A). Nos casos de violência doméstica não se aplicam os Juizados Especiais nem a troca da pena por cesta básica (arts. 17 e 41).',
@@ -6240,7 +6240,7 @@ Object.assign(PREDIOS, {
       pratica: 'O companheiro controla o celular, xinga e quebra os objetos da mulher, mas "nunca bateu". Isso é violência psicológica, moral e patrimonial, e ela pode pedir medida protetiva.',
     },
     licenca: [
-      { p: 'Quais são as formas de violência previstas na Lei Maria da Penha?', ops: ['Só a física', 'Física e sexual', 'Física, psicológica, sexual, patrimonial e moral', 'Só a que deixa marcas'], c: 2, exp: 'Lei 11.340/2006, art. 7º.' },
+      { p: 'Quais são as formas de violência previstas na Lei Maria da Penha?', ops: ['Só a física', 'Física e sexual', 'Física, psicológica, sexual, patrimonial, moral e vicária', 'Só a que deixa marcas'], c: 2, exp: 'Lei 11.340/2006, art. 7º, com a Lei 15.384/2026: a violência vicária atinge filhos ou pessoas próximas para ferir a mulher.' },
       { p: 'Para pedir medida protetiva, a mulher precisa antes registrar boletim de ocorrência?', ops: ['Sim, sempre', 'Não: a medida pode ser concedida mesmo sem BO ou processo', 'Só se houver testemunhas', 'Só se houver lesão'], c: 1, exp: 'Lei 11.340/2006, art. 19, §5º (Lei 14.550/2023).' },
       { p: 'Em quanto tempo o juiz deve decidir sobre a medida protetiva?', ops: ['48 horas', '30 dias', '6 meses', 'Não há prazo'], c: 0, exp: 'Lei 11.340/2006, art. 18.' },
       { p: 'O agressor descumpriu a ordem de não se aproximar. Isso é:', ops: ['Permitido, se ele pedir desculpas', 'Crime de descumprimento de medida protetiva', 'Só falta de educação', 'Problema só da família'], c: 1, exp: 'Lei 11.340/2006, art. 24-A.' },
@@ -6357,7 +6357,7 @@ Object.assign(PREDIOS, {
         'A assistência social é prestada a quem dela necessitar, independentemente de contribuição à seguridade social (CF, art. 203; Lei 8.742/1993, LOAS).',
         'O Benefício de Prestação Continuada (BPC) paga 1 salário mínimo por mês à pessoa com deficiência e ao idoso a partir de 65 anos que não tenham meios de se manter (CF, art. 203, V; LOAS, art. 20). Não é aposentadoria e exige inscrição no CadÚnico.',
         'O Bolsa Família atende famílias em situação de pobreza e exige compromissos: frequência escolar, vacinação em dia, pré-natal e acompanhamento nutricional das crianças (Lei 14.601/2023, art. 10).',
-        'O Cadastro Único (CadÚnico), feito no CRAS, identifica as famílias de baixa renda e dá acesso a vários programas sociais.',
+        'O Cadastro Único (CadÚnico), feito no CRAS, identifica as famílias de baixa renda e dá acesso a vários programas sociais (Decreto 11.016/2022, arts. 2º e 7º).',
       ],
       pratica: 'Dona Lúcia, 67 anos, nunca contribuiu para o INSS e não tem renda. Ela pode ter direito ao BPC: o primeiro passo é se inscrever no CadÚnico no CRAS.',
     },
@@ -6375,9 +6375,9 @@ Object.assign(PREDIOS, {
       resumo: 'Na urgência, ninguém pode ser recusado ou obrigado a deixar cheque, e o paciente tem direito à informação, ao prontuário e a acompanhante.',
       pontos: [
         'Exigir cheque-caução, nota promissória ou qualquer garantia como condição para atender uma emergência é crime (CP, art. 135-A).',
-        'Na emergência, o atendimento segue a classificação de risco: primeiro os casos mais graves, não a ordem de chegada.',
+        'Na emergência, o atendimento segue a classificação de risco: primeiro os casos mais graves, não a ordem de chegada (Portaria de Consolidação GM/MS nº 3/2017).',
         'O paciente tem direito de acessar seu prontuário e receber cópia (Código de Ética Médica, art. 88). O prontuário é sigiloso e deve ser guardado por no mínimo 20 anos (Lei 13.787/2018, art. 6º).',
-        'Têm direito a acompanhante: crianças e adolescentes (ECA, art. 12), pessoas idosas (Estatuto da Pessoa Idosa, art. 16), pessoas com deficiência (LBI, art. 22) e a gestante no parto (Lei 8.080/1990, art. 19-J).',
+        'Têm direito a acompanhante: crianças e adolescentes (ECA, art. 12), pessoas idosas (Estatuto da Pessoa Idosa, art. 16), pessoas com deficiência (LBI, art. 22) e toda mulher em consultas, exames e procedimentos, inclusive no parto (Lei 8.080/1990, art. 19-J).',
         'Plano de saúde: a carência máxima para urgência e emergência é de 24 horas (Lei 9.656/1998, art. 12, V, c).',
       ],
       pratica: 'O hospital particular quer um cheque-caução para atender um infartado. Isso é crime: o atendimento de emergência não pode depender de garantia.',
@@ -6396,7 +6396,7 @@ Object.assign(PREDIOS, {
     aula: {
       resumo: 'A internet não é terra sem lei: golpes, invasões, vazamento de fotos íntimas e cyberbullying são crimes.',
       pontos: [
-        'Bullying e cyberbullying são crimes: a intimidação sistemática feita pela internet tem pena de 2 a 4 anos de reclusão (CP, art. 146-A, Lei 14.811/2024).',
+        'Bullying e cyberbullying são crimes (CP, art. 146-A, Lei 14.811/2024): a intimidação sistemática (bullying) tem pena só de multa; feita pela internet (cyberbullying), de 2 a 4 anos de reclusão. Quem tem menos de 18 anos não responde por crime, mas por ato infracional (ECA, arts. 103 e 104).',
         'Golpe pelo celular ou pela internet, como o falso Pix ou o falso parente no WhatsApp, é fraude eletrônica, com pena de 4 a 8 anos (CP, art. 171, §2º-A).',
         'Caiu num golpe? Avise o banco imediatamente para acionar o Mecanismo Especial de Devolução (MED) do Pix e registre boletim de ocorrência. O banco responde por fraudes ligadas às suas falhas de segurança (STJ, Súmula 479).',
         'Invadir celular ou computador alheio é crime (CP, art. 154-A, Lei Carolina Dieckmann). Divulgar foto ou vídeo íntimo sem consentimento também é crime (CP, art. 218-C).',
@@ -6405,7 +6405,7 @@ Object.assign(PREDIOS, {
       pratica: 'Um colega cria um perfil falso para humilhar outro aluno todos os dias. É cyberbullying: a escola deve agir, e a família pode registrar ocorrência.',
     },
     licenca: [
-      { p: 'Cyberbullying é crime no Brasil?', ops: ['Não, é só brincadeira', 'Sim, desde a Lei 14.811/2024', 'Só se houver agressão física', 'Só para adultos'], c: 1, exp: 'CP, art. 146-A, parágrafo único.' },
+      { p: 'Cyberbullying é crime no Brasil?', ops: ['Não, é só brincadeira', 'Sim, desde a Lei 14.811/2024', 'Só se houver agressão física', 'Só para adultos'], c: 1, exp: 'CP, art. 146-A, parágrafo único. Se quem faz tem menos de 18 anos, é ato infracional, tratado pelo ECA.' },
       { p: 'Você fez um Pix para um golpista. O que fazer primeiro?', ops: ['Nada, o dinheiro sumiu', 'Avisar o banco na hora para acionar o MED e registrar BO', 'Pagar de novo para testar', 'Postar o caso e esperar'], c: 1, exp: 'Regulamento do Pix (Banco Central) e CP, art. 171, §2º-A.' },
       { p: 'Divulgar foto íntima de alguém sem permissão é:', ops: ['Permitido, se a foto foi enviada a você', 'Crime', 'Só falta de educação', 'Problema só da vítima'], c: 1, exp: 'CP, art. 218-C.' },
     ],
@@ -6486,9 +6486,9 @@ Object.assign(PREDIOS, {
     aula: {
       resumo: 'Comprar em sites do exterior é permitido, mas a encomenda paga tributos ao entrar no país. E quem vende ao consumidor brasileiro precisa respeitar o Código de Defesa do Consumidor.',
       pontos: [
-        'O Imposto de Importação é federal (CF, art. 153, I). Desde agosto de 2024, compras de até US$ 50 pagam 20% de imposto; de US$ 50 a US$ 3.000, 60%, com desconto de US$ 20 (Lei 14.902/2024 e regras da Receita Federal).',
+        'O Imposto de Importação é federal (CF, art. 153, I). As alíquotas das compras internacionais mudam com frequência; confira as regras atuais da Receita Federal.',
         'Os Estados também cobram ICMS na importação (CF, art. 155, §2º, IX, a).',
-        'Nos sites do programa Remessa Conforme, os tributos já aparecem no carrinho e são pagos na compra; a encomenda passa mais rápido pela alfândega. Fora dele, o imposto é cobrado quando a encomenda chega.',
+        'Nos sites do programa Remessa Conforme, os tributos já aparecem no carrinho e são pagos na compra; a encomenda passa mais rápido pela alfândega. Fora dele, o imposto é cobrado quando a encomenda chega (Portaria MF 612/2023; IN RFB 2.146/2023).',
         'Na compra pela internet, o consumidor pode desistir em 7 dias, contados do recebimento, e recebe de volta tudo o que pagou (CDC, art. 49).',
       ],
       pratica: 'Júlia comprou um tênis num site estrangeiro do Remessa Conforme. O imposto e o ICMS já estavam no carrinho: o valor final é o que ela paga, sem taxa surpresa na entrega.',
@@ -6508,7 +6508,7 @@ Object.assign(PREDIOS, {
       pontos: [
         'A Lei da Reforma Psiquiátrica garante tratamento com humanidade e respeito, de preferência em serviços comunitários, e proíbe internar em instituições com características asilares (Lei 10.216/2001, arts. 2º e 4º, §3º).',
         'A internação só acontece com laudo médico, quando os recursos fora do hospital não bastam, e pode ser voluntária, involuntária ou compulsória (por ordem judicial). A involuntária deve ser comunicada ao Ministério Público em 72 horas (Lei 10.216/2001, arts. 4º, 6º e 8º).',
-        'Os CAPS fazem parte da Rede de Atenção Psicossocial do SUS, com psicólogos, psiquiatras, enfermeiros e assistentes sociais, inclusive para crises e para problemas com álcool e drogas (Portaria GM/MS 3.088/2011).',
+        'Os CAPS fazem parte da Rede de Atenção Psicossocial do SUS, com psicólogos, psiquiatras, enfermeiros e assistentes sociais, inclusive para crises e para problemas com álcool e drogas (Portaria de Consolidação GM/MS nº 3/2017, que incorporou a Portaria GM/MS 3.088/2011).',
         'As redes públicas de educação básica devem ter serviços de psicologia e de serviço social (Lei 13.935/2019), e existe uma Política Nacional de Prevenção da Automutilação e do Suicídio (Lei 13.819/2019).',
       ],
       pratica: 'Marina, 16 anos, anda muito triste e sem dormir. Ela pode procurar a UBS ou o CAPS do bairro, falar com o psicólogo da escola ou ligar 188 (CVV), de graça, a qualquer hora.',
@@ -6725,8 +6725,8 @@ const CASOS = [
   { predio: 'saude', titulo: 'Prontuário', quem: '👩 Cláudia',
     texto: 'Quero uma cópia do meu prontuário para levar a outro médico. O posto disse que o documento "é do posto". Tenho direito?',
     ops: ['Não, é sigiloso até para mim', 'Sim, o paciente tem direito de acesso ao próprio prontuário', 'Só com ordem judicial'], c: 1,
-    exp: 'O paciente tem direito de acesso às suas informações de saúde (Lei 13.787/2018; LGPD, art. 18; Código de Ética Médica, art. 88).',
-    base: 'LGPD, art. 18; CEM, art. 88' },
+    exp: 'O paciente tem direito de acesso às suas informações de saúde (LGPD, art. 18, II; Código de Ética Médica, Res. CFM 2.217/2018, art. 88).',
+    base: 'LGPD, art. 18, II; Código de Ética Médica (Res. CFM 2.217/2018), art. 88' },
 
   // ── Parque / Ambiental ──
   { predio: 'parque', titulo: 'Lixo no rio', quem: '🎣 Pescador',
@@ -6851,8 +6851,8 @@ const CASOS = [
   { predio: 'fazenda', titulo: 'IPTU por decreto', quem: '📊 Secretário da Fazenda',
     texto: 'O caixa está apertado. Posso aumentar o IPTU por decreto agora em dezembro e cobrar já em janeiro?',
     ops: ['Pode', 'Não: aumento de tributo exige lei e respeito à anterioridade', 'Pode, se avisar no jornal'], c: 1,
-    exp: 'Tributo só pode ser aumentado por lei (CF, art. 150, I) e, em regra, só pode ser cobrado no exercício seguinte e após 90 dias da publicação (art. 150, III, "b" e "c").',
-    base: 'CF, art. 150' },
+    exp: 'Tributo só pode ser aumentado por lei (CF, art. 150, I) e, em regra, só pode ser cobrado no exercício seguinte e após 90 dias da publicação (art. 150, III, "b" e "c"). O decreto só pode atualizar a base de cálculo do IPTU seguindo critérios já fixados em lei municipal (CF, art. 156, §1º, III).',
+    base: 'CF, arts. 150 e 156, §1º, III' },
   { predio: 'fazenda', titulo: 'IPTU da igreja', quem: '⛪ Pastor',
     texto: 'A prefeitura mandou cobrança de IPTU sobre o prédio do nosso templo. Temos que pagar?',
     ops: ['Sim, todos pagam', 'Não: templos de qualquer culto têm imunidade', 'Só metade do valor'], c: 1,
@@ -7114,7 +7114,7 @@ const CASOS = [
   { predio: 'cooperativa', titulo: 'Merenda da roça', quem: '👩‍🍳 Diretora da escola',
     texto: 'Posso comprar alface e mandioca da cooperativa da cidade para a merenda, sem fazer licitação comum?',
     ops: ['Não, só de supermercado', 'Sim: a compra da agricultura familiar para a merenda pode ser feita por chamada pública, sem licitação', 'Só se o prefeito for sócio'], c: 1,
-    exp: 'A lei do PNAE permite dispensar a licitação nas compras da agricultura familiar, com preços compatíveis com os do mercado, e exige que pelo menos 30% da verba vá para esses produtores.',
+    exp: 'A lei do PNAE permite dispensar a licitação nas compras da agricultura familiar, com preços compatíveis com os do mercado, e exige que pelo menos 45% da verba vá para esses produtores (com a Lei 15.226/2025, desde 1º/1/2026).',
     base: 'Lei 11.947/2009, art. 14' },
   { predio: 'galpao', titulo: 'Entrega a qualquer custo', quem: '🚚 Motorista Jair',
     texto: 'Meu chefe quer que eu dirija 9 horas sem parar para a carga chegar amanhã cedo. Sou obrigado?',
@@ -7245,7 +7245,7 @@ const CASOS = [
     texto: 'Os carros correm muito na nossa rua. Podemos juntar dinheiro e fazer uma lombada de cimento por conta própria?',
     ops: ['Podem, a rua é de quem mora nela', 'Não: devem pedir à prefeitura, que avalia e instala dentro do padrão do Contran, com sinalização', 'Podem, se for bem alta'], c: 1,
     exp: 'Obras na via dependem de permissão do órgão de trânsito, e as lombadas seguem os padrões do Contran. Uma lombada fora do padrão pode causar acidentes.',
-    base: 'CTB, arts. 94 e 95; Resolução Contran 600/2016' },
+    base: 'CTB, arts. 94 e 95; Resolução CONTRAN 973/2022' },
   { predio: 'rodoviaria', titulo: 'Gratuidade negada', quem: '👵 Dona Cida, 72 anos',
     texto: 'Fui comprar passagem para visitar minha filha em outro estado. Disseram que as vagas gratuitas acabaram e que eu teria que pagar o preço cheio. Está certo?',
     ops: ['Está, acabou a vaga, acabou o direito', 'Não: esgotadas as 2 vagas gratuitas, o idoso de baixa renda tem desconto de pelo menos 50% na passagem', 'Ela só viaja de graça se for de avião'], c: 1,
@@ -7253,9 +7253,9 @@ const CASOS = [
     base: 'Estatuto da Pessoa Idosa, art. 40' },
   { predio: 'rodoviaria', titulo: 'Viagem sozinho', quem: '🧒 Lucas, 13 anos',
     texto: 'Quero ir sozinho visitar meu avô em outra cidade, longe daqui. Tenho o dinheiro da passagem. O guichê pode me vender?',
-    ops: ['Pode, se ele tiver o dinheiro', 'Sem os pais ou responsável, ele só viaja para fora da comarca com autorização expressa deles ou do juiz', 'Pode, se o avô buscar na chegada'], c: 1,
-    exp: 'Menor de 16 anos não pode viajar para fora da comarca onde mora desacompanhado dos pais ou responsável sem autorização expressa deles ou judicial.',
-    base: 'ECA, art. 83 (Lei 13.812/2019)' },
+    ops: ['Pode, se ele tiver o dinheiro', 'Sem os pais ou responsável, ele só viaja para fora da comarca com autorização escrita de um dos pais, com firma reconhecida (Res. CNJ 295/2019), ou do juiz', 'Pode, se o avô buscar na chegada'], c: 1,
+    exp: 'Menor de 16 anos não pode viajar para fora da comarca onde mora desacompanhado dos pais ou responsável sem autorização escrita de um dos pais, com firma reconhecida (Res. CNJ 295/2019), ou do juiz.',
+    base: 'ECA, art. 83 (Lei 13.812/2019); Res. CNJ 295/2019' },
   { predio: 'portal', titulo: 'O bairro quer se separar', quem: '📣 Líder comunitário',
     texto: 'Nosso bairro cresceu muito e queremos virar uma cidade separada. O prefeito pode assinar um decreto criando o novo município?',
     ops: ['Pode, basta o decreto', 'Não: criar município exige lei estadual, estudo de viabilidade e plebiscito com a população', 'Basta um abaixo-assinado'], c: 1,
@@ -7363,7 +7363,7 @@ const PROFISSOES = ['professor(a)', 'enfermeiro(a)', 'motorista de aplicativo', 
 const DIREITOS_PERFIL = [
   { ate: 11, texto: 'Como criança, tem prioridade absoluta na proteção dos seus direitos (CF, art. 227; ECA, art. 4º).' },
   { ate: 17, texto: 'Adolescente: só pode trabalhar como aprendiz a partir dos 14 anos e nunca em atividade perigosa ou noturna (CF, art. 7º, XXXIII).' },
-  { ate: 59, texto: 'Se trabalha com carteira assinada, tem jornada de até 8h diárias e 44h semanais, férias com 1/3 a mais e FGTS (CF, art. 7º).' },
+  { ate: 59, texto: 'Se trabalha com carteira assinada, tem jornada de até 8h diárias e 40h semanais (42h na transição), férias com 1/3 a mais e FGTS (CF, art. 7º, com a EC 141/2026).' },
   { ate: 64, texto: 'A partir dos 60 anos é pessoa idosa e tem atendimento prioritário (Estatuto da Pessoa Idosa, art. 3º).' },
   { ate: 200, texto: 'Com 65 anos ou mais, tem transporte coletivo urbano gratuito (Estatuto da Pessoa Idosa, art. 39).' },
 ];
@@ -7427,11 +7427,11 @@ const BAIRROS = [
     lei: {
       titulo: 'Função social da propriedade urbana',
       pontos: [
-        'A propriedade urbana cumpre sua função social quando atende às exigências do Plano Diretor (CF, art. 182, §2º).',
+        'A propriedade urbana cumpre sua função social quando atende às exigências do Plano Diretor (CF, art. 182, §2º; Estatuto da Cidade, art. 39).',
         'Terreno vazio ou subutilizado pode ser obrigado a ser parcelado ou edificado; se o dono não cumprir, paga IPTU progressivo no tempo (CF, art. 182, §4º).',
         'O IPTU progressivo pode chegar a 15% do valor do imóvel, por até 5 anos, e depois cabe desapropriação paga com títulos da dívida pública (Estatuto da Cidade, arts. 7º e 8º).',
       ],
-      base: 'CF, art. 182, §4º; Lei 10.257/2001',
+      base: 'CF, art. 182, §§2º e 4º; Lei 10.257/2001, arts. 7º, 8º e 39',
     } },
   { id: 'chacaras', nome: 'Chácaras do Oeste', icone: '🐄', preco: 3000, r0: 5, r1: 18, c0: 0, c1: 5,
     lei: {
@@ -7439,9 +7439,9 @@ const BAIRROS = [
       pontos: [
         'Quem define a zona urbana é a lei municipal. Nela o imóvel paga IPTU, imposto do Município (CF, art. 156, I); na zona rural paga ITR, imposto da União (CF, art. 153, VI).',
         'Para cobrar IPTU, a área precisa ter pelo menos dois melhoramentos públicos, como calçamento, água, esgoto, iluminação ou escola a até 3 km (CTN, art. 32, §1º).',
-        'Sítio usado de verdade para agricultura ou pecuária continua pagando ITR, mesmo dentro da zona urbana (DL 57/1966, art. 15; STJ, REsp 1.112.646).',
+        'Sítio usado de verdade para agricultura ou pecuária continua pagando ITR, mesmo dentro da zona urbana (DL 57/1966, art. 15; CTN, art. 32; STJ, REsp 1.112.646/SP, repetitivo).',
       ],
-      base: 'CF, arts. 153, VI, e 156, I; CTN, art. 32',
+      base: 'CF, arts. 153, VI, e 156, I; CTN, art. 32; DL 57/1966, art. 15; STJ, REsp 1.112.646/SP',
     } },
   { id: 'serra', nome: 'Serra Norte', icone: '⛰️', preco: 4200, r0: 0, r1: 4, c0: 0, c1: 31,
     lei: {
@@ -7451,17 +7451,17 @@ const BAIRROS = [
         'Em volta de nascentes, a faixa de 50 metros é Área de Preservação Permanente (Código Florestal, Lei 12.651/2012, art. 4º, IV).',
         'Ocupar ou desmatar área protegida sem autorização é infração e pode ser crime ambiental (Lei 9.605/1998, arts. 38 e 40).',
       ],
-      base: 'Lei 9.985/2000; Lei 12.651/2012, art. 4º',
+      base: 'Lei 9.985/2000; Lei 12.651/2012, art. 4º; Lei 9.605/1998, arts. 38 e 40',
     } },
   { id: 'industrial', nome: 'Distrito Industrial', icone: '🏭', preco: 5500, r0: 5, r1: 18, c0: 26, c1: 31,
     lei: {
       titulo: 'Estudo de Impacto de Vizinhança e licenciamento',
       pontos: [
         'Empreendimentos que mudam a vida do bairro, como trânsito, barulho e valor dos imóveis, dependem do Estudo de Impacto de Vizinhança, o EIV (Estatuto da Cidade, arts. 36 a 38).',
-        'Atividades que podem poluir precisam de licença ambiental: prévia, de instalação e de operação (Resolução CONAMA 237/1997).',
+        'Atividades que podem poluir precisam de licença ambiental, em três etapas: prévia, de instalação e de operação, com formas simplificadas para alguns casos (Lei 15.190/2025, art. 5º; Lei 6.938/1981, art. 10).',
         'O Município licencia as atividades de impacto local, conforme a Lei Complementar 140/2011 (art. 9º, XIV).',
       ],
-      base: 'Lei 10.257/2001, arts. 36–38; LC 140/2011',
+      base: 'Lei 10.257/2001, arts. 36–38; Lei 15.190/2025; Lei 6.938/1981, art. 10; LC 140/2011',
     } },
   { id: 'esperanca', nome: 'Vila Esperança', icone: '🏚️', preco: 7000, r0: 19, r1: 23, c0: 0, c1: 31,
     lei: {
@@ -7493,7 +7493,7 @@ CASOS.push(
   { predio: 'delegaciaMulher', titulo: 'Ele nunca me bateu', quem: '👩 Renata',
     texto: 'Meu marido não me bate, mas me xinga, pega meu salário e quebrou meu celular para eu não falar com ninguém. Isso é violência?',
     ops: ['Não, violência é só agressão física', 'Sim: é violência psicológica, patrimonial e moral, e ela pode pedir medida protetiva', 'Só se houver testemunhas'], c: 1,
-    exp: 'A Lei Maria da Penha reconhece cinco formas de violência doméstica, não só a física. Controlar, humilhar e destruir bens da mulher também é violência.', base: 'Lei 11.340/2006, art. 7º' },
+    exp: 'A Lei Maria da Penha reconhece seis formas de violência doméstica, não só a física: também a psicológica, a sexual, a patrimonial, a moral e a vicária. Controlar, humilhar e destruir bens da mulher também é violência.', base: 'Lei 11.340/2006, art. 7º, com a Lei 15.384/2026' },
   { predio: 'delegaciaMulher', titulo: 'Retirar a queixa', quem: '👮‍♀️ Delegada Sônia',
     texto: 'O agressor quebrou o braço da companheira. Agora ela quer "retirar a queixa" para ele não ser processado. O processo pode parar?',
     ops: ['Sim, basta ela desistir', 'Não: lesão corporal na violência doméstica é crime de ação pública incondicionada', 'Só se ele pagar uma cesta básica'], c: 1,
@@ -7553,7 +7553,7 @@ CASOS.push(
   { predio: 'hospital', titulo: 'Meu prontuário', quem: '👩 Patrícia',
     texto: 'Quero levar meu prontuário para outro médico, mas o hospital diz que o documento é só deles.',
     ops: ['O hospital tem razão', 'A paciente tem direito de acessar e receber cópia do seu prontuário', 'Só com ordem do juiz'], c: 1,
-    exp: 'O prontuário é guardado pelo hospital, mas as informações pertencem ao paciente, que tem direito de acesso e cópia.', base: 'Código de Ética Médica, art. 88; Lei 13.787/2018' },
+    exp: 'O prontuário é guardado pelo hospital, mas as informações pertencem ao paciente, que tem direito de acesso e cópia.', base: 'LGPD, art. 18, II; Código de Ética Médica (Res. CFM 2.217/2018), art. 88' },
   { predio: 'hospital', titulo: 'Fila da emergência', quem: '😠 Sr. Paulo',
     texto: 'Cheguei primeiro com dor de garganta e passaram na minha frente um rapaz que chegou depois, sangrando. Isso é justo?',
     ops: ['Não, a ordem de chegada é lei', 'Sim: na emergência vale a classificação de risco, e os casos graves vêm primeiro', 'Depende de quem tem plano'], c: 1,
@@ -7561,7 +7561,7 @@ CASOS.push(
   { predio: 'direitoDigital', titulo: 'O perfil falso', quem: '👦 Lucas, 14 anos',
     texto: 'Criaram um perfil falso meu e postam montagens me humilhando todo dia. Dizem que é só zoeira.',
     ops: ['É só brincadeira, ignore', 'É cyberbullying, que é crime: guarde as provas, conte à escola e à família e registre ocorrência', 'Ele deve fazer o mesmo de volta'], c: 1,
-    exp: 'A intimidação sistemática pela internet é crime desde 2024. A escola tem o dever de prevenir e combater o bullying.', base: 'CP, art. 146-A; Lei 13.185/2015' },
+    exp: 'A intimidação sistemática pela internet é crime desde 2024. Se quem faz tem menos de 18 anos, é ato infracional, tratado pelo ECA. A escola tem o dever de prevenir e combater o bullying.', base: 'CP, art. 146-A; Lei 13.185/2015; ECA, arts. 103 e 104' },
   { predio: 'direitoDigital', titulo: 'O falso filho no WhatsApp', quem: '👵 Dona Cida',
     texto: 'Um número desconhecido disse que era meu filho com celular novo e pediu um Pix urgente. Eu mandei R$ 800! E agora?',
     ops: ['Não há nada a fazer', 'Avisar o banco imediatamente para acionar a devolução do Pix (MED) e registrar boletim de ocorrência', 'Mandar mais dinheiro para recuperar'], c: 1,
@@ -16645,7 +16645,7 @@ const guiaJaVisto = () => { try { return localStorage.getItem(CHAVE_GUIA) === '1
    e podem ser copiados para o professor ou responsável.
 ══════════════════════════════════════════════════════════════════════════ */
 
-const ATUALIZACAO_CONTEUDO = 'outubro de 2026';
+const ATUALIZACAO_CONTEUDO = 'dezembro de 2026';
 const MUDANCAS_LEGAIS = [
   { ano: 2025, titulo: 'ECA Digital', texto: 'A Lei 15.211/2025 criou regras para proteger crianças e adolescentes em aplicativos, redes sociais e jogos, como verificação de idade e ferramentas de supervisão dos pais.' },
   { ano: 2024, titulo: 'Feminicídio virou crime autônomo', texto: 'A Lei 14.994/2024 transformou o feminicídio em crime próprio (Código Penal, art. 121-A), com pena de 20 a 40 anos, e endureceu a Lei Maria da Penha.' },
@@ -16814,7 +16814,7 @@ const GLOSSARIO = {
   'jurisprudência': 'Conjunto de decisões dos tribunais sobre um mesmo tema, que mostra como a lei vem sendo interpretada.',
   'trânsito em julgado': 'Momento em que uma decisão judicial não pode mais ser contestada por recurso.',
   'flagrante': 'Quando a pessoa é surpreendida cometendo o crime ou logo depois dele. Qualquer pessoa pode prender em flagrante (CPP, art. 301).',
-  'audiência de custódia': 'Apresentação do preso a um juiz em até 24 horas, para verificar se a prisão foi legal e se houve maus-tratos.',
+  'audiência de custódia': 'Apresentação do preso a um juiz em até 24 horas, em regra por videoconferência, para verificar se a prisão foi legal e se houve maus-tratos (CPP, art. 310).',
   'legítima defesa': 'Reagir a uma agressão injusta, atual ou iminente, usando moderadamente os meios necessários. Não é crime (CP, art. 25).',
   'inquérito': 'Investigação feita antes do processo para reunir provas. O inquérito policial é feito pela polícia; o inquérito civil, pelo Ministério Público.',
   'ação civil pública': 'Processo para proteger direitos de muitas pessoas ao mesmo tempo, como o meio ambiente e os consumidores (Lei 7.347/1985).',
