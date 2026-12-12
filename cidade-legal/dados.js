@@ -103,7 +103,7 @@ const PREDIOS = {
     aula: {
       resumo: 'A CLT e o art. 7º da Constituição garantem direitos mínimos a quem trabalha com carteira assinada.',
       pontos: [
-        'Jornada normal de até 8 horas por dia e 44 horas por semana (CF, art. 7º, XIII). O que passar disso é hora extra, paga com no mínimo 50% a mais (art. 7º, XVI).',
+        'Jornada normal de até 8 horas por dia e 40 horas por semana (CF, art. 7º, XIII, com a EC 141/2026); na transição, o limite é de 42 horas semanais. O que passar disso é hora extra, paga com no mínimo 50% a mais (art. 7º, XVI).',
         'Férias anuais remuneradas com um terço a mais (art. 7º, XVII) e 13º salário (art. 7º, VIII).',
         'Quem trabalha mais de 6 horas tem direito a no mínimo 1 hora de intervalo para refeição (CLT, art. 71).',
         'O empregador deve recolher o FGTS — 8% do salário depositados todo mês em conta do trabalhador (Lei 8.036/1990).',
@@ -112,7 +112,7 @@ const PREDIOS = {
       pratica: 'Trabalhou 10 horas num dia? As 2 horas a mais são extras e devem ser pagas com adicional de pelo menos 50% (ou compensadas em banco de horas válido).',
     },
     licenca: [
-      { p: 'Qual a jornada máxima normal prevista na Constituição?', ops: ['6h/dia e 30h/semana', '8h/dia e 44h/semana', '10h/dia e 50h/semana', '12h/dia e 60h/semana'], c: 1, exp: 'O art. 7º, XIII, da CF fixa duração do trabalho normal não superior a 8 horas diárias e 44 semanais.' },
+      { p: 'Qual a jornada máxima normal prevista na Constituição?', ops: ['6h/dia e 30h/semana', '8h/dia e 40h/semana', '10h/dia e 50h/semana', '12h/dia e 60h/semana'], c: 1, exp: 'O art. 7º, XIII, da CF, com a EC 141/2026, fixa jornada normal de até 8 horas diárias e 40 semanais; na transição, o limite é de 42 horas semanais.' },
       { p: 'Qual o adicional mínimo da hora extra?', ops: ['10%', '25%', '50%', '100%'], c: 2, exp: 'O art. 7º, XVI, da CF garante remuneração do serviço extraordinário superior, no mínimo, em 50% à do normal.' },
       { p: 'A partir de que idade alguém pode trabalhar como aprendiz?', ops: ['12 anos', '14 anos', '16 anos', '18 anos'], c: 1, exp: 'A CF (art. 7º, XXXIII) proíbe trabalho a menores de 16 anos, salvo na condição de aprendiz, a partir de 14.' },
       { p: 'Além do salário, quanto o trabalhador recebe a mais nas férias?', ops: ['Nada', 'Um terço do salário', 'Metade do salário', 'Dois salários'], c: 1, exp: 'As férias são remuneradas com, pelo menos, um terço a mais do que o salário normal (CF, art. 7º, XVII).' },
@@ -292,7 +292,7 @@ const PREDIOS = {
     licenca: [
       { p: 'Qual destes é um dado pessoal SENSÍVEL pela LGPD?', ops: ['Nome', 'Endereço', 'Informação sobre saúde', 'Placa do carro'], c: 2, exp: 'O art. 5º, II, lista como sensíveis dados de saúde, religião, origem racial, biometria, entre outros.' },
       { p: 'O consentimento é a única base legal para tratar dados?', ops: ['Sim, sempre', 'Não, a LGPD prevê outras bases, como cumprir obrigação legal', 'Só para empresas privadas', 'Só para dados sensíveis'], c: 1, exp: 'O art. 7º prevê dez bases legais; o consentimento é apenas uma delas.' },
-      { p: 'Quem fiscaliza o cumprimento da LGPD?', ops: ['O Procon', 'A ANPD', 'A ANATEL', 'O Banco Central'], c: 1, exp: 'A Autoridade Nacional de Proteção de Dados (ANPD) é o órgão responsável.' },
+      { p: 'Quem fiscaliza o cumprimento da LGPD?', ops: ['O Procon', 'A ANPD', 'A ANATEL', 'O Banco Central'], c: 1, exp: 'A Agência Nacional de Proteção de Dados (ANPD) é o órgão responsável (LGPD, art. 55-A).' },
     ],
   },
 
@@ -1315,12 +1315,12 @@ const PREDIOS = {
       pontos: [
         'A cooperativa é uma sociedade de pessoas que se unem para uma atividade econômica de proveito comum, sem objetivo de lucro (Lei 5.764/1971, arts. 3º e 4º).',
         'É agricultor familiar quem tem área de até 4 módulos fiscais e usa principalmente a mão de obra da própria família (Lei 11.326/2006, art. 3º).',
-        'Pelo menos 30% do dinheiro federal da merenda escolar (PNAE) deve comprar alimentos da agricultura familiar (Lei 11.947/2009, art. 14).',
+        'Pelo menos 45% do dinheiro federal da merenda escolar (PNAE) deve comprar alimentos da agricultura familiar (Lei 11.947/2009, art. 14, com a Lei 15.226/2025, desde 1º/1/2026).',
       ],
-      pratica: 'A escola municipal quer comprar verduras da cooperativa da cidade para a merenda? Pode e deve: ao menos 30% da verba do PNAE vai para a agricultura familiar.',
+      pratica: 'A escola municipal quer comprar verduras da cooperativa da cidade para a merenda? Pode e deve: ao menos 45% da verba do PNAE vai para a agricultura familiar.',
     },
     licenca: [
-      { p: 'No mínimo, quanto da verba federal da merenda escolar vai para a agricultura familiar?', ops: ['10%', '30%', '50%', '100%'], c: 1, exp: 'Lei 11.947/2009, art. 14: no mínimo 30% dos recursos do PNAE.' },
+      { p: 'No mínimo, quanto da verba federal da merenda escolar vai para a agricultura familiar?', ops: ['10%', '30%', '45%', '100%'], c: 2, exp: 'Lei 11.947/2009, art. 14, com a Lei 15.226/2025: desde 1º/1/2026, no mínimo 45% dos recursos do PNAE.' },
       { p: 'Quem é agricultor familiar, pela Lei 11.326/2006?', ops: ['Quem tem mais de mil hectares', 'Quem tem até 4 módulos fiscais e usa principalmente a mão de obra da família', 'Qualquer pessoa que plante', 'Só quem mora na cidade'], c: 1, exp: 'Os requisitos estão no art. 3º da Lei 11.326/2006.' },
       { p: 'Uma cooperativa é:', ops: ['Uma empresa com um único dono', 'Uma sociedade de pessoas que se unem para uma atividade econômica comum', 'Um órgão da prefeitura', 'Um banco público'], c: 1, exp: 'Lei 5.764/1971, arts. 3º e 4º.' },
     ],
@@ -1501,7 +1501,7 @@ const PREDIOS = {
       pontos: [
         'A navegação aérea e a infraestrutura dos aeroportos são de competência da União, com regulação da ANAC (CF, art. 21, XII, "c"; Lei 11.182/2005).',
         'Em volta dos aeroportos há zonas de proteção que limitam a altura dos prédios e o uso do solo por causa do ruído (Código Brasileiro de Aeronáutica, Lei 7.565/1986, arts. 43 a 46).',
-        'Se o voo atrasar, a companhia deve dar assistência: comunicação a partir de 1 hora, alimentação a partir de 2 horas e hospedagem, se precisar pernoitar, a partir de 4 horas (Resolução ANAC 400/2016, art. 27).',
+        'Se o voo atrasar, a companhia deve dar assistência: alimentação a partir de 2 horas (pode ser em crédito) e hospedagem e transporte, se precisar pernoitar, a partir de 4 horas (Resolução ANAC 400/2016, art. 27, com a Resolução 813/2026).',
         'Em voos internacionais, a indenização por bagagem extraviada segue os limites das Convenções de Varsóvia e Montreal (STF, Tema 210).',
       ],
       pratica: 'O voo atrasou 3 horas e a companhia não ofereceu nada? Depois de 2 horas de atraso, ela deve oferecer alimentação, como um voucher.',
@@ -1524,7 +1524,7 @@ Object.assign(PREDIOS, {
     aula: {
       resumo: 'A Lei Maria da Penha protege a mulher contra a violência doméstica e familiar, que vai muito além da agressão física.',
       pontos: [
-        'Violência doméstica não é só bater: a lei reconhece cinco formas — física, psicológica, sexual, patrimonial e moral (Lei 11.340/2006, art. 7º).',
+        'Violência doméstica não é só bater: a lei reconhece seis formas — física, psicológica, sexual, patrimonial, moral e vicária, que atinge filhos ou pessoas próximas para ferir a mulher (Lei 11.340/2006, art. 7º, com a Lei 15.384/2026).',
         'A vítima pode pedir medidas protetivas de urgência, como afastar o agressor do lar e proibir que ele se aproxime; o juiz decide em até 48 horas (arts. 18 e 22).',
         'As medidas protetivas valem mesmo sem boletim de ocorrência, sem processo e sem que a violência seja um crime específico (art. 19, §§ 4º e 5º, incluídos pela Lei 14.550/2023).',
         'Descumprir uma medida protetiva é crime (art. 24-A). Nos casos de violência doméstica não se aplicam os Juizados Especiais nem a troca da pena por cesta básica (arts. 17 e 41).',
@@ -1533,7 +1533,7 @@ Object.assign(PREDIOS, {
       pratica: 'O companheiro controla o celular, xinga e quebra os objetos da mulher, mas "nunca bateu". Isso é violência psicológica, moral e patrimonial, e ela pode pedir medida protetiva.',
     },
     licenca: [
-      { p: 'Quais são as formas de violência previstas na Lei Maria da Penha?', ops: ['Só a física', 'Física e sexual', 'Física, psicológica, sexual, patrimonial e moral', 'Só a que deixa marcas'], c: 2, exp: 'Lei 11.340/2006, art. 7º.' },
+      { p: 'Quais são as formas de violência previstas na Lei Maria da Penha?', ops: ['Só a física', 'Física e sexual', 'Física, psicológica, sexual, patrimonial, moral e vicária', 'Só a que deixa marcas'], c: 2, exp: 'Lei 11.340/2006, art. 7º, com a Lei 15.384/2026: a violência vicária atinge filhos ou pessoas próximas para ferir a mulher.' },
       { p: 'Para pedir medida protetiva, a mulher precisa antes registrar boletim de ocorrência?', ops: ['Sim, sempre', 'Não: a medida pode ser concedida mesmo sem BO ou processo', 'Só se houver testemunhas', 'Só se houver lesão'], c: 1, exp: 'Lei 11.340/2006, art. 19, §5º (Lei 14.550/2023).' },
       { p: 'Em quanto tempo o juiz deve decidir sobre a medida protetiva?', ops: ['48 horas', '30 dias', '6 meses', 'Não há prazo'], c: 0, exp: 'Lei 11.340/2006, art. 18.' },
       { p: 'O agressor descumpriu a ordem de não se aproximar. Isso é:', ops: ['Permitido, se ele pedir desculpas', 'Crime de descumprimento de medida protetiva', 'Só falta de educação', 'Problema só da família'], c: 1, exp: 'Lei 11.340/2006, art. 24-A.' },
@@ -1670,7 +1670,7 @@ Object.assign(PREDIOS, {
         'Exigir cheque-caução, nota promissória ou qualquer garantia como condição para atender uma emergência é crime (CP, art. 135-A).',
         'Na emergência, o atendimento segue a classificação de risco: primeiro os casos mais graves, não a ordem de chegada.',
         'O paciente tem direito de acessar seu prontuário e receber cópia (Código de Ética Médica, art. 88). O prontuário é sigiloso e deve ser guardado por no mínimo 20 anos (Lei 13.787/2018, art. 6º).',
-        'Têm direito a acompanhante: crianças e adolescentes (ECA, art. 12), pessoas idosas (Estatuto da Pessoa Idosa, art. 16), pessoas com deficiência (LBI, art. 22) e a gestante no parto (Lei 8.080/1990, art. 19-J).',
+        'Têm direito a acompanhante: crianças e adolescentes (ECA, art. 12), pessoas idosas (Estatuto da Pessoa Idosa, art. 16), pessoas com deficiência (LBI, art. 22) e toda mulher em consultas, exames e procedimentos, inclusive no parto (Lei 8.080/1990, art. 19-J).',
         'Plano de saúde: a carência máxima para urgência e emergência é de 24 horas (Lei 9.656/1998, art. 12, V, c).',
       ],
       pratica: 'O hospital particular quer um cheque-caução para atender um infartado. Isso é crime: o atendimento de emergência não pode depender de garantia.',
@@ -1779,7 +1779,7 @@ Object.assign(PREDIOS, {
     aula: {
       resumo: 'Comprar em sites do exterior é permitido, mas a encomenda paga tributos ao entrar no país. E quem vende ao consumidor brasileiro precisa respeitar o Código de Defesa do Consumidor.',
       pontos: [
-        'O Imposto de Importação é federal (CF, art. 153, I). Desde agosto de 2024, compras de até US$ 50 pagam 20% de imposto; de US$ 50 a US$ 3.000, 60%, com desconto de US$ 20 (Lei 14.902/2024 e regras da Receita Federal).',
+        'O Imposto de Importação é federal (CF, art. 153, I). As alíquotas das compras internacionais mudam com frequência; confira as regras atuais da Receita Federal.',
         'Os Estados também cobram ICMS na importação (CF, art. 155, §2º, IX, a).',
         'Nos sites do programa Remessa Conforme, os tributos já aparecem no carrinho e são pagos na compra; a encomenda passa mais rápido pela alfândega. Fora dele, o imposto é cobrado quando a encomenda chega.',
         'Na compra pela internet, o consumidor pode desistir em 7 dias, contados do recebimento, e recebe de volta tudo o que pagou (CDC, art. 49).',
@@ -2407,7 +2407,7 @@ const CASOS = [
   { predio: 'cooperativa', titulo: 'Merenda da roça', quem: '👩‍🍳 Diretora da escola',
     texto: 'Posso comprar alface e mandioca da cooperativa da cidade para a merenda, sem fazer licitação comum?',
     ops: ['Não, só de supermercado', 'Sim: a compra da agricultura familiar para a merenda pode ser feita por chamada pública, sem licitação', 'Só se o prefeito for sócio'], c: 1,
-    exp: 'A lei do PNAE permite dispensar a licitação nas compras da agricultura familiar, com preços compatíveis com os do mercado, e exige que pelo menos 30% da verba vá para esses produtores.',
+    exp: 'A lei do PNAE permite dispensar a licitação nas compras da agricultura familiar, com preços compatíveis com os do mercado, e exige que pelo menos 45% da verba vá para esses produtores (com a Lei 15.226/2025, desde 1º/1/2026).',
     base: 'Lei 11.947/2009, art. 14' },
   { predio: 'galpao', titulo: 'Entrega a qualquer custo', quem: '🚚 Motorista Jair',
     texto: 'Meu chefe quer que eu dirija 9 horas sem parar para a carga chegar amanhã cedo. Sou obrigado?',
@@ -2751,10 +2751,10 @@ const BAIRROS = [
       titulo: 'Estudo de Impacto de Vizinhança e licenciamento',
       pontos: [
         'Empreendimentos que mudam a vida do bairro, como trânsito, barulho e valor dos imóveis, dependem do Estudo de Impacto de Vizinhança, o EIV (Estatuto da Cidade, arts. 36 a 38).',
-        'Atividades que podem poluir precisam de licença ambiental: prévia, de instalação e de operação (Resolução CONAMA 237/1997).',
+        'Atividades que podem poluir precisam de licença ambiental, em três etapas: prévia, de instalação e de operação, com formas simplificadas para alguns casos (Lei 15.190/2025, art. 5º; Lei 6.938/1981, art. 10).',
         'O Município licencia as atividades de impacto local, conforme a Lei Complementar 140/2011 (art. 9º, XIV).',
       ],
-      base: 'Lei 10.257/2001, arts. 36–38; LC 140/2011',
+      base: 'Lei 10.257/2001, arts. 36–38; Lei 15.190/2025; Lei 6.938/1981, art. 10; LC 140/2011',
     } },
   { id: 'esperanca', nome: 'Vila Esperança', icone: '🏚️', preco: 7000, r0: 19, r1: 23, c0: 0, c1: 31,
     lei: {
