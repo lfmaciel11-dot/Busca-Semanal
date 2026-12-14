@@ -2446,13 +2446,17 @@ const Cena = (() => {
     },
     rampa(g, n, i) {
       const con = conexoesDe(i) || [0, 1, 2, 3], cinza = mat('#B0BEC5'), alerta = mat('#F2C200');
-      if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => {
-        const r = caixa(.1, .008, .1, cinza, x * .43, 0, z * .43); r.rotation.y = Math.PI / 4; g.add(r);
-        const a = caixa(.05, .01, .05, alerta, x * .4, 0, z * .4); a.rotation.y = Math.PI / 4; g.add(a);
-      });
+      // na esquina fica o poste do semáforo (±.46, ±.46): as rampas ficam ao lado dele, na ponta de cada faixa de travessia
+      const esquina = (x, z) => {
+        g.add(caixa(.035, .008, .12, cinza, x * .46, 0, z * .28)); g.add(caixa(.012, .01, .12, alerta, x * .435, 0, z * .28));
+        g.add(caixa(.12, .008, .035, cinza, x * .28, 0, z * .46)); g.add(caixa(.12, .01, .012, alerta, x * .28, 0, z * .435));
+      };
+      const curva = con.length === 2 && (con[0] + 2) % 4 !== con[1];
+      if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => esquina(x, z));
+      else if (curva) esquina(con.includes(1) ? 1 : -1, con.includes(2) ? 1 : -1); // na esquina de dentro da curva
       else {
         const grp = eixoRua(g, i);
-        [1, -1].forEach(lado => { grp.add(caixa(.26, .008, .1, cinza, 0, 0, lado * .445)); grp.add(caixa(.26, .01, .025, alerta, 0, 0, lado * .405)); });
+        [1, -1].forEach(lado => { grp.add(caixa(.22, .008, .1, cinza, .24, 0, lado * .445)); grp.add(caixa(.22, .01, .025, alerta, .24, 0, lado * .405)); }); // longe do poste de luz (meio do lote)
       }
       g.userData.altura = .2;
     },

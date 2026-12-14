@@ -90,7 +90,7 @@ function validarVia(tipo, i) {
       if (!reto || ponte) return '🚲 A ciclofaixa vai num trecho reto de rua, fora da ponte.';
       if (VAGAS.includes(l.via)) return vagasECiclo;
     }
-    if (tipo === 'rampa' && con.length < 3 && !['faixaPedestre', 'semaforoPedestre'].includes(l.via)) return '♿ A rampa fica onde as pessoas atravessam: num cruzamento ou junto de uma faixa de pedestres.';
+    if (tipo === 'rampa' && ponte) return '♿ A rampa vai na calçada: escolha um trecho de rua fora da ponte.';
     if (tipo === 'pisoTatil' && (!reto || ponte)) return '🦯 O piso tátil vai nas calçadas de um trecho reto de rua, fora da ponte.';
     if (tipo === 'semaforoSonoro' && !temSemaforo(i) && l.via !== 'semaforoPedestre') return '🔊 O semáforo sonoro fica num cruzamento com semáforo (sem rotatória) ou junto de um semáforo de pedestres.';
     return '';

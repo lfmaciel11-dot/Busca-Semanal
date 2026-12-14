@@ -878,7 +878,7 @@ const PREDIOS = {
     nome: 'Rampa de acessibilidade', icone: '♿', area: 'Acessibilidade: calçadas e travessias', cor: '#1565C0', cat: 'acessibilidade', acess: true,
     custo: 25, nivel: 0,
     efeito: { renda: 0, manutencao: 0, pop: 0, felicidade: 2 },
-    bonus: 'Calçada rebaixada com aviso tátil. Instale num cruzamento ou junto de uma faixa de pedestres.',
+    bonus: 'Calçada rebaixada com aviso tátil. Pode ir em qualquer trecho de rua fora da ponte; o ideal é junto de uma travessia (cruzamento ou faixa de pedestres).',
     aula: {
       resumo: 'A calçada rebaixada com rampa deixa cadeirantes, idosos e quem empurra carrinho atravessar com autonomia.',
       pontos: [

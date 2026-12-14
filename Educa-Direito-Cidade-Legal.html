@@ -5585,7 +5585,7 @@ const PREDIOS = {
     nome: 'Rampa de acessibilidade', icone: '♿', area: 'Acessibilidade: calçadas e travessias', cor: '#1565C0', cat: 'acessibilidade', acess: true,
     custo: 25, nivel: 0,
     efeito: { renda: 0, manutencao: 0, pop: 0, felicidade: 2 },
-    bonus: 'Calçada rebaixada com aviso tátil. Instale num cruzamento ou junto de uma faixa de pedestres.',
+    bonus: 'Calçada rebaixada com aviso tátil. Pode ir em qualquer trecho de rua fora da ponte; o ideal é junto de uma travessia (cruzamento ou faixa de pedestres).',
     aula: {
       resumo: 'A calçada rebaixada com rampa deixa cadeirantes, idosos e quem empurra carrinho atravessar com autonomia.',
       pontos: [
@@ -10655,13 +10655,17 @@ const Cena = (() => {
     },
     rampa(g, n, i) {
       const con = conexoesDe(i) || [0, 1, 2, 3], cinza = mat('#B0BEC5'), alerta = mat('#F2C200');
-      if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => {
-        const r = caixa(.1, .008, .1, cinza, x * .43, 0, z * .43); r.rotation.y = Math.PI / 4; g.add(r);
-        const a = caixa(.05, .01, .05, alerta, x * .4, 0, z * .4); a.rotation.y = Math.PI / 4; g.add(a);
-      });
+      // na esquina fica o poste do semáforo (±.46, ±.46): as rampas ficam ao lado dele, na ponta de cada faixa de travessia
+      const esquina = (x, z) => {
+        g.add(caixa(.035, .008, .12, cinza, x * .46, 0, z * .28)); g.add(caixa(.012, .01, .12, alerta, x * .435, 0, z * .28));
+        g.add(caixa(.12, .008, .035, cinza, x * .28, 0, z * .46)); g.add(caixa(.12, .01, .012, alerta, x * .28, 0, z * .435));
+      };
+      const curva = con.length === 2 && (con[0] + 2) % 4 !== con[1];
+      if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => esquina(x, z));
+      else if (curva) esquina(con.includes(1) ? 1 : -1, con.includes(2) ? 1 : -1); // na esquina de dentro da curva
       else {
         const grp = eixoRua(g, i);
-        [1, -1].forEach(lado => { grp.add(caixa(.26, .008, .1, cinza, 0, 0, lado * .445)); grp.add(caixa(.26, .01, .025, alerta, 0, 0, lado * .405)); });
+        [1, -1].forEach(lado => { grp.add(caixa(.22, .008, .1, cinza, .24, 0, lado * .445)); grp.add(caixa(.22, .01, .025, alerta, .24, 0, lado * .405)); }); // longe do poste de luz (meio do lote)
       }
       g.userData.altura = .2;
     },
@@ -13515,7 +13519,7 @@ function validarVia(tipo, i) {
       if (!reto || ponte) return '🚲 A ciclofaixa vai num trecho reto de rua, fora da ponte.';
       if (VAGAS.includes(l.via)) return vagasECiclo;
     }
-    if (tipo === 'rampa' && con.length < 3 && !['faixaPedestre', 'semaforoPedestre'].includes(l.via)) return '♿ A rampa fica onde as pessoas atravessam: num cruzamento ou junto de uma faixa de pedestres.';
+    if (tipo === 'rampa' && ponte) return '♿ A rampa vai na calçada: escolha um trecho de rua fora da ponte.';
     if (tipo === 'pisoTatil' && (!reto || ponte)) return '🦯 O piso tátil vai nas calçadas de um trecho reto de rua, fora da ponte.';
     if (tipo === 'semaforoSonoro' && !temSemaforo(i) && l.via !== 'semaforoPedestre') return '🔊 O semáforo sonoro fica num cruzamento com semáforo (sem rotatória) ou junto de um semáforo de pedestres.';
     return '';
