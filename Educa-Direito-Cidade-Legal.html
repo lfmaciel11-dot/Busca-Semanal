@@ -9275,7 +9275,7 @@ const Cena = (() => {
         const j = vizinhoNa(i, d); if (j < 0 || !av.has(j)) return;
         const [hx, hz] = DIRV[d], rx = -hz, rz = hx; // lado direito de quem sai da rua local
         g.add(caixa(hx ? .03 : .36, .006, hz ? .03 : .36, '#F5F5F5', hx * .44 + rx * .2, .012, hz * .44 + rz * .2));
-        placaSinal(g, 'pare', hx * .42 + rx * .46, hz * .42 + rz * .46);
+        placaSinal(g, 'pare', hx * .26 + rx * .46, hz * .26 + rz * .46); // um pouco antes da esquina, longe da rampa
       }); }
       g.userData.altura = .1;
     },
@@ -10679,7 +10679,16 @@ const Cena = (() => {
         }
       };
       const curva = con.length === 2 && (con[0] + 2) % 4 !== con[1];
-      if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => esquina(x, z));
+      // avenida onde chega rua local: a calçada da avenida continua e só se abre na boca da rua;
+      // as rampas ficam dos dois lados da boca, encostadas no asfalto dela (quem anda na calçada atravessa a rua local)
+      const avs = i >= 0 ? lotesAvenida() : null;
+      const bocas = avs && avs.has(i) ? con.filter(d => { const j = vizinhoNa(i, d); return j >= 0 && !avs.has(j); }) : [];
+      if (bocas.length) {
+        bocas.forEach(d => { const [dx, dz] = DIRV[d]; [1, -1].forEach(l => {
+          if (dx) { g.add(caixa(.1, .008, .08, cinza, dx * .445, .006, l * .45)); g.add(caixa(.1, .01, .022, alerta, dx * .445, .006, l * .401)); }
+          else { g.add(caixa(.08, .008, .1, cinza, l * .45, .006, dz * .445)); g.add(caixa(.022, .01, .1, alerta, l * .401, .006, dz * .445)); }
+        }); });
+      } else if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => esquina(x, z));
       else if (curva) esquina(con.includes(1) ? 1 : -1, con.includes(2) ? 1 : -1); // na esquina de dentro da curva
       else {
         // com faixa de pedestres no trecho, a rampa fica na ponta da faixa; senão, longe do poste de luz (meio do lote)
