@@ -261,6 +261,7 @@ const Iso = (() => {
     const p = PREDIOS[tipo];
     if (tipo === 'ruaLocal') return g => poli([pt(g.r, g.c, .01), pt(g.r, g.c + 1, .01), pt(g.r + 1, g.c + 1, .01), pt(g.r + 1, g.c, .01)], cor('#4E5663'));
     if (tipo === 'arvore') return g => arvore(g.r + .5, g.c + .5, 1.1, 0);
+    if (tipo === 'mataCiliar') return g => { arvore(g.r + .3, g.c + .3, .8, 1); arvore(g.r + .7, g.c + .35, .9, 0); arvore(g.r + .45, g.c + .72, .85, 1); };
     return (g, k) => {
       const b = limites(g, p.cat === 'enfeite' ? .8 : .72), h = (p.cat === 'enfeite' ? .06 : .4) * k;
       caixa(b.r0, b.c0, b.r1, b.c1, 0, h, p.cor);

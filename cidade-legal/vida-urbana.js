@@ -69,6 +69,7 @@ function falasDosMoradores() {
   if (e && e.fator < 1)
     por(s.mapa.map((t, i) => (t && precisaMaoDeObra(t.tipo) ? i : -1)).filter(i => i >= 0), 1,
       { tipo: 'maoDeObra', emoji: '📋', texto: 'Tenho vaga aberta e não encontro quem trabalhe aqui!', lei: 'A cidade cumpre sua função social quando une moradia e trabalho (CF, art. 182; Estatuto da Cidade, art. 2º, I). Mais moradias trazem trabalhadores.', solucao: 'casa' });
+  if (typeof falasGestao === 'function') falasGestao(c, por, casas); // lixão e casas que alagam na margem do rio
   // 2) ônibus
   if ((s.pop || 0) >= 60 && !conta(s, 'pontoOnibus') && !conta(s, 'terminal'))
     por(casas, 1, { tipo: 'onibus', emoji: '🚌', texto: 'Não passa ônibus aqui, gasto tudo com transporte!', lei: 'O transporte é direito social (CF, art. 6º, incluído pela EC 90/2015), e o transporte coletivo local é serviço público essencial do município (CF, art. 30, V).', solucao: 'pontoOnibus' });
@@ -205,7 +206,7 @@ function abrirNecessidades() {
       <div><small>${esc(s.nome)} · ${nomeMes(s.mes)}</small><h2>Necessidades da cidade</h2></div></div>
     <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (isolados.length ? 1 : 0) + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
       return n ? `<b>${n} necessidade(s) em aberto.</b> ` : '<b>Nenhuma necessidade em aberto. 👏</b> '; })()}Cada prédio de serviço atende as moradias dentro do seu alcance, até a sua capacidade. Quem fica de fora reclama — e a felicidade cai.</p>
-    <ul class="nec-lista">${acesso}${linhas}${trabalho}${comercio}${transporte}${moradia}</ul>
+    <ul class="nec-lista">${acesso}${linhas}${typeof blocosNecessidadesGestao === 'function' ? blocosNecessidadesGestao(c) : ''}${trabalho}${comercio}${transporte}${moradia}</ul>
     <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => {
@@ -227,7 +228,7 @@ const ATRACAO = { museu: 4, teatro: 4, cultura: 3, estadio: 5, shopping: 3, parq
 const FESTA_TURISMO = { carnaval: 1.6, junina: 1.3, anoNovo: 1.3, natal: 1.2 };
 function calcularTurismo(fel, pop) {
   let atr = 0;
-  s.mapa.forEach(t => { if (t && ATRACAO[t.tipo]) atr += ATRACAO[t.tipo] * (1 + ((t.nivel || 1) - 1) * .3); });
+  s.mapa.forEach(t => { if (t && ATRACAO[t.tipo]) atr += ATRACAO[t.tipo] * (1 + ((t.nivel || 1) - 1) * .3) * (t.tombado ? 1.5 : 1); }); // patrimônio tombado atrai mais
   if (!atr || pop < 15) return { atracao: 0, turistas: 0, receita: 0, festa: 1 };
   const festa = (s.eventosMes || []).reduce((m, e) => m * (FESTA_TURISMO[e] || 1), 1);
   const seguro = conta(s, 'delegacia') + conta(s, 'bombeiros') ? 1 : .7; // sem segurança, o turista não volta

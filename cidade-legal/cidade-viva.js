@@ -9,7 +9,7 @@
 /* ── Indicadores (0 a 100) ────────────────────────────────────────────────── */
 const INDICADORES = [
   ['mobilidade', '🚌', 'Mobilidade'], ['acessibilidade', '♿', 'Acessibilidade'], ['ambiente', '🌳', 'Meio ambiente'],
-  ['seguranca', '🛡️', 'Segurança'], ['saude', '🏥', 'Saúde e saneamento'],
+  ['seguranca', '🛡️', 'Segurança'], ['saude', '🏥', 'Saúde e saneamento'], ['legalidade', '⚖️', 'Gestão legal'],
 ];
 function indicadores() {
   const c = calcular(), n = k => conta(s, k), lim = v => Math.max(0, Math.min(100, Math.round(v))), falta = k => c.faltas.includes(k);
@@ -23,6 +23,7 @@ function indicadores() {
       - (falta('seguranca') ? 15 : 0) - Math.max(0, c.pop - 100) / 15),
     saude: lim(25 + n('saude') * 15 + Math.min(n('estacaoAgua'), 3) * 10 + Math.min(n('esgoto'), 3) * 8 - ['saude', 'agua', 'esgoto'].filter(falta).length * 15),
   };
+  v.legalidade = typeof indiceGestao === 'function' ? indiceGestao(c) : 50; // contas, mínimos, APP, lixo, planos e decisões (gestao.js)
   v.geral = Math.round(INDICADORES.reduce((t, [k]) => t + v[k], 0) / INDICADORES.length);
   return v;
 }

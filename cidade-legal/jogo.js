@@ -366,7 +366,7 @@ let ACESSO = null; // atualizado a cada calcular()
 const exigeAcesso = tipo => { const p = PREDIOS[tipo]; return !!p && p.cat !== 'enfeite' && !p.via && !['ruaLocal', 'ponteLocal'].includes(tipo); };
 const temAcesso = (i, ac = ACESSO || mapaDeAcesso()) => ac.dist[i] <= DIST_ACESSO;
 // funciona: tem acesso, ou não precisa dele
-const funciona = i => { const t = s.mapa[i]; return !t || !exigeAcesso(t.tipo) || temAcesso(i); };
+const funciona = i => { const t = s.mapa[i]; if (t && t.ocioso) return false; return !t || !exigeAcesso(t.tipo) || temAcesso(i); }; // imóvel ocioso não tem moradores nem renda
 // quanto ainda sobra do alcance de um prédio de serviço até o lote i (−1 = não alcança por terra)
 const folgaAte = (f, i) => (f.dist[i] === Infinity || f.dist[i] > f.raio ? -1 : f.raio === Infinity ? 9 : f.raio - f.dist[i]);
 const lotesSemAcesso = () => s.mapa.map((t, i) => (t && exigeAcesso(t.tipo) && !temAcesso(i) ? i : -1)).filter(i => i >= 0);
@@ -379,7 +379,7 @@ const capacidadeServico = k => INFRA_BASICA[k] || 60; // pessoas por unidade (n�
 // ocupação: parte das moradias que está de fato ocupada (a população real), pela felicidade
 const ocupacao = fel => Math.min(1, 0.55 + fel / 100);
 function prepararCobertura() {
-  const demanda = [];
+  const demanda = [], quadro = typeof fatorQuadro === 'function' ? fatorQuadro() : 1; // faltam servidores: atende menos
   s.mapa.forEach((t, i) => {
     const p = t && PREDIOS[t.tipo];
     if (p && p.efeito.pop > 0 && funciona(i)) demanda.push({ i, base: p.efeito.pop * multNivel(t) });
@@ -387,7 +387,7 @@ function prepararCobertura() {
   const servicos = {};
   for (const k in SERVICOS) {
     const fontes = [];
-    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k && funciona(i)) fontes.push({ i, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) }); });
+    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k && funciona(i)) fontes.push({ i, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) * quadro }); });
     // quem mora mais perto (andando por terra) de um prédio é atendido primeiro, até acabarem as vagas dele
     const pares = [];
     fontes.forEach((f, m) => { const d = distanciaPorTerra([f.i], f.raio); f.dist = d; demanda.forEach((x, n) => { if (d[x.i] < Infinity && d[x.i] <= f.raio) pares.push([d[x.i], n, m]); }); });
@@ -448,7 +448,7 @@ function calcular() {
     if (!t || !PREDIOS[t.tipo]) return;
     const p = PREDIOS[t.tipo];
     const m = multNivel(t);
-    manut += p.efeito.manutencao * multManut(t); // a manutenção é paga mesmo sem acesso
+    manut += p.efeito.manutencao * multManut(t) * (typeof fatorConcessao === 'function' ? fatorConcessao(t.tipo) : 1); // paga mesmo sem acesso; concessionária paga metade
     if (!funciona(i)) return;
     popCap += p.efeito.pop * m;
     if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade; else felBonus += p.efeito.felicidade * m;
@@ -459,6 +459,7 @@ function calcular() {
   felBonus += Math.min(12, felEnfeites); // enfeites ajudam, mas até um limite
   felBonus += humorImpostos();           // imposto alto irrita, baixo agrada
   const prep = prepararCobertura();
+  const gestao = typeof ajusteFelicidadeGestao === 'function' ? ajusteFelicidadeGestao : () => 0; // lixo, planos, patrimônio (gestao.js)
   const avaliar = felSuposta => {
     const ocup = ocupacao(felSuposta), cobertura = coberturaServicos(ocup, prep);
     const faltas = [], descoberto = {};
@@ -474,6 +475,7 @@ function calcular() {
     // trabalho: desemprego acima de 10% entristece a cidade (até −5); vagas sobrando fazem as empresas produzirem menos
     const emprego = empregos(popCap * ocup);
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
+    penal -= gestao(popCap * ocup);
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -492,6 +494,7 @@ function calcular() {
   let renda = 0;
   s.mapa.forEach((t, i) => { if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) renda += rendaDoLote(i); });
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
+  if (typeof receitaGestao === 'function') renda += receitaGestao(); // IPTU progressivo do imóvel ocioso
   // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
@@ -548,6 +551,7 @@ function renderDica(c) {
   } else if (s.pendentes.length) {
     const pe = s.pendentes.find(x => x.oc) || s.pendentes.find(x => x.elei) || s.pendentes[0], l = s.mapa[pe.tile], p = l && (PREDIOS[l.tipo] || PREDIOS[l.via]);
     h = pe.elei ? '🗳️ <b>Campanha eleitoral!</b> Clique no balão da Prefeitura para fazer campanha.'
+      : pe.gest ? (pe.gest === 'ocioso' ? '🏚️ <b>Imóvel abandonado</b> na cidade — clique no balão para decidir.' : '🏛️ <b>Decisão de gestão</b> esperando você — clique no balão da Prefeitura.')
       : pe.oc ? `🚨 <b>${pe.oc === 'incendio' ? 'Incêndio' : 'Acidente'}</b> na cidade — clique no balão para agir.`
       : `❗ <b>${s.pendentes.length} cidadão(s)</b> esperando atendimento — clique no balão${p ? ` sobre ${p.icone} ${p.nome}` : ''}.`;
   } else if (c.faltas.length) {
@@ -864,9 +868,8 @@ function construirEm(i, custoFinal) {
   if (!tipo) { toast('Escolha primeiro um prédio no painel "Construir".'); return; }
   const p = PREDIOS[tipo];
   if (!liberado(i)) { abrirBairro(bairroDe(i)); return; }
-  if (exigeAcesso(tipo) && !s.mapa[i] && !temAcesso(i, mapaDeAcesso())) {
-    toast('🚧 Sem acesso por rua: este terreno fica longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte). Construa uma 🛣️ rua local (e uma ponte, se precisar) até ele. Lei 6.766/1979, art. 2º, §5º.'); return;
-  }
+  const bloqueio = typeof motivoBloqueio === 'function' ? motivoBloqueio(i, tipo, true) : '';
+  if (bloqueio) { toast(bloqueio); return; } // sem rua até o terreno, ou margem de rio (APP)
   const naAgua = s.mapa[i] && s.mapa[i].tipo === 'agua';
   if (tipo === 'ponteLocal' && !naAgua) { toast('🌉 A ponte só pode ser construída sobre a água.'); return; }
   const ehAgua = j => s.mapa[j] && ['agua', 'ponte'].includes(s.mapa[j].tipo);
@@ -875,11 +878,12 @@ function construirEm(i, custoFinal) {
   const aeroporto = j => s.mapa[j] && s.mapa[j].tipo === 'aeroporto';
   if (tipo === 'aeroporto' && vizinhos(i, 2).some(residencial)) { toast('✈️ Zona de ruído: o aeroporto precisa ficar a pelo menos 2 lotes de moradias (Código Brasileiro de Aeronáutica, arts. 43 a 46).'); return; }
   if (RESIDENCIAIS.includes(tipo) && vizinhos(i, 2).some(aeroporto)) { toast('✈️ Zona de ruído do aeroporto: moradias precisam ficar a pelo menos 2 lotes de distância.'); return; }
+  if (typeof precisaLicencaAmbiental === 'function' && precisaLicencaAmbiental(tipo)) { abrirLicencaAmbiental(tipo, () => construirEm(i, custoFinal)); return; }
   if (s.dinheiro < p.custo) { toast(faltaCaixa(p.custo)); return; } // o prédio continua escolhido: quando o caixa encher, é só clicar de novo
   if (custoFinal === undefined && precisaLicitacao(tipo)) { abrirLicitacao(tipo, i); return; } // obra pública: primeiro a licitação
   const custo = custoFinal ?? p.custo, antes = copia(s.mapa[i]);
   s.dinheiro -= custo;
-  s.mapa[i] = { tipo };
+  s.mapa[i] = { tipo, desde: s.mes };
   if (typeof anotarObraDoMes === 'function') anotarObraDoMes(i);
   anotar(i, antes, -custo, `${p.icone} ${p.nome}`);
   ultimoConstruido = i;
@@ -905,10 +909,11 @@ function abrirPredio(i) {
       <div><small>${p.area}</small><h2>${p.nome}</h2></div></div>
     ${ampliavel(tipo) ? `<div class="nivel-predio"><span>Nível ${'⭐'.repeat(s.mapa[i].nivel || 1)}${'☆'.repeat(MAX_NIVEL - (s.mapa[i].nivel || 1))}</span>
       <small>${(s.mapa[i].nivel || 1) < MAX_NIVEL ? 'Ampliar soma +50% aos efeitos (renda, moradores, felicidade e atendimento).' : 'Nível máximo.'}</small></div>` : ''}
+    ${typeof extraPredio === 'function' ? extraPredio(i) : ''}
     ${p.aula ? htmlAula(p) : `<p class="resumo">${p.cat === 'enfeite' ? 'Enfeites deixam a cidade mais agradável: cada um soma felicidade (até um limite de +12 no total).' : 'Obra de infraestrutura da cidade.'}${p.bonus ? ' ' + p.bonus : ''}</p>`}${extra}
     <div class="botoes">
-      ${tipo !== 'prefeitura' ? `<button class="btn perigo" id="m-demolir">🧨 Demolir (+${fmt(Math.floor(valorInvestido(s.mapa[i]) / 2))})</button>` : ''}
-      ${ampliavel(tipo) && (s.mapa[i].nivel || 1) < MAX_NIVEL ? `<button class="btn" id="m-ampliar" ${s.dinheiro < custoAmpliar(s.mapa[i]) ? 'disabled' : ''}>⬆️ Ampliar (💰 ${fmt(custoAmpliar(s.mapa[i]))})</button>` : ''}
+      ${tipo !== 'prefeitura' && !s.mapa[i].tombado ? `<button class="btn perigo" id="m-demolir">${typeof ehPrivado === 'function' && ehPrivado(i) ? `🧨 Desapropriar e demolir (−${fmt(indenizacao(i))})` : `🧨 Demolir (+${fmt(Math.floor(valorInvestido(s.mapa[i]) / 2))})`}</button>` : ''}
+      ${ampliavel(tipo) && (s.mapa[i].nivel || 1) < MAX_NIVEL && !s.mapa[i].tombado ? `<button class="btn" id="m-ampliar" ${s.dinheiro < custoAmpliar(s.mapa[i]) ? 'disabled' : ''}>⬆️ Ampliar (💰 ${fmt(custoAmpliar(s.mapa[i]))})</button>` : ''}
       <button class="btn primario" id="m-fechar">Fechar</button>
     </div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
@@ -927,7 +932,8 @@ function abrirPredio(i) {
       flutuar(i, `−${fmt(custo)} 💰`, 'neg');
     };
     const d = cx.querySelector('#m-demolir');
-    if (d) d.onclick = () => { fecharModal(); demolir(i); };
+    if (d) d.onclick = () => { fecharModal(); pedirDemolicao(i); };
+    if (typeof aoAbrirPredio === 'function') aoAbrirPredio(i, cx);
   });
 }
 
@@ -948,7 +954,7 @@ function valorInvestido(l) {
 // o que existe no lote e pode ser demolido ('' se nada)
 function podeDemolir(i) {
   const l = s.mapa[i];
-  if (!l || l.tipo === 'agua' || l.tipo === 'prefeitura') return false;
+  if (!l || l.tipo === 'agua' || l.tipo === 'prefeitura' || l.tombado) return false;
   if (['rua', 'ponte'].includes(l.tipo)) return dispositivos(l).length > 0; // avenida: só o que foi instalado nela
   return !!PREDIOS[l.tipo] || dispositivos(l).length > 0;
 }
@@ -977,31 +983,33 @@ function desfazerUltima() {
 function demolir(i) {
   const l = s.mapa[i];
   if (!podeDemolir(i)) return;
-  const antes = copia(l), pendAntes = s.pendentes.filter(x => x.tile === i).map(copia), valor = Math.floor(valorInvestido(l) / 2);
+  const privado = typeof ehPrivado === 'function' && ehPrivado(i); // de moradores ou empresas: desapropriação com indenização
+  const antes = copia(l), pendAntes = s.pendentes.filter(x => x.tile === i).map(copia), valor = privado ? -indenizacao(i) : Math.floor(valorInvestido(l) / 2);
+  if (privado && s.dinheiro < -valor) { toast(faltaCaixa(-valor)); return; }
   const nome = PREDIOS[l.tipo] ? `${PREDIOS[l.tipo].icone} ${PREDIOS[l.tipo].nome}` : dispositivos(l).map(k => PREDIOS[k].icone).join(' ') + ' na avenida';
   if (['rua', 'ponte'].includes(l.tipo)) { delete l.via; delete l.acess; }
   else s.mapa[i] = l.tipo === 'ponteLocal' ? { tipo: 'agua' } : null;
   s.dinheiro += valor;
   s.pendentes = s.pendentes.filter(x => x.tile !== i);
-  registrar(`🚧 Demolido(a): ${nome} (+${fmt(valor)} 💰).`);
+  registrar(privado ? `⚖️ Desapropriado(a) e demolido(a): ${nome}. Indenização prévia de 💰 ${fmt(-valor)} aos donos (CF, art. 5º, XXIV).` : `🚧 Demolido(a): ${nome} (+${fmt(valor)} 💰).`);
   anotar(i, antes, valor, `demolição de ${nome}`, pendAntes);
   som('clique'); render();
-  flutuar(i, `+${fmt(valor)} 💰`, 'pos');
+  flutuar(i, `${valor >= 0 ? '+' : '−'}${fmt(Math.abs(valor))} 💰`, valor >= 0 ? 'pos' : 'neg');
 }
 function pedirDemolicao(i) {
   if (!podeDemolir(i)) {
     const l = s.mapa[i];
-    toast(l && l.tipo === 'prefeitura' ? '🏛️ A prefeitura não pode ser demolida.' : l && ['rua', 'ponte'].includes(l.tipo) ? '🛣️ As avenidas principais não podem ser demolidas, só o que foi instalado nelas.' : 'Não há nada para demolir aqui.');
+    toast(l && l.tombado ? '🏛️ Prédio tombado como patrimônio não pode ser demolido (Decreto-Lei 25/1937, art. 17).' : l && l.tipo === 'prefeitura' ? '🏛️ A prefeitura não pode ser demolida.' : l && ['rua', 'ponte'].includes(l.tipo) ? '🛣️ As avenidas principais não podem ser demolidas, só o que foi instalado nelas.' : 'Não há nada para demolir aqui.');
     return;
   }
-  const l = s.mapa[i], valor = Math.floor(valorInvestido(l) / 2);
+  const l = s.mapa[i], privado = typeof ehPrivado === 'function' && ehPrivado(i), valor = privado ? -indenizacao(i) : Math.floor(valorInvestido(l) / 2);
   const itens = [PREDIOS[l.tipo] && `${PREDIOS[l.tipo].icone} ${PREDIOS[l.tipo].nome}${l.nivel > 1 ? ` (nível ${l.nivel})` : ''}`, ...dispositivos(l).map(k => `${PREDIOS[k].icone} ${PREDIOS[k].nome}`)].filter(Boolean);
   abrirModal(`<div class="cab-modal" style="--cor:#C62828"><span class="icone-grande">🧨</span>
       <div><small>Demolir</small><h2>${itens.length === 1 ? itens[0] : 'Este lote'}</h2></div></div>
     ${itens.length > 1 ? `<ul>${itens.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
-    <p>Foram investidos <b>💰 ${fmt(valorInvestido(l))}</b> aqui. Ao demolir, volta para o caixa <b>metade: 💰 ${fmt(valor)}</b>. O lote fica livre para construir de novo.</p>
+    ${privado ? textoDesapropriacao(i) : `<p>Foram investidos <b>💰 ${fmt(valorInvestido(l))}</b> aqui. Ao demolir, volta para o caixa <b>metade: 💰 ${fmt(valor)}</b>. O lote fica livre para construir de novo.</p>`}
     <p class="nota">Se mudar de ideia ainda neste mês, use ↩️ Desfazer.</p>
-    <div class="botoes"><button class="btn" id="m-cancelar">Cancelar</button><button class="btn perigo" id="m-demolir">🧨 Demolir (+${fmt(valor)})</button></div>`, cx => {
+    <div class="botoes"><button class="btn" id="m-cancelar">Cancelar</button><button class="btn perigo" id="m-demolir" ${privado && s.dinheiro < -valor ? 'disabled' : ''}>${privado ? `🧨 Desapropriar e demolir (−${fmt(-valor)})` : `🧨 Demolir (+${fmt(valor)})`}</button></div>`, cx => {
     cx.querySelector('#m-cancelar').onclick = fecharModal;
     cx.querySelector('#m-demolir').onclick = () => { fecharModal(); demolir(i); };
   });
@@ -1116,6 +1124,7 @@ function proximoMes() {
     }
     if (p.elei) { registrar('🗳️ A campanha terminou sem que você decidisse nada: sem campanha, menos votos.'); return false; }
     if (p.oc) return false; // ocorrências se encerram sozinhas no fim do mês
+    if (p.gest) { registrar(p.gest === 'ocioso' ? '🏚️ O imóvel abandonado continua sem uso: a decisão ficou para depois.' : '🏛️ Uma decisão de gestão ficou sem resposta e a população reclamou da demora.'); return false; }
     if (p.aud !== undefined) { registrar('⚖️ A audiência no Fórum ficou sem decisão e o processo atrasou. Justiça lenta deixa a cidade insatisfeita.'); return false; }
     registrar(`😤 Um cidadão desistiu de esperar no caso "<b>${CASOS[p.caso].titulo}</b>". A cidade ficou insatisfeita.`);
     return false;
@@ -1125,6 +1134,7 @@ function proximoMes() {
   const projeto = conta(s, 'camara') && Math.random() < .45 ? gerarProjeto() : null;
   if (projeto) setTimeout(() => toast('📜 Um projeto de lei chegou da Câmara para você sancionar ou vetar.'), 1200);
   aoPassarMes(); // desafios, orçamento participativo, bairros que crescem, audiências e revisão
+  if (typeof aoPassarMesGestao === 'function') aoPassarMesGestao(c); // planos, concurso, contas, dilemas de gestão, cenário
   if (typeof aoAbrirMes === 'function') aoAbrirMes();
   gerarVoz(c);
   verificarMissoes();
@@ -1148,7 +1158,7 @@ function sortearClimaEEventos(mesIdx) {
   if (mesIdx === 11) ev.push('natal');
   if (mesIdx === 0) ev.push('anoNovo');
   if (s.historia && s.historia.evento) { ev.push(s.historia.evento); if (s.historia.evento === 'temporal') s.chuva = true; delete s.historia.evento; } // acontecimento do capítulo
-  if (s.chuva && Math.random() < .4) ev.push('temporal');
+  if (s.chuva && Math.random() < (s.cenario && s.cenario.id === 'alagado' ? .8 : .4)) ev.push('temporal');
   if (Math.random() < .08) ev.push('auditoria');
   ev.forEach(id => {
     const e = EVENTOS[id];
@@ -1163,6 +1173,7 @@ function sortearClimaEEventos(mesIdx) {
       if (!temBombeiros && !temPiscinao) s.reputacao = Math.max(-30, s.reputacao - 4);
       const ajuda = [temBombeiros && 'os Bombeiros agiram rápido', temPiscinao && 'o Piscinão segurou a água'].filter(Boolean).join(' e ');
       efeito = ajuda ? `Ainda bem: ${ajuda}. Estragos de só 💰 ${custo}.` : `Sem Bombeiros nem Piscinão, os estragos custaram 💰 ${custo} e a população ficou insatisfeita.`;
+      if (typeof enchente === 'function') { const e = enchente(); s.dinheiro -= e.custo; efeito += e.texto; } // margem do rio ocupada alaga
     }
     if (id === 'auditoria') {
       const ok = s.dinheiro >= 0;
@@ -1302,6 +1313,7 @@ function abrirCaso(pend) {
   if (pend.aud !== undefined) return abrirAudiencia(pend);
   if (pend.oc) return abrirOcorrencia(pend);
   if (pend.elei) return abrirCampanha(pend);
+  if (pend.gest) return abrirDilemaGestao(pend);
   const i = pend.caso, c = CASOS[i], p = PREDIOS[c.predio];
   const restam = pend.expira - s.mes;
   const ordem = embaralhar(c.ops.map((t, k) => ({ t, i: k })));
@@ -1738,6 +1750,7 @@ function boasVindas() {
     </ol>
     <label class="campo">Nome da sua cidade<input id="m-nome" maxlength="30" value="Cidade Legal"></label>
     ${typeof htmlEscolhaTrilha === 'function' ? `<p class="rotulo-campo">Sua trilha de estudo</p>${htmlEscolhaTrilha('medio')}
+      ${typeof CENARIOS !== 'undefined' ? `<p class="rotulo-campo">Como começa a cidade</p><div class="cenarios">${Object.entries(CENARIOS).map(([k, ce], n) => `<label class="cenario"><input type="radio" name="cenario" value="${k}" ${n ? '' : 'checked'}><span><b>${ce.icone} ${ce.nome}</b><small>${ce.texto}</small></span></label>`).join('')}</div>` : ''}
       <label class="opcao-acess"><input type="checkbox" id="m-historia" checked><span><b>📖 Jogar o modo campanha</b><small>A história da cidade em capítulos, com objetivos e recompensas. Dá para sair quando quiser.</small></span></label>` : ''}
     <div class="botoes">${typeof abrirAulaRapida === 'function' ? '<button class="btn grande" id="m-rapida" title="Um tema, uma aula-relâmpago e 10 perguntas contra o relógio">⚡ Aula rápida (15 min)</button>' : ''}<button class="btn primario grande" id="m-comecar">Começar mandato ▶</button></div>`, cx => {
     const rapida = cx.querySelector('#m-rapida');
@@ -1745,8 +1758,11 @@ function boasVindas() {
     cx.querySelector('#m-comecar').onclick = aulaRapida => {
       s.nome = cx.querySelector('#m-nome').value.trim() || 'Cidade Legal';
       const tr = cx.querySelector('input[name="trilha"]:checked'); if (tr) s.trilha = tr.value;
-      const hist = cx.querySelector('#m-historia'); if (hist && hist.checked) s.historia = { cap: 0, feitos: [], ativo: true };
+      const hist = cx.querySelector('#m-historia'), cen = cx.querySelector('input[name="cenario"]:checked');
+      if (cen && cen.value !== 'livre') { if (hist) hist.checked = false; } // cenário-desafio é um jogo à parte da campanha
+      if (hist && hist.checked) s.historia = { cap: 0, feitos: [], ativo: true };
       registrar(`🏛️ Fundação de <b>${esc(s.nome)}</b>. A Prefeitura abre as portas — clique nela para a primeira aula.`);
+      if (cen && typeof aplicarCenario === 'function') aplicarCenario(cen.value);
       fecharModal(); confete(60); som('nivel'); render();
       if (aulaRapida === true) setTimeout(abrirAulaRapida, 500);
       else if (typeof iniciarGuia === 'function' && !guiaJaVisto()) setTimeout(iniciarGuia, 900); // primeiro acesso: tour guiado
@@ -1790,6 +1806,7 @@ function migrarEstado() {
     s.bairros = { centro: true };
     s.mapa.forEach((l, i) => { if (l && PREDIOS[l.tipo]) s.bairros[bairroDe(i).id] = true; });
   }
+  if (typeof migrarGestao === 'function') migrarGestao(); // servidores e planos (gestao.js)
   s.selecionado = null;
 }
 
@@ -1853,6 +1870,7 @@ document.addEventListener('DOMContentLoaded', () => {
   new ResizeObserver(() => document.documentElement.style.setProperty('--topo-h', topo.offsetHeight + 'px')).observe(topo);
   recolherPainel(matchMedia('(max-width: 760px)').matches); // no celular a cidade começa à vista
   $('btn-necessidades').onclick = () => abrirNecessidades();
+  if ($('btn-gestao')) $('btn-gestao').onclick = () => abrirGestao();
   $('btn-painel').onclick = () => { som('clique'); recolherPainel(!$('painel').classList.contains('recolhido')); };
   const abrirCelular = abrir => {
     $('celular').classList.toggle('fechado', !abrir);
@@ -1862,7 +1880,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-fechar-celular').onclick = () => abrirCelular(false);
   if (Mapa.visao) {
     const VISOES = [['', 'Nenhuma', '🏙️'], ['agua', 'Água', '💧'], ['esgoto', 'Esgoto', '🚽'], ['energia', 'Energia', '⚡'], ['educacao', 'Educação', '🏫'],
-      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️']];
+      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿']];
     let visaoAtual = '';
     // liga uma visão (também chamada pelo painel de Necessidades); a legenda vem da mesma conta que a felicidade usa
     window.escolherVisao = k => {
@@ -1871,7 +1889,12 @@ document.addEventListener('DOMContentLoaded', () => {
       $('btn-visoes').classList.toggle('ativo', !!visaoAtual);
       $('legenda-visao').classList.toggle('oculto', !visaoAtual);
       document.querySelector('.app').classList.toggle('com-visao', !!visaoAtual);
-      if (visaoAtual) {
+      if (visaoAtual === 'app') {
+        $('legenda-visao').innerHTML = `<b>🌿 Margens do rio (APP)</b>
+          Lotes vizinhos da água são Área de Preservação Permanente (Código Florestal, art. 4º): só rua, ponte, porto, saneamento, parque, árvore e mata ciliar.
+          <div class="cores"><span><i style="background:#26A69A"></i>APP livre</span><span><i style="background:#2E7D32"></i>vegetação ou obra permitida</span><span><i style="background:#E74C3C"></i>prédio na margem (alaga)</span></div>
+          ${leg.pessoas ? `<small>${leg.pessoas} prédio(s) ocupando a margem.</small>` : '<small>A margem está respeitada. 👏</small>'}`;
+      } else if (visaoAtual) {
         const v = VISOES.find(x => x[0] === visaoAtual);
         $('legenda-visao').innerHTML = `<b>${v[2]} Cobertura de ${v[1].toLowerCase()}</b>
           ${leg.raio === Infinity ? 'Chega pela rede a toda moradia com rua; o limite é a capacidade de cada prédio. Só as moradias e os prédios aparecem.' : `Alcance de ${leg.raio} quadras andando por terra em volta de cada prédio (o rio só pela ponte; mais a cada nível), até a capacidade dele.`}

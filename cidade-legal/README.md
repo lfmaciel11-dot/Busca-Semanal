@@ -320,6 +320,24 @@ A cidade analisa as necessidades pelo **lugar** de cada construção, não só p
 - **Visões de cobertura** usam a mesma conta: verde atendido, laranja perto mas sem vaga, vermelho moradia sem atendimento, cinza fora do alcance. Nas de rede (água, esgoto, energia e justiça), que chegam à cidade toda, só as moradias, os prédios que atendem (azul) e os prédios sem rua (cinza) são pintados; os terrenos vazios ficam sem cor.
 - Os balões "falta escola/saúde…" saem das moradias que estão de fato sem aquele atendimento; há balões de quem procura emprego e de empresa que não acha trabalhador.
 
+### Gestão legal da cidade (`gestao.js`)
+
+Botão **🏛️ Gestão** na barra do topo: índice de gestão legal (0–100), contas e mínimos constitucionais, planos obrigatórios, servidores, concessões, patrimônio e conquistas.
+
+- **APP na margem do rio** (Código Florestal, art. 4º): lote vizinho da água só aceita rua, ponte, porto, saneamento, parque, árvore e a nova **🌿 mata ciliar**. Prédios antigos na margem ficam (área consolidada), mas **alagam** nos temporais: o estrago cai com 🦺 Defesa Civil e mata ciliar (Lei 12.608/2012). Visão **🌿 Margens (APP)** no menu de visões.
+- **Licenciamento ambiental**: aterro, porto, aeroporto, indústria, estação de trem e estação de esgoto pedem LP → LI → LO (Res. CONAMA 237/1997; EIA/RIMA, CF art. 225). Construir sem licença é crime (Lei 9.605/1998, art. 60): embargo e multa.
+- **Resíduos sólidos**: cada morador gera lixo; ecoponto recicla, aterro recebe o resto, o que sobra vai para lixão (proibido, Lei 12.305/2010) e tira felicidade. Aparece no painel de Necessidades e nos balões.
+- **Desapropriação**: moradias e empresas de meses anteriores são de particulares; demolir custa a indenização prévia e justa (CF, art. 5º, XXIV; DL 3.365/1941). Obra do mês ainda se desfaz devolvendo metade.
+- **Imóvel ocioso**: às vezes um dono abandona o imóvel (sem moradores nem renda). Com Plano Diretor, a prefeitura notifica, cobra **IPTU progressivo** e pode desapropriar com títulos (CF, art. 182, §4º; Estatuto da Cidade, arts. 5º a 8º). Confiscar sem indenizar dá prejuízo na Justiça.
+- **Tombamento**: templo, teatro, museu, estação, biblioteca, prédios públicos ampliados… tombados não podem ser demolidos nem ampliados e atraem 50% mais turistas (DL 25/1937).
+- **Planos obrigatórios**: Plano Diretor e Plano de Mobilidade a partir de 250 moradores (o "20 mil habitantes" do jogo), cidade turística ou área de risco. Elaboração com audiências (2 meses) e votação na Câmara; 6 meses de atraso tiram felicidade.
+- **Servidores e concurso**: cada prédio público precisa de 2 servidores por nível; faltando gente, o serviço atende menos (até a metade). Concurso leva 2 meses (CF, art. 37, II); temporários só com concurso em andamento ou emergência (art. 37, IX), senão o Tribunal de Contas aponta.
+- **Dilemas de gestão** no balão da Prefeitura: LAI (Lei 12.527/2011), nepotismo (SV 13), propina e improbidade (Lei 8.429/1992), fracionamento de compras (Lei 14.133/2021), creche (STF Tema 548, com ordem judicial se errar), Procon, Fundeb, doação de terreno, LGPD, servidor estável, tarifa da concessionária. Erros entram na revisão espaçada.
+- **Concessões**: transporte coletivo e saneamento podem ser concedidos por licitação (outorga e metade da manutenção); metas fiscalizadas em janeiro, encampação ou caducidade (Lei 8.987/1995; Marco do Saneamento).
+- **Tribunal de Contas anual** (janeiro): caixa, 25% em educação (CF, art. 212), 15% em saúde (LC 141/2012) e contratações sem concurso.
+- **Cenários-desafio** na tela inicial: cidade endividada, bairro alagado e cidade sem saneamento, com meta e prazo.
+- **Conquistas** (17) e o indicador **⚖️ Gestão legal** no painel da cidade, que entra no índice geral, no código de entrega e no ranking da turma.
+
 ### Vida urbana (festas, moradores, jornal, turismo e bairros)
 
 Código em `vida-urbana.js` (regras e textos) e na seção "Vida urbana" de `cena3d.js` (o que aparece no 3D).

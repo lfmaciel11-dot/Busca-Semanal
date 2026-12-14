@@ -521,6 +521,11 @@ const PREDIOS = {
     nome: 'Árvore', icone: '🌳', area: 'Enfeite', cor: '#2E7D4F', cat: 'enfeite',
     custo: 15, nivel: 0, efeito: { renda: 0, manutencao: 0, pop: 0, felicidade: 1 },
   },
+  mataCiliar: {
+    nome: 'Mata ciliar', icone: '🌿', area: 'Enfeite', cor: '#2E7D32', cat: 'enfeite',
+    custo: 20, nivel: 0, efeito: { renda: 0, manutencao: 0, pop: 0, felicidade: 1 },
+    bonus: 'Vegetação nativa na margem do rio: protege a água e diminui os estragos das enchentes (Código Florestal, art. 4º). Pode ser plantada na APP.',
+  },
   canteiro: {
     nome: 'Canteiro de flores', icone: '🌷', area: 'Enfeite', cor: '#E86FB0', cat: 'enfeite',
     custo: 25, nivel: 0, efeito: { renda: 0, manutencao: 0, pop: 0, felicidade: 1 },

@@ -953,6 +953,15 @@ const Cena = (() => {
       g.add(cilindro(.12, .12, .02, '#6D4C41', 0, 0, 0, 12));
       g.userData.altura = .7;
     },
+    mataCiliar(g, n) {
+      // vegetação nativa na beira do rio: capim, arbustos e árvores de tamanhos variados
+      const capim = new THREE.Mesh(new THREE.CylinderGeometry(.46, .48, .03, 10), mat('#4E7D3A', { roughness: 1 })); capim.receiveShadow = true; g.add(capim);
+      [[-.22, -.2, 1, 0], [.2, -.24, .85, 2], [-.18, .22, .9, 1], [.22, .18, 1.05, 0], [0, 0, .75, 4]].forEach(([x, z, e, t], k) => {
+        const a = arvore((t + n + k) % 5, e * .75); a.position.set(x, 0, z); a.rotation.y = k * 1.7 + n; g.add(a);
+      });
+      for (let k = 0; k < 7; k++) g.add(malha(new THREE.IcosahedronGeometry(.05 + (k % 3) * .015, 0), FOLHAS.clara, Math.cos(k * 2.3 + n) * .34, .04, Math.sin(k * 2.3 + n) * .34));
+      g.userData.altura = .7;
+    },
     canteiro(g, n) {
       g.add(caixa(.72, .06, .72, '#9E9E9E'));
       g.add(caixa(.64, .07, .64, '#5D4037', 0, .01));
@@ -4663,6 +4672,7 @@ const Cena = (() => {
   function desenharVisao() {
     if (malhaVisao) { scene.remove(malhaVisao); malhaVisao.geometry.dispose(); malhaVisao.material.dispose(); malhaVisao = null; }
     if (!visaoAtiva) return { raio: 0, semAtendimento: 0, pessoas: 0 };
+    if (visaoAtiva === 'app') return desenharVisaoAPP();
     // a mesma conta que a felicidade usa (jogo.js): alcance de cada prédio e vagas que ainda sobram nele
     const cob = calcular().cobertura[visaoAtiva];
     const falta = {}; cob.lotes.forEach(l => { falta[l.i] = l; });
@@ -4689,6 +4699,21 @@ const Cena = (() => {
     });
     malhaVisao.renderOrder = 3; scene.add(malhaVisao);
     return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas), pintados: lotes.length };
+  }
+
+  // Margens do rio (APP, Código Florestal art. 4º): livre, com vegetação/obra permitida, ou ocupada por prédio
+  function desenharVisaoAPP() {
+    const lotes = s.mapa.map((_, i) => (typeof estadoAPP === 'function' && estadoAPP(i) ? i : -1)).filter(i => i >= 0);
+    const geo = new THREE.PlaneGeometry(.94, .94); geo.rotateX(-Math.PI / 2);
+    malhaVisao = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: .55, depthWrite: false, toneMapped: false }), lotes.length);
+    const m = new THREE.Object3D(), cores = { livre: new THREE.Color('#26A69A'), verde: new THREE.Color('#2E7D32'), ocupado: new THREE.Color('#E74C3C') };
+    let ocupados = 0;
+    lotes.forEach((i, n) => {
+      const e = estadoAPP(i); if (e === 'ocupado') ocupados++;
+      m.position.set(posX(i % LARGURA), .05, posZ(Math.floor(i / LARGURA))); m.updateMatrix(); malhaVisao.setMatrixAt(n, m.matrix); malhaVisao.setColorAt(n, cores[e]);
+    });
+    malhaVisao.renderOrder = 3; scene.add(malhaVisao);
+    return { raio: 0, semAtendimento: ocupados, pessoas: ocupados, pintados: lotes.length };
   }
 
   /* ── Miniaturas 3D de cada prédio para o menu de construção ─────────────── */
@@ -4749,7 +4774,7 @@ const Cena = (() => {
       destaque.position.set(posX(foco % LARGURA), .02, posZ(Math.floor(foco / LARGURA)));
       const l = s.mapa[foco];
       const travado = !s.bairros[bairroDe(foco).id];
-      const podeAqui = ehDispositivo(s.selecionado) ? !validarVia(s.selecionado, foco) : s.selecionado === 'ponteLocal' ? l && l.tipo === 'agua' : !l && (!exigeAcesso(s.selecionado) || temAcesso(foco));
+      const podeAqui = ehDispositivo(s.selecionado) ? !validarVia(s.selecionado, foco) : s.selecionado === 'ponteLocal' ? l && l.tipo === 'agua' : !l && !(typeof motivoBloqueio === 'function' && motivoBloqueio(foco, s.selecionado));
       destaque.material.color.set(modoDemolir ? (podeDemolir(foco) ? '#E53935' : '#FFFFFF') : travado ? '#F2B705' : s.selecionado ? (podeAqui ? (beiraRua(foco) ? '#F2B705' : '#FFFFFF') : '#E53935') : '#FFFFFF');
       destaque.material.opacity = s.selecionado || modoDemolir ? .55 : .35;
     }
