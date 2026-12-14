@@ -340,6 +340,59 @@ const custoAmpliar = l => Math.round(PREDIOS[l.tipo].custo * .8 * (l.nivel || 1)
 const VAREJO = ['mercado', 'shopping', 'banco', 'posto', 'estacionamento', 'pontoTaxi', 'micromobilidade', 'motofrete', 'encomendas', 'cartorio',
   'teatro', 'museu', 'cultura', 'trabalhoApp', 'rodoviaria', 'estadio', 'terminal', 'portal', 'telecom'];
 const clientesDoComercio = pop => 60 + pop * 2.5; // visitantes + moradores (em renda/mês que o comércio consegue faturar)
+/* ── Necessidades da cidade: quem é atendido, por qual prédio, e se há trabalho ── */
+// Alcance (em quadras) dos serviços de bairro; +1 por nível do prédio. Água, esgoto e energia chegam pela rede,
+// e o fórum/defensoria atende a comarca inteira: esses não têm limite de distância, só de capacidade.
+const ALCANCE_SERVICO = { educacao: 4, saude: 4, seguranca: 5, lazer: 4 };
+const alcanceDe = (k, l) => ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k] + ((l && l.nivel) || 1);
+const capacidadeServico = k => INFRA_BASICA[k] || 60; // pessoas por unidade (nível maior atende mais)
+// ocupação: parte das moradias que está de fato ocupada (a população real), pela felicidade
+const ocupacao = fel => Math.min(1, 0.55 + fel / 100);
+function prepararCobertura() {
+  const demanda = [];
+  s.mapa.forEach((t, i) => {
+    const p = t && PREDIOS[t.tipo];
+    if (p && p.efeito.pop > 0) demanda.push({ i, r: Math.floor(i / LARGURA), c: i % LARGURA, base: p.efeito.pop * multNivel(t) });
+  });
+  const servicos = {};
+  for (const k in SERVICOS) {
+    const fontes = [];
+    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k) fontes.push({ i, r: Math.floor(i / LARGURA), c: i % LARGURA, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) }); });
+    // quem mora mais perto de um prédio é atendido primeiro, até acabarem as vagas dele
+    const pares = [];
+    demanda.forEach((d, n) => fontes.forEach((f, m) => { const dist = Math.hypot(d.r - f.r, d.c - f.c); if (dist <= f.raio) pares.push([dist, n, m]); }));
+    pares.sort((a, b) => a[0] - b[0]);
+    servicos[k] = { fontes, pares };
+  }
+  return { demanda, servicos };
+}
+function coberturaServicos(ocup, prep = prepararCobertura()) {
+  const res = {}, gente = prep.demanda.map(d => d.base * ocup), total = gente.reduce((a, x) => a + x, 0);
+  for (const k in SERVICOS) {
+    const { fontes, pares } = prep.servicos[k], resta = fontes.map(f => f.cap), falta = gente.slice();
+    pares.forEach(([, n, m]) => { const x = Math.min(falta[n], resta[m]); falta[n] -= x; resta[m] -= x; });
+    const sem = falta.reduce((a, x) => a + x, 0);
+    res[k] = { total, sem, atendidos: total - sem, unidades: fontes.length, raio: ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k],
+      lotes: prep.demanda.map((d, n) => ({ i: d.i, gente: gente[n], falta: falta[n] })), fontes: fontes.map((f, m) => ({ i: f.i, raio: f.raio, sobra: resta[m] })) };
+  }
+  return res;
+}
+// Empregos: comércio, indústria, campo e serviços públicos abrem vagas; 4 em cada 10 moradores trabalham
+const PARTE_QUE_TRABALHA = .4;
+function vagasDoLote(t) {
+  const p = t && PREDIOS[t.tipo];
+  if (!p || ['moradia', 'enfeite', 'sinalizacao', 'acessibilidade'].includes(p.cat) || ['ruaLocal', 'ponteLocal', 'iluminacao'].includes(t.tipo)) return 0;
+  return Math.round((p.efeito.renda + p.efeito.manutencao) * .3 * multNivel(t));
+}
+// empresas que dependem de mão de obra (o varejo já depende dos clientes)
+const precisaMaoDeObra = tipo => { const p = PREDIOS[tipo]; return p && p.efeito.renda > 0 && ['economia', 'industria', 'rural'].includes(p.cat) && !VAREJO.includes(tipo); };
+function empregos(pop) {
+  const vagas = s.mapa.reduce((a, t) => a + vagasDoLote(t), 0), trabalhadores = Math.round(pop * PARTE_QUE_TRABALHA);
+  const desempregados = Math.max(0, trabalhadores - vagas), abertas = Math.max(0, vagas - trabalhadores);
+  // com vagas sobrando demais, as empresas produzem menos (até −25%)
+  const fator = vagas > 10 && vagas > trabalhadores * 1.25 ? Math.max(.75, trabalhadores * 1.25 / vagas) : 1;
+  return { vagas, trabalhadores, desempregados, abertas, taxa: trabalhadores ? desempregados / trabalhadores : 0, fator };
+}
 function potencialDoLote(i) {
   const p = PREDIOS[s.mapa[i].tipo];
   return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1);
@@ -348,6 +401,7 @@ function rendaDoLote(i) {
   const p = PREDIOS[s.mapa[i].tipo];
   let r = potencialDoLote(i) * (1 + (s.bonusRenda || 0));
   if (VAREJO.includes(s.mapa[i].tipo)) r *= s.demandaComercio === undefined ? 1 : s.demandaComercio;
+  if (precisaMaoDeObra(s.mapa[i].tipo)) r *= s.fatorMaoDeObra || 1;
   if (conta(s, 'fazenda')) r *= 1.2;
   if (naZonaIdeal(i)) r *= BONUS_ZONA;
   r *= fatorImposto(s.mapa[i].tipo);
@@ -356,7 +410,6 @@ function rendaDoLote(i) {
 
 function calcular() {
   let manut = 0, popCap = 0, felBonus = 0, felEnfeites = 0;
-  const servicos = {};
   s.mapa.forEach(t => {
     dispositivos(t).forEach(k => { manut += PREDIOS[k].efeito.manutencao; felEnfeites += PREDIOS[k].efeito.felicidade; });
     if (!t || !PREDIOS[t.tipo]) return;
@@ -364,23 +417,37 @@ function calcular() {
     const m = multNivel(t);
     manut += p.efeito.manutencao * multManut(t); popCap += p.efeito.pop * m;
     if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade; else felBonus += p.efeito.felicidade * m;
-    if (p.servico) servicos[p.servico] = (servicos[p.servico] || 0) + m; // nível maior atende mais gente
   });
-  // Serviços públicos insuficientes reduzem a felicidade (cada unidade atende ~60 pessoas)
+  // Serviços públicos: cada prédio atende quem mora no seu alcance, até a sua capacidade (~60 pessoas;
+  // água, esgoto e energia pela rede, ~150). A conta é sobre a população real (moradias ocupadas), não sobre a capacidade.
   // A falta de um serviço pesa aos poucos: quanto mais gente sem atendimento, menos felicidade (até −6)
-  const faltas = [], descoberto = {};
-  let penalServicos = 0;
-  for (const k in SERVICOS) {
-    const basica = INFRA_BASICA[k], cap = basica || 60, limiar = basica ? 60 : 30;
-    const fora = Math.max(0, popCap - (servicos[k] || 0) * cap);
-    if (popCap > limiar && fora > 0) {
-      faltas.push(k); descoberto[k] = Math.round(fora);
-      penalServicos += 6 * Math.min(1, fora / cap);
-    }
-  }
   felBonus += Math.min(12, felEnfeites); // enfeites ajudam, mas até um limite
   felBonus += humorImpostos();           // imposto alto irrita, baixo agrada
-  const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penalServicos)));
+  const prep = prepararCobertura();
+  const avaliar = felSuposta => {
+    const ocup = ocupacao(felSuposta), cobertura = coberturaServicos(ocup, prep);
+    const faltas = [], descoberto = {};
+    let penal = 0;
+    for (const k in SERVICOS) {
+      const basica = INFRA_BASICA[k], cap = capacidadeServico(k), limiar = basica ? 60 : 30;
+      const fora = cobertura[k].sem;
+      if (cobertura[k].total > limiar && fora >= 1) {
+        faltas.push(k); descoberto[k] = Math.round(fora);
+        penal += 6 * Math.min(1, fora / cap);
+      }
+    }
+    // trabalho: desemprego acima de 10% entristece a cidade (até −5); vagas sobrando fazem as empresas produzirem menos
+    const emprego = empregos(popCap * ocup);
+    if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
+    const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
+    return { ocup, cobertura, faltas, descoberto, emprego, fel };
+  };
+  // felicidade e ocupação dependem uma da outra (mais feliz → mais casas ocupadas → mais gente a atender):
+  // procura o equilíbrio por bisseção, para a conta dar sempre o mesmo resultado
+  let lo = 0, hi = 100;
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (avaliar(m).fel >= m) lo = m; else hi = m - 1; }
+  const { ocup, cobertura, faltas, descoberto, emprego } = avaliar(lo), fel = lo;
+  s.fatorMaoDeObra = emprego.fator;
   const pop = Math.round(popCap * Math.min(1, 0.55 + fel / 100));
   s.felicidade = fel; s.pop = pop;
   // o comércio fatura até onde há clientes
@@ -397,7 +464,7 @@ function calcular() {
   const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
   s.turismo = { turistas: turismo.turistas };
   const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo,
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
@@ -449,13 +516,17 @@ function renderDica(c) {
       : pe.oc ? `🚨 <b>${pe.oc === 'incendio' ? 'Incêndio' : 'Acidente'}</b> na cidade — clique no balão para agir.`
       : `❗ <b>${s.pendentes.length} cidadão(s)</b> esperando atendimento — clique no balão${p ? ` sobre ${p.icone} ${p.nome}` : ''}.`;
   } else if (c.faltas.length) {
-    h = `⚠️ Faltam serviços públicos: ${c.faltas.map(k => `${SERVICOS[k]} (${fmt(c.descoberto[k])} sem atendimento)`).join(', ')}.`;
+    h = `⚠️ Faltam serviços públicos: ${c.faltas.map(k => `${SERVICOS[k]} (${fmt(c.descoberto[k])} sem atendimento)`).join(', ')}. <button class="link" id="ver-necessidades">Ver onde</button>`;
+  } else if (c.emprego && c.pop >= 40 && c.emprego.taxa > .1) {
+    h = `💼 ${fmt(c.emprego.desempregados)} moradores procuram emprego: faltam comércio e empresas. <button class="link" id="ver-necessidades">Ver necessidades</button>`;
   } else {
     h = 'Escolha um prédio no painel e clique num terreno vazio. Depois, avance o mês!';
   }
   $('dica').innerHTML = h;
   const cs = $('cancelar-sel');
   if (cs) cs.onclick = () => { s.selecionado = null; render(); };
+  const vn = $('ver-necessidades');
+  if (vn && typeof abrirNecessidades === 'function') vn.onclick = () => { som('clique'); abrirNecessidades(); };
 }
 
 function renderMapa() {
@@ -646,7 +717,8 @@ function abrirModal(html, aoAbrir) {
   $('modal-caixa').classList.remove('entrar'); void $('modal-caixa').offsetWidth; $('modal-caixa').classList.add('entrar');
   if (aoAbrir) aoAbrir($('modal-caixa'));
   const foco = $('modal-caixa').querySelector('button');
-  if (foco) foco.focus();
+  if (foco) foco.focus({ preventScroll: true }); // a janela abre no topo, mesmo quando o 1º botão está lá embaixo
+  $('modal-caixa').scrollTop = 0;
 }
 function fecharModal() { $('modal').classList.add('oculto'); }
 
@@ -1740,6 +1812,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const topo = document.querySelector('.topo');
   new ResizeObserver(() => document.documentElement.style.setProperty('--topo-h', topo.offsetHeight + 'px')).observe(topo);
   recolherPainel(matchMedia('(max-width: 760px)').matches); // no celular a cidade começa à vista
+  $('btn-necessidades').onclick = () => abrirNecessidades();
   $('btn-painel').onclick = () => { som('clique'); recolherPainel(!$('painel').classList.contains('recolhido')); };
   const abrirCelular = abrir => {
     $('celular').classList.toggle('fechado', !abrir);
@@ -1751,20 +1824,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const VISOES = [['', 'Nenhuma', '🏙️'], ['agua', 'Água', '💧'], ['esgoto', 'Esgoto', '🚽'], ['energia', 'Energia', '⚡'], ['educacao', 'Educação', '🏫'],
       ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️']];
     let visaoAtual = '';
+    // liga uma visão (também chamada pelo painel de Necessidades); a legenda vem da mesma conta que a felicidade usa
+    window.escolherVisao = k => {
+      visaoAtual = k || '';
+      const leg = Mapa.visao(visaoAtual || null);
+      $('btn-visoes').classList.toggle('ativo', !!visaoAtual);
+      $('legenda-visao').classList.toggle('oculto', !visaoAtual);
+      document.querySelector('.app').classList.toggle('com-visao', !!visaoAtual);
+      if (visaoAtual) {
+        const v = VISOES.find(x => x[0] === visaoAtual);
+        $('legenda-visao').innerHTML = `<b>${v[2]} Cobertura de ${v[1].toLowerCase()}</b>
+          ${leg.raio === Infinity ? 'Chega a toda a cidade; o limite é a capacidade de cada prédio.' : `Alcance de ${leg.raio + 1} quadras em volta de cada prédio (mais a cada nível), até a capacidade dele.`}
+          <div class="cores"><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>perto, mas sem vaga</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span></div>
+          ${leg.pessoas ? `<small>${fmt(leg.pessoas)} pessoa(s) sem atendimento em ${leg.semAtendimento} moradia(s). <button class="link" id="leg-necessidades">Ver necessidades</button></small>` : '<small>Todas as moradias estão atendidas. 👏</small>'}`;
+        const ln = $('leg-necessidades'); if (ln) ln.onclick = () => abrirNecessidades();
+      }
+      desenharVisoes();
+    };
     const desenharVisoes = () => {
-      $('visoes').innerHTML = VISOES.map(([k, nome, ic]) => `<button class="chip ${k === visaoAtual ? 'ativo' : ''}" data-visao="${k}">${ic} ${nome}</button>`).join('');
-      $('visoes').querySelectorAll('[data-visao]').forEach(b => b.onclick = () => {
-        visaoAtual = b.dataset.visao; som('clique');
-        const leg = Mapa.visao(visaoAtual || null);
-        $('btn-visoes').classList.toggle('ativo', !!visaoAtual);
-        $('legenda-visao').classList.toggle('oculto', !visaoAtual);
-        document.querySelector('.app').classList.toggle('com-visao', !!visaoAtual);
-        if (visaoAtual) $('legenda-visao').innerHTML = `<b>${VISOES.find(v => v[0] === visaoAtual)[2]} Cobertura de ${VISOES.find(v => v[0] === visaoAtual)[1].toLowerCase()}</b>
-          Alcance de ${leg.raio} quadras a partir de cada prédio que presta o serviço.
-          <div class="cores"><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span></div>
-          ${leg.semAtendimento ? `<small>${leg.semAtendimento} moradia(s) fora do alcance.</small>` : '<small>Todas as moradias estão no alcance. 👏</small>'}`;
-        desenharVisoes();
-      });
+      $('visoes').innerHTML = VISOES.map(([k, nome, ic]) => `<button class="chip ${k === visaoAtual ? 'ativo' : ''}" data-visao="${k}">${ic} ${nome}</button>`).join('')
+        + '<button class="chip" data-necessidades="1">📋 Necessidades</button>';
+      $('visoes').querySelectorAll('[data-visao]').forEach(b => b.onclick = () => { som('clique'); escolherVisao(b.dataset.visao); });
+      $('visoes').querySelector('[data-necessidades]').onclick = () => abrirNecessidades();
     };
     desenharVisoes();
     $('btn-visoes').onclick = () => { som('clique'); $('visoes').classList.toggle('oculto'); };

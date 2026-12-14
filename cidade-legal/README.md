@@ -308,6 +308,17 @@ O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viadu
 - **Arrecadação ao longo do dia**: a cada hora do relógio da cidade (~28 s de dia, ~11 s à noite; o dia todo dura ~8 min) entra no caixa metade do saldo previsto para o mês — no mínimo 💰 120 enquanto as contas estão no azul —, além do balanço mensal. Um dia (≈ 8 min) rende cerca de doze meses de saldo, e uma casa (💰 120) sai na hora seguinte do relógio (uns 10 a 30 segundos) mesmo com o caixa zerado. Quando falta dinheiro, o aviso diz quanto falta e em quantos segundos dá para construir, e o prédio continua escolhido para clicar de novo. Se as despesas superam a receita, nada entra. O valor aparece no painel Construir (☀️ +X/h) e no Orçamento.
 - **Painel de saldo**: o Orçamento mostra cada receita, a manutenção, a parcela do empréstimo e a previsão do próximo mês.
 
+### Necessidades da cidade
+
+A cidade analisa as necessidades pelo **lugar** de cada construção, não só pela contagem:
+
+- **Alcance e capacidade dos serviços**: escola, posto de saúde e parque atendem as moradias num raio de 5 quadras (segurança, 6), +1 quadra por nível; cada unidade atende ~60 pessoas (mais nos níveis maiores). Água, esgoto e energia chegam pela rede a toda a cidade (~150/140 pessoas por unidade) e a justiça atende a comarca inteira; nesses o limite é só a capacidade. Quem mora mais perto é atendido primeiro; quem fica longe, ou perto de um prédio lotado, fica sem atendimento.
+- **População real**: a necessidade conta os moradores de fato (as moradias ocupadas, que dependem da felicidade), não a capacidade máxima das casas.
+- **Trabalho**: comércio, empresas, campo e serviços públicos abrem vagas; cerca de 4 em cada 10 moradores trabalham. Desemprego acima de 10% reduz a felicidade (CF, arts. 6º e 170, VIII); vagas sobrando demais fazem empresas, indústria e campo produzirem até 25% menos — construa moradias perto do trabalho (CF, art. 182).
+- **Painel 📋 Necessidades** (botão na barra do mapa, link na dica e nas visões): barra de cobertura de cada serviço, quantos moram longe e quantos estão perto de prédio lotado, a lei de cada um, "Ver no mapa" (liga a visão e leva a câmera à casa mais carente) e "Construir"; também trabalho, clientes do comércio, ônibus e moradias ocupadas.
+- **Visões de cobertura** usam a mesma conta: verde atendido, laranja perto mas sem vaga, vermelho moradia sem atendimento, cinza fora do alcance.
+- Os balões "falta escola/saúde…" saem das moradias que estão de fato sem aquele atendimento; há balões de quem procura emprego e de empresa que não acha trabalhador.
+
 ### Vida urbana (festas, moradores, jornal, turismo e bairros)
 
 Código em `vida-urbana.js` (regras e textos) e na seção "Vida urbana" de `cena3d.js` (o que aparece no 3D).
@@ -342,7 +353,7 @@ O estilo mistura **maquete realista** (texturas PBR, sombras, reflexos) com **mi
 - **Árvores, pessoas e carros** com formas arredondadas: copas em tufos, pinheiros em camadas, pessoas com chapéu ou bolsa e carros com rodas, faróis e lanternas. As viaturas da polícia têm faixa e sirene.
 - **Vida na cidade**: cada prédio novo passa por um canteiro de obras (tapume, andaime e guindaste girando). No outono caem folhas, na chuva as ruas ficam molhadas e refletem as luzes, e a câmera voa até o prédio do caso ou até a primeira construção de cada tipo.
 - **Placas inteligentes**: a placa aparece só no prédio sob o mouse, e o prédio ganha um contorno amarelo. O botão 🏷️ alterna para mostrar todas as placas.
-- **Visões de cobertura** (botão de camadas): água, esgoto, energia, educação, saúde, segurança, lazer e justiça. O mapa pinta de verde as moradias atendidas, de vermelho as que estão sem atendimento e de cinza o que fica fora do alcance.
+- **Visões de cobertura** (botão de camadas): água, esgoto, energia, educação, saúde, segurança, lazer e justiça. O mapa pinta de verde as moradias atendidas, de laranja as que estão perto de um prédio lotado, de vermelho as que estão sem atendimento e de cinza o que fica fora do alcance (ver *Necessidades da cidade*).
 
 ## Texturas
 

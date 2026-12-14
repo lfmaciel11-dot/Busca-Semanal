@@ -4647,24 +4647,28 @@ const Cena = (() => {
   let visaoAtiva = null, malhaVisao = null;
   function desenharVisao() {
     if (malhaVisao) { scene.remove(malhaVisao); malhaVisao.geometry.dispose(); malhaVisao = null; }
-    if (!visaoAtiva) return { raio: 0, semAtendimento: 0 };
-    const fontes = [];
-    s.mapa.forEach((l, i) => { if (l && PREDIOS[l.tipo] && PREDIOS[l.tipo].servico === visaoAtiva) fontes.push({ r: Math.floor(i / LARGURA), c: i % LARGURA, raio: 4 + (l.nivel || 1) }); });
+    if (!visaoAtiva) return { raio: 0, semAtendimento: 0, pessoas: 0 };
+    // a mesma conta que a felicidade usa (jogo.js): alcance de cada prédio e vagas que ainda sobram nele
+    const cob = calcular().cobertura[visaoAtiva];
+    const falta = {}; cob.lotes.forEach(l => { falta[l.i] = l; });
     const lotes = s.mapa.map((l, i) => (!l || PREDIOS[l.tipo]) && s.bairros[bairroDe(i).id] ? i : -1).filter(i => i >= 0);
     const geo = new THREE.PlaneGeometry(.94, .94); geo.rotateX(-Math.PI / 2);
     malhaVisao = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: .55, depthWrite: false, toneMapped: false }), lotes.length);
-    const m = new THREE.Object3D(), verde = new THREE.Color('#2ECC71'), vermelho = new THREE.Color('#E74C3C'), cinza = new THREE.Color('#95A5A6'), c = new THREE.Color();
-    let sem = 0;
+    const m = new THREE.Object3D(), verde = new THREE.Color('#2ECC71'), claro = new THREE.Color('#A3E4A0'), laranja = new THREE.Color('#F39C12'),
+      vermelho = new THREE.Color('#E74C3C'), cinza = new THREE.Color('#95A5A6'), c = new THREE.Color();
+    let sem = 0, pessoas = 0;
     lotes.forEach((i, n) => {
-      const r = Math.floor(i / LARGURA), col = i % LARGURA, l = s.mapa[i];
-      const folga = fontes.reduce((b, f) => Math.max(b, f.raio - Math.hypot(f.r - r, f.c - col)), -1);
-      const moradia = l && RESIDENCIAIS.includes(l.tipo);
-      if (folga >= 0) c.copy(verde).lerp(new THREE.Color('#A3E4A0'), Math.max(0, 1 - folga / 3));
-      else if (moradia) { c.copy(vermelho); sem++; } else c.copy(cinza);
+      const r = Math.floor(i / LARGURA), col = i % LARGURA, d = falta[i];
+      const folga = cob.fontes.reduce((b, f) => Math.max(b, f.raio - Math.hypot(Math.floor(f.i / LARGURA) - r, f.i % LARGURA - col)), -1);
+      if (d && d.gente > 0) { // moradia: atendida, perto de prédio lotado, ou longe de tudo
+        if (d.falta < .5) c.copy(verde);
+        else { sem++; pessoas += d.falta; c.copy(folga >= 0 ? laranja : vermelho); }
+      } else if (folga >= 0) c.copy(verde).lerp(claro, Math.max(0, 1 - Math.min(folga, 9) / 3));
+      else c.copy(cinza);
       m.position.set(posX(col), .05, posZ(r)); m.updateMatrix(); malhaVisao.setMatrixAt(n, m.matrix); malhaVisao.setColorAt(n, c);
     });
     malhaVisao.renderOrder = 3; scene.add(malhaVisao);
-    return { raio: 5, semAtendimento: sem };
+    return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas) };
   }
 
   /* ── Miniaturas 3D de cada prédio para o menu de construção ─────────────── */

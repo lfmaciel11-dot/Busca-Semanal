@@ -825,3 +825,14 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
 .progresso-bairro { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .progresso-bairro span { opacity: .35; filter: grayscale(1); font-size: 13px; background: var(--panel2); border-radius: 6px; padding: 1px 4px; }
 .progresso-bairro span.ok { opacity: 1; filter: none; }
+
+/* Painel "Necessidades da cidade" */
+.nec-lista { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.nec-lista li { border: 2px solid var(--border); background: var(--panel2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 5px; }
+.nec-lista small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.nec-lista small.lei { color: var(--ink); opacity: .85; }
+.nec-topo { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 800; }
+.nec-topo span:last-child { color: var(--muted); font-weight: 700; font-size: 13px; }
+.barra-nec { height: 9px; border-radius: 6px; background: rgba(127, 140, 160, .22); overflow: hidden; }
+.barra-nec i { display: block; height: 100%; border-radius: 6px; }
+.nec-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }

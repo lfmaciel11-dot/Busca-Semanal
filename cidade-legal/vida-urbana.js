@@ -50,11 +50,21 @@ function falasDosMoradores() {
   const semente = (s.dias || 0) * 4 + Math.floor((Mapa.hora ? Mapa.hora() : 9) / 6) + s.mes * 31;
   const pendentes = new Set((s.pendentes || []).map(p => p.tile));
   const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...f }); });
-  // 1) serviços faltando: quanto mais gente sem atendimento, mais balões
-  c.faltas.forEach(k => {
+  // 1) serviços faltando: os balões saem das moradias que estão de fato sem atendimento (longe do prédio ou sem vaga nele)
+  // (no máximo 4 balões de serviço, os que mais faltam primeiro, para sobrar espaço para trabalho, ônibus e impostos)
+  c.faltas.slice().sort((a, b) => (c.descoberto[b] || 0) - (c.descoberto[a] || 0)).forEach(k => {
+    if (falas.length >= 4) return;
     const [emoji, texto, lei] = FALAS_SERVICO[k];
-    por(casas, Math.min(2, Math.ceil((c.descoberto[k] || 0) / 40)), { tipo: 'servico', servico: k, emoji, texto, lei, solucao: SERVICO_PREDIO[k] });
+    const sem = c.cobertura ? c.cobertura[k].lotes.filter(x => x.falta >= 1).map(x => x.i) : [];
+    por(sem.length ? sem : casas, Math.min(2, Math.ceil((c.descoberto[k] || 0) / 40)), { tipo: 'servico', servico: k, emoji, texto, lei, solucao: SERVICO_PREDIO[k] });
   });
+  // 1b) trabalho: desemprego nas casas; vaga sobrando na empresa que não acha gente
+  const e = c.emprego;
+  if (e && c.pop >= 40 && e.taxa > .1)
+    por(casas, 1, { tipo: 'emprego', emoji: '💼', texto: 'Estou procurando emprego e não acho vaga aqui na cidade!', lei: 'O trabalho é direito social (CF, art. 6º), e a busca do pleno emprego é princípio da ordem econômica (CF, art. 170, VIII).', solucao: nivelAtual() >= 1 ? 'fabrica' : 'mercado' });
+  if (e && e.fator < 1)
+    por(s.mapa.map((t, i) => (t && precisaMaoDeObra(t.tipo) ? i : -1)).filter(i => i >= 0), 1,
+      { tipo: 'maoDeObra', emoji: '📋', texto: 'Tenho vaga aberta e não encontro quem trabalhe aqui!', lei: 'A cidade cumpre sua função social quando une moradia e trabalho (CF, art. 182; Estatuto da Cidade, art. 2º, I). Mais moradias trazem trabalhadores.', solucao: 'casa' });
   // 2) ônibus
   if ((s.pop || 0) >= 60 && !conta(s, 'pontoOnibus') && !conta(s, 'terminal'))
     por(casas, 1, { tipo: 'onibus', emoji: '🚌', texto: 'Não passa ônibus aqui, gasto tudo com transporte!', lei: 'O transporte é direito social (CF, art. 6º, incluído pela EC 90/2015), e o transporte coletivo local é serviço público essencial do município (CF, art. 30, V).', solucao: 'pontoOnibus' });
@@ -96,6 +106,104 @@ function abrirFala(f) {
       s.selecionado = f.solucao; render();
       toast(`🏗️ Escolha um terreno vazio para ${p.icone} ${p.nome}.`);
     };
+  });
+}
+
+/* ── Painel "Necessidades da cidade" ─────────────────────────────────────── */
+// Junta num lugar só: cobertura de cada serviço (por alcance e vagas), trabalho, comércio, transporte e moradia
+const corNecessidade = pct => pct >= .95 ? '#2ECC71' : pct >= .7 ? '#F2B705' : '#E74C3C';
+const barraNecessidade = pct => `<div class="barra-nec"><i style="width:${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%;background:${corNecessidade(pct)}"></i></div>`;
+function diagnosticoServico(x) {
+  // quem está sem atendimento: longe de qualquer prédio, ou perto de prédio já lotado
+  let longe = 0, lotado = 0;
+  x.lotes.forEach(l => {
+    if (l.falta < .5) return;
+    const r = Math.floor(l.i / LARGURA), c = l.i % LARGURA;
+    const perto = x.fontes.some(f => Math.hypot(Math.floor(f.i / LARGURA) - r, f.i % LARGURA - c) <= f.raio);
+    if (perto) lotado += l.falta; else longe += l.falta;
+  });
+  return { longe: Math.round(longe), lotado: Math.round(lotado) };
+}
+function construirSolucao(tipo, servico, lote) {
+  const p = PREDIOS[tipo]; if (!p) return;
+  fecharModal();
+  if (p.nivel > nivelAtual()) return toast(`🔒 ${p.icone} ${p.nome} libera no título ${NIVEIS[p.nivel].titulo}.`);
+  if (servico && typeof escolherVisao === 'function') escolherVisao(servico);
+  if (lote >= 0 && Mapa.focar) Mapa.focar(lote, false, 9);
+  if (p.aula && !s.licencas[tipo]) return abrirAula(tipo, true);
+  s.selecionado = tipo; render();
+  toast(`🏗️ Escolha um terreno vazio perto das casas em vermelho para ${p.icone} ${p.nome}.`);
+}
+function abrirNecessidades() {
+  som('clique');
+  const c = calcular(), cob = c.cobertura, e = c.emprego, piores = {};
+  // o que mais falta aparece primeiro
+  const ordem = Object.keys(SERVICOS).sort((a, b) => cob[b].sem - cob[a].sem);
+  const linhas = ordem.map(k => {
+    const x = cob[k], pct = x.total >= 1 ? x.atendidos / x.total : 1, sol = PREDIOS[SERVICO_PREDIO[k]];
+    const pior = x.lotes.filter(l => l.falta >= 1).sort((a, b) => b.falta - a.falta)[0];
+    piores[k] = pior ? pior.i : -1;
+    const alcance = x.raio === Infinity ? (['agua', 'esgoto', 'energia'].includes(k) ? 'chega pela rede a toda a cidade' : 'atende a cidade toda (comarca)')
+      : `alcance de ${x.raio + 1} quadras (mais a cada nível)`;
+    const d = diagnosticoServico(x);
+    const situacao = x.total < 1 ? 'Ainda não há moradores.'
+      : !x.unidades ? `<b>Nenhum prédio</b>: ${fmt(Math.round(x.sem))} pessoas sem atendimento.`
+      : x.sem < 1 ? 'Todos atendidos. 👏'
+      : [d.longe ? `<b>${fmt(d.longe)}</b> moram longe de qualquer prédio` : '', d.lotado ? `<b>${fmt(d.lotado)}</b> estão perto, mas o prédio lotou (amplie ou construa outro)` : ''].filter(Boolean).join('; ') + '.';
+    return `<li>
+      <div class="nec-topo"><span>${SERVICOS[k]}</span><span>${x.total >= 1 ? `${fmt(Math.round(x.atendidos))} de ${fmt(Math.round(x.total))} (${Math.round(pct * 100)}%)` : '—'}</span></div>
+      ${barraNecessidade(pct)}
+      <small>${x.unidades} prédio(s) · ${alcance} · ${capacidadeServico(k)} pessoas por unidade</small>
+      <small>${situacao}</small>
+      ${x.sem >= 1 ? `<small class="lei">⚖️ ${FALAS_SERVICO[k][2]}</small>
+      <div class="nec-acoes"><button class="chip" data-ver="${k}">👁️ Ver no mapa</button>${sol ? `<button class="chip" data-construir="${SERVICO_PREDIO[k]}" data-servico="${k}">🏗️ ${sol.icone} ${sol.nome}</button>` : ''}</div>` : ''}
+    </li>`;
+  }).join('');
+  // trabalho
+  const pctTrab = e.trabalhadores ? Math.min(1, e.vagas / e.trabalhadores) : 1;
+  const solTrab = nivelAtual() >= 1 ? 'fabrica' : 'mercado';
+  const trabalho = `<li>
+      <div class="nec-topo"><span>💼 Trabalho</span><span>${fmt(e.vagas)} vagas · ${fmt(e.trabalhadores)} trabalhadores</span></div>
+      ${barraNecessidade(e.fator < 1 ? e.fator : pctTrab)}
+      <small>Cerca de 4 em cada 10 moradores trabalham; comércio, empresas, campo e serviços públicos abrem vagas.</small>
+      <small>${e.desempregados && e.taxa > .1 ? `<b>${fmt(e.desempregados)}</b> moradores sem emprego (${Math.round(e.taxa * 100)}%): construa comércio ou empresas.`
+        : e.fator < 1 ? `<b>${fmt(e.abertas)}</b> vagas sem trabalhador: as empresas produzem ${Math.round((1 - e.fator) * 100)}% menos. Construa moradias.`
+        : 'Trabalho e moradia equilibrados. 👏'}</small>
+      ${e.taxa > .1 || e.fator < 1 ? `<small class="lei">⚖️ ${e.fator < 1 ? 'A cidade cumpre sua função social quando une moradia e trabalho (CF, art. 182; Estatuto da Cidade, art. 2º, I).' : 'O trabalho é direito social (CF, art. 6º), e a busca do pleno emprego é princípio da ordem econômica (CF, art. 170, VIII).'}</small>
+      <div class="nec-acoes"><button class="chip" data-construir="${e.fator < 1 ? 'casa' : solTrab}">🏗️ ${PREDIOS[e.fator < 1 ? 'casa' : solTrab].icone} ${PREDIOS[e.fator < 1 ? 'casa' : solTrab].nome}</button></div>` : ''}
+    </li>`;
+  const comercio = `<li>
+      <div class="nec-topo"><span>🛒 Clientes do comércio</span><span>${Math.round(c.demanda * 100)}%</span></div>
+      ${barraNecessidade(c.demanda)}
+      <small>${c.demanda < .95 ? 'Há lojas demais para poucos moradores: cada loja fatura menos. Construa moradias antes de abrir mais comércio.' : 'O comércio tem clientes para todos. 👏'}</small>
+    </li>`;
+  const onibus = conta(s, 'pontoOnibus') + conta(s, 'terminal') + conta(s, 'pontoAcessivel');
+  const transporte = `<li>
+      <div class="nec-topo"><span>🚌 Transporte coletivo</span><span>${onibus} ponto(s)</span></div>
+      ${barraNecessidade(c.pop < 60 || onibus ? 1 : 0)}
+      <small>${c.pop < 60 ? 'Com mais de 60 moradores a cidade vai precisar de ônibus.' : onibus ? 'A cidade tem transporte coletivo. 👏' : 'Os moradores pedem ônibus (CF, art. 6º e art. 30, V).'}</small>
+      ${c.pop >= 60 && !onibus ? `<div class="nec-acoes"><button class="chip" data-construir="pontoOnibus">🏗️ ${PREDIOS.pontoOnibus.icone} ${PREDIOS.pontoOnibus.nome}</button></div>` : ''}
+    </li>`;
+  const moradia = `<li>
+      <div class="nec-topo"><span>🏠 Moradias ocupadas</span><span>${Math.round(c.ocup * 100)}%</span></div>
+      ${barraNecessidade(c.ocup)}
+      <small>População real: ${fmt(c.pop)} moradores. Quanto mais felizes, mais casas ficam ocupadas.</small>
+    </li>`;
+  abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">📋</span>
+      <div><small>${esc(s.nome)} · ${nomeMes(s.mes)}</small><h2>Necessidades da cidade</h2></div></div>
+    <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
+      return n ? `<b>${n} necessidade(s) em aberto.</b> ` : '<b>Nenhuma necessidade em aberto. 👏</b> '; })()}Cada prédio de serviço atende as moradias dentro do seu alcance, até a sua capacidade. Quem fica de fora reclama — e a felicidade cai.</p>
+    <ul class="nec-lista">${linhas}${trabalho}${comercio}${transporte}${moradia}</ul>
+    <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
+    cx.querySelector('#m-fechar').onclick = fecharModal;
+    cx.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => {
+      const k = b.dataset.ver; fecharModal();
+      if (typeof escolherVisao === 'function') escolherVisao(k);
+      if (piores[k] >= 0 && Mapa.focar) Mapa.focar(piores[k], false, 9);
+    });
+    cx.querySelectorAll('[data-construir]').forEach(b => b.onclick = () => {
+      const k = b.dataset.servico; construirSolucao(b.dataset.construir, k, k ? piores[k] : -1);
+    });
   });
 }
 
