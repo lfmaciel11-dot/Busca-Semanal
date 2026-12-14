@@ -94,5 +94,23 @@ rodar('Necessidades da cidade', async nav => {
   verificar(/Acesso por rua/.test(painel2) && /6\.766/.test(painel2), 'o painel mostra o prédio isolado e a Lei 6.766/1979');
   verificar(ac.rio === null || ac.rio > 3, `a distância por terra contorna o rio pela ponte (margens a ${ac.rio} passos)`);
 
+  // ponte local num rio de 2 lotes: os dois pedaços seguem a direção da rua (nenhum fica atravessado)
+  const pontes = await pag.evaluate(() => {
+    const T = j => s.mapa[j] && s.mapa[j].tipo, out = [];
+    for (let i = LARGURA * 2; i < LARGURA * (ALTURA - 3) && out.length < 1; i++)
+      if (T(i) === 'agua' && T(i + LARGURA) === 'agua' && !s.mapa[i - LARGURA] && T(i - 1) === 'agua' && T(i + 1) === 'agua') {
+        s.mapa[i - LARGURA] = { tipo: 'ruaLocal', nivel: 1 }; s.mapa[i] = { tipo: 'ponteLocal', nivel: 1 }; s.mapa[i + LARGURA] = { tipo: 'ponteLocal', nivel: 1 };
+        out.push(Mapa.orientacaoPonte(i), Mapa.orientacaoPonte(i + LARGURA));
+      }
+    for (let i = LARGURA; i < LARGURA * (ALTURA - 1) && out.length < 4; i++) {
+      const c = i % LARGURA; if (c < 1 || c > LARGURA - 3) continue;
+      if (T(i) === 'agua' && T(i + 1) === 'agua' && !s.mapa[i - 1] && T(i - LARGURA) === 'agua' && T(i + LARGURA) === 'agua') {
+        s.mapa[i - 1] = { tipo: 'ruaLocal', nivel: 1 }; s.mapa[i] = { tipo: 'ponteLocal', nivel: 1 }; s.mapa[i + 1] = { tipo: 'ponteLocal', nivel: 1 };
+        out.push(Mapa.orientacaoPonte(i), Mapa.orientacaoPonte(i + 1));
+      }
+    }
+    return out.join('');
+  });
+  verificar(pontes === 'vvhh', `ponte de 2 lotes segue a rua nos dois pedaços (${pontes})`);
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });

@@ -9334,12 +9334,27 @@ const Cena = (() => {
 
   /* ── Infraestrutura, saneamento e enfeites com água ─────────────────────── */
   const matAguaLimpa = () => mat('#3FA7DE', { roughness: .08, metalness: .15 });
-  function orientacaoPonte(i) {
-    const r = Math.floor(i / LARGURA), c = i % LARGURA;
-    const agua = j => j >= 0 && j < LARGURA * ALTURA && s.mapa[j] && ['agua', 'ponte', 'ponteLocal'].includes(s.mapa[j].tipo);
-    const v = (r > 0 && agua(i - LARGURA)) || (r < ALTURA - 1 && agua(i + LARGURA));
-    const h = (c > 0 && agua(i - 1)) || (c < LARGURA - 1 && agua(i + 1));
-    return v && !h ? 'h' : h && !v ? 'v' : orientacaoRua(i) === 'v' ? 'v' : 'h'; // a ponte atravessa a água
+  // 'h' = a pista corre no sentido leste-oeste; 'v' = norte-sul
+  function orientacaoPonte(i, visto = new Set()) {
+    const r = Math.floor(i / LARGURA), c = i % LARGURA, dentro = j => j >= 0 && j < LARGURA * ALTURA;
+    const tipo = j => dentro(j) && s.mapa[j] ? s.mapa[j].tipo : null;
+    const N = r > 0 ? i - LARGURA : -1, S = r < ALTURA - 1 ? i + LARGURA : -1, O = c > 0 ? i - 1 : -1, L = c < LARGURA - 1 ? i + 1 : -1;
+    // 1) a ponte segue a rua que chega nela (rua, avenida ou outra ponte)
+    const via = j => ['rua', 'ponte', 'ruaLocal'].includes(tipo(j));
+    const rv = via(N) || via(S), rh = via(O) || via(L);
+    if (rv && !rh) return 'v';
+    if (rh && !rv) return 'h';
+    // 2) emendada em outra ponte local: segue a mesma direção dela (rio de 2 ou mais lotes de largura)
+    visto.add(i);
+    const ponte = j => tipo(j) === 'ponteLocal' && !visto.has(j);
+    const pv = [N, S].filter(ponte), ph = [O, L].filter(ponte);
+    if (pv.length && !ph.length) return 'v';
+    if (ph.length && !pv.length) return 'h';
+    for (const j of [...pv, ...ph]) { const o = orientacaoPonte(j, visto); if ((o === 'v' && pv.includes(j)) || (o === 'h' && ph.includes(j))) return o; }
+    // 3) sem rua por perto: atravessa a água
+    const agua = j => tipo(j) === 'agua';
+    const av = agua(N) || agua(S), ah = agua(O) || agua(L);
+    return av && !ah ? 'h' : ah && !av ? 'v' : 'h';
   }
   Object.assign(MODELOS, {
     estacaoAgua(g) {
@@ -13480,6 +13495,7 @@ const Cena = (() => {
     },
     pedestres: () => pessoas.map(k => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.sin(r), fz: Math.cos(r) }; }),
     // trânsito no cruzamento central: quem anda nas calçadas (e se está esperando) e onde estão os carros
+    orientacaoPonte: i => orientacaoPonte(i),
     transito: () => ({ cx: posX(COLUNA_RUA), cz: posZ(LINHA_RUA), pessoas: pedestresAndando().map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal, p: k.p, espera: !!k.espera })),
       carros: carros.concat(carrosLocais.filter(c => c.av).map(c => c.av)).map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal })) }),
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
