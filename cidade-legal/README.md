@@ -317,7 +317,7 @@ A cidade analisa as necessidades pelo **lugar** de cada construção, não só p
 - **População real**: a necessidade conta os moradores de fato (as moradias ocupadas, que dependem da felicidade), não a capacidade máxima das casas.
 - **Trabalho**: comércio, empresas, campo e serviços públicos abrem vagas; cerca de 4 em cada 10 moradores trabalham. Desemprego acima de 10% reduz a felicidade (CF, arts. 6º e 170, VIII); vagas sobrando demais fazem empresas, indústria e campo produzirem até 25% menos — construa moradias perto do trabalho (CF, art. 182).
 - **Painel 📋 Necessidades** (botão na barra do mapa, link na dica e nas visões): barra de cobertura de cada serviço, quantos moram longe e quantos estão perto de prédio lotado, a lei de cada um, "Ver no mapa" (liga a visão e leva a câmera à casa mais carente) e "Construir"; também trabalho, clientes do comércio, ônibus e moradias ocupadas.
-- **Visões de cobertura** usam a mesma conta: verde atendido, laranja perto mas sem vaga, vermelho moradia sem atendimento, cinza fora do alcance.
+- **Visões de cobertura** usam a mesma conta: verde atendido, laranja perto mas sem vaga, vermelho moradia sem atendimento, cinza fora do alcance. Nas de rede (água, esgoto, energia e justiça), que chegam à cidade toda, só as moradias, os prédios que atendem (azul) e os prédios sem rua (cinza) são pintados; os terrenos vazios ficam sem cor.
 - Os balões "falta escola/saúde…" saem das moradias que estão de fato sem aquele atendimento; há balões de quem procura emprego e de empresa que não acha trabalhador.
 
 ### Vida urbana (festas, moradores, jornal, turismo e bairros)

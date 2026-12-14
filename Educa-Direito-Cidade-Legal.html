@@ -12883,21 +12883,26 @@ const Cena = (() => {
   /* ── Visões de cobertura: alcance de cada serviço em volta dos prédios ──── */
   let visaoAtiva = null, malhaVisao = null;
   function desenharVisao() {
-    if (malhaVisao) { scene.remove(malhaVisao); malhaVisao.geometry.dispose(); malhaVisao = null; }
+    if (malhaVisao) { scene.remove(malhaVisao); malhaVisao.geometry.dispose(); malhaVisao.material.dispose(); malhaVisao = null; }
     if (!visaoAtiva) return { raio: 0, semAtendimento: 0, pessoas: 0 };
     // a mesma conta que a felicidade usa (jogo.js): alcance de cada prédio e vagas que ainda sobram nele
     const cob = calcular().cobertura[visaoAtiva];
     const falta = {}; cob.lotes.forEach(l => { falta[l.i] = l; });
-    const lotes = s.mapa.map((l, i) => (!l || PREDIOS[l.tipo]) && s.bairros[bairroDe(i).id] ? i : -1).filter(i => i >= 0);
+    // água, esgoto, energia e justiça chegam pela rede à cidade toda: pintar cada terreno vazio de verde não diz nada
+    // (e escondia o mapa). Nesses, só as moradias, os prédios que atendem e os prédios sem rua aparecem.
+    const rede = cob.raio === Infinity, fonte = new Set(cob.fontes.map(f => f.i)), isolado = new Set(lotesSemAcesso());
+    const lotes = s.mapa.map((l, i) => (!l || PREDIOS[l.tipo]) && s.bairros[bairroDe(i).id] && (!rede || falta[i] || fonte.has(i) || isolado.has(i)) ? i : -1).filter(i => i >= 0);
     const geo = new THREE.PlaneGeometry(.94, .94); geo.rotateX(-Math.PI / 2);
     malhaVisao = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: .55, depthWrite: false, toneMapped: false }), lotes.length);
     const m = new THREE.Object3D(), verde = new THREE.Color('#2ECC71'), claro = new THREE.Color('#A3E4A0'), laranja = new THREE.Color('#F39C12'),
-      vermelho = new THREE.Color('#E74C3C'), cinza = new THREE.Color('#95A5A6'), c = new THREE.Color();
+      vermelho = new THREE.Color('#E74C3C'), cinza = new THREE.Color('#95A5A6'), azul = new THREE.Color('#3A80F0'), c = new THREE.Color();
     let sem = 0, pessoas = 0;
     lotes.forEach((i, n) => {
       const r = Math.floor(i / LARGURA), col = i % LARGURA, d = falta[i];
       const folga = cob.fontes.reduce((b, f) => Math.max(b, folgaAte(f, i)), -1); // alcance medido andando por terra
-      if (d && d.gente > 0) { // moradia: atendida, perto de prédio lotado, ou longe de tudo
+      if (rede && fonte.has(i)) c.copy(azul);       // usina, estação, fórum: de onde sai o atendimento
+      else if (isolado.has(i)) c.copy(cinza);       // sem rua até ele: a rede não chega
+      else if (d && d.gente > 0) { // moradia: atendida, perto de prédio lotado, ou longe de tudo
         if (d.falta < .5) c.copy(verde);
         else { sem++; pessoas += d.falta; c.copy(folga >= 0 ? laranja : vermelho); }
       } else if (folga >= 0) c.copy(verde).lerp(claro, Math.max(0, 1 - Math.min(folga, 9) / 3));
@@ -12905,7 +12910,7 @@ const Cena = (() => {
       m.position.set(posX(col), .05, posZ(r)); m.updateMatrix(); malhaVisao.setMatrixAt(n, m.matrix); malhaVisao.setColorAt(n, c);
     });
     malhaVisao.renderOrder = 3; scene.add(malhaVisao);
-    return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas) };
+    return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas), pintados: lotes.length };
   }
 
   /* ── Miniaturas 3D de cada prédio para o menu de construção ─────────────── */
@@ -15421,8 +15426,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (visaoAtual) {
         const v = VISOES.find(x => x[0] === visaoAtual);
         $('legenda-visao').innerHTML = `<b>${v[2]} Cobertura de ${v[1].toLowerCase()}</b>
-          ${leg.raio === Infinity ? 'Chega a toda a cidade; o limite é a capacidade de cada prédio.' : `Alcance de ${leg.raio + 1} quadras em volta de cada prédio (mais a cada nível), até a capacidade dele.`}
-          <div class="cores"><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>perto, mas sem vaga</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span></div>
+          ${leg.raio === Infinity ? 'Chega pela rede a toda moradia com rua; o limite é a capacidade de cada prédio. Só as moradias e os prédios aparecem.' : `Alcance de ${leg.raio} quadras andando por terra em volta de cada prédio (o rio só pela ponte; mais a cada nível), até a capacidade dele.`}
+          <div class="cores">${leg.raio === Infinity
+            ? '<span><i style="background:#3A80F0"></i>prédio que atende</span><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>falta capacidade</span><span><i style="background:#E74C3C"></i>sem atendimento</span><span><i style="background:#95A5A6"></i>sem rua até ele</span>'
+            : '<span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>perto, mas sem vaga</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span>'}</div>
           ${leg.pessoas ? `<small>${fmt(leg.pessoas)} pessoa(s) sem atendimento em ${leg.semAtendimento} moradia(s). <button class="link" id="leg-necessidades">Ver necessidades</button></small>` : '<small>Todas as moradias estão atendidas. 👏</small>'}`;
         const ln = $('leg-necessidades'); if (ln) ln.onclick = () => abrirNecessidades();
       }

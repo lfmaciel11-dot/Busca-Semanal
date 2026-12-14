@@ -1874,8 +1874,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (visaoAtual) {
         const v = VISOES.find(x => x[0] === visaoAtual);
         $('legenda-visao').innerHTML = `<b>${v[2]} Cobertura de ${v[1].toLowerCase()}</b>
-          ${leg.raio === Infinity ? 'Chega a toda a cidade; o limite é a capacidade de cada prédio.' : `Alcance de ${leg.raio + 1} quadras em volta de cada prédio (mais a cada nível), até a capacidade dele.`}
-          <div class="cores"><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>perto, mas sem vaga</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span></div>
+          ${leg.raio === Infinity ? 'Chega pela rede a toda moradia com rua; o limite é a capacidade de cada prédio. Só as moradias e os prédios aparecem.' : `Alcance de ${leg.raio} quadras andando por terra em volta de cada prédio (o rio só pela ponte; mais a cada nível), até a capacidade dele.`}
+          <div class="cores">${leg.raio === Infinity
+            ? '<span><i style="background:#3A80F0"></i>prédio que atende</span><span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>falta capacidade</span><span><i style="background:#E74C3C"></i>sem atendimento</span><span><i style="background:#95A5A6"></i>sem rua até ele</span>'
+            : '<span><i style="background:#2ECC71"></i>atendido</span><span><i style="background:#F39C12"></i>perto, mas sem vaga</span><span><i style="background:#E74C3C"></i>moradia sem atendimento</span><span><i style="background:#95A5A6"></i>fora do alcance</span>'}</div>
           ${leg.pessoas ? `<small>${fmt(leg.pessoas)} pessoa(s) sem atendimento em ${leg.semAtendimento} moradia(s). <button class="link" id="leg-necessidades">Ver necessidades</button></small>` : '<small>Todas as moradias estão atendidas. 👏</small>'}`;
         const ln = $('leg-necessidades'); if (ln) ln.onclick = () => abrirNecessidades();
       }

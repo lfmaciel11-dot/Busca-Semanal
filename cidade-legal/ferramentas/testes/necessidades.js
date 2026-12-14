@@ -112,5 +112,14 @@ rodar('Necessidades da cidade', async nav => {
     return out.join('');
   });
   verificar(pontes === 'vvhh', `ponte de 2 lotes segue a rua nos dois pedaços (${pontes})`);
+  // visão de energia (rede): não pinta a cidade inteira de verde, só moradias e prédios
+  const rede = await pag.evaluate(() => {
+    const ac = mapaDeAcesso(), i = s.mapa.findIndex((t, k) => !t && temAcesso(k, ac));
+    s.mapa[i] = { tipo: 'usina', nivel: 1 };
+    const pint = Mapa.visao('energia').pintados, vazios = s.mapa.filter(t => !t).length, alvo = s.mapa.filter(t => t && (RESIDENCIAIS.includes(t.tipo) || t.tipo === 'usina')).length;
+    Mapa.visao(null);
+    return { pint, vazios, alvo };
+  });
+  verificar(rede.pint <= rede.alvo + 5 && rede.pint < rede.vazios / 4, `visão de energia pinta só moradias e usinas (${rede.pint} lotes; ${rede.vazios} terrenos vazios ficam sem cor)`);
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });
