@@ -63,7 +63,7 @@ rodar('Vida urbana', async nav => {
   // trânsito: no cruzamento central nenhum carro passa por cima de quem está atravessando na faixa
   await pag.evaluate(() => { s.pop = 300; Mapa.definirHora(10); render(); });
   let atravessando = 0, perto = 0;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 160 && atravessando < 15; k++) { // amostra até ver gente atravessando (com poucos quadros por segundo demora)
     const t = await pag.evaluate(() => { s.pop = 300; return Mapa.transito(); });
     t.pessoas.forEach(p => {
       if (Math.abs(p.h ? p.x - t.cx : p.z - t.cz) >= .5) return;

@@ -278,7 +278,7 @@ A aba **♿ Acessibilidade** traz itens que podem ficar no mesmo trecho que a si
 | Item | Onde pode | O que ensina |
 |---|---|---|
 | 🚲 Ciclofaixa | Trecho reto, fora da ponte; não junto de vagas | Bicicleta como veículo (CTB, arts. 58 e 59), 1,5 m na ultrapassagem (art. 201) |
-| ♿ Rampa de acessibilidade | Qualquer trecho de rua fora da ponte (o ideal é junto de uma travessia; com faixa de pedestres no trecho, a rampa fica na ponta da faixa) | Acessibilidade como direito (Lei 13.146/2015, art. 53; Lei 10.098/2000; Decreto 5.296/2004, art. 15) |
+| ♿ Rampa de acessibilidade | Qualquer trecho de rua fora da ponte (o ideal é junto de uma travessia; com faixa de pedestres no trecho, a rampa fica na ponta da faixa; na avenida onde chega uma rua local, fica dos dois lados da boca da rua) | Acessibilidade como direito (Lei 13.146/2015, art. 53; Lei 10.098/2000; Decreto 5.296/2004, art. 15) |
 | 🦯 Piso tátil | Trecho reto | Piso direcional e de alerta, rotas acessíveis (Estatuto da Cidade, art. 41, §3º), cão-guia (Lei 11.126/2005) |
 | 🔊 Semáforo sonoro | Cruzamento com semáforo | Lei 10.098/2000, art. 9º |
 
