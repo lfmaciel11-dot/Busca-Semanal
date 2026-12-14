@@ -8226,6 +8226,7 @@ const Cena = (() => {
   let hora = 9, lapso = null, estacaoAtual = '', bairrosDesenhados = '', voo = null;
   const pessoas = [], zonas = {};
   const predios = {};      // lote → THREE.Group
+  const postesLocais = []; // postes de luz das ruas locais (saem da ponta da faixa de pedestres)
   const tiposNoLote = {};  // lote → tipo desenhado (para detectar mudanças)
   const vias = {}, viasNoLote = {}; // dispositivos de trânsito sobre as ruas
   const emendas = {}, emendasNoLote = {}; // abertura da calçada da avenida onde chega uma rua local
@@ -9266,7 +9267,8 @@ const Cena = (() => {
         });
         else if (i >= 0 && (Math.floor(i / LARGURA) + i % LARGURA) % 2 === 0) { // poste em lotes alternados da rua reta
           const lado = Math.floor(i / LARGURA) % 2 ? 1 : -1, emX = con.includes(1); // rua leste-oeste: poste na borda norte/sul
-          g.add(montarPoste(emX ? 0 : .47 * lado, emX ? .47 * lado : 0, emX ? 0 : -lado, emX ? -lado : 0, .85));
+          const pl = montarPoste(emX ? 0 : .47 * lado, emX ? .47 * lado : 0, emX ? 0 : -lado, emX ? -lado : 0, .85);
+          pl.userData.local = { lado, emX, i }; postesLocais.push(pl); g.add(pl); // ajustarPostesAvenida o tira da ponta da faixa
         }
       }
       if (i >= 0) { const av = lotesAvenida(); con.forEach(d => {
@@ -9939,7 +9941,8 @@ const Cena = (() => {
     const g = new THREE.Group(), metal = mat('#2F3740', { metalness: .45, roughness: .5 }), preto = mat('#16181B', { roughness: .6 });
     const cabeca = (eixo, x, z, rot) => {
       // braço: do poste da esquina até sobre a faixa de quem chega
-      const bx = eixo === 'v' ? -Math.sign(x) * .2 : 0, bz = eixo === 'h' ? -Math.sign(z) * .2 : 0;
+      // o poste fica na quina de fora (além da calçada), para não ficar na frente das rampas de acessibilidade
+      const bx = eixo === 'v' ? -Math.sign(x) * .29 : 0, bz = eixo === 'h' ? -Math.sign(z) * .29 : 0;
       g.add(cilindro(.013, .016, .58, metal, x, 0, z, 8));
       g.add(cilindro(.022, .026, .03, '#6B7178', x, 0, z, 8));
       const braco = caixa(Math.abs(bx) + .01, .012, Math.abs(bz) + .01, metal, x + bx / 2, .56, z + bz / 2); g.add(braco);
@@ -9955,8 +9958,9 @@ const Cena = (() => {
       });
       c.position.set(x + bx, .45, z + bz); c.rotation.y = rot; g.add(c);
     };
-    cabeca('h', -.46, .46, -Math.PI / 2); cabeca('h', .46, -.46, Math.PI / 2);
-    cabeca('v', .46, .46, 0); cabeca('v', -.46, -.46, Math.PI);
+    const Q = .55; // quina externa do cruzamento
+    cabeca('h', -Q, Q, -Math.PI / 2); cabeca('h', Q, -Q, Math.PI / 2);
+    cabeca('v', Q, Q, 0); cabeca('v', -Q, -Q, Math.PI);
     g.position.set(posX(i % LARGURA), 0, posZ(Math.floor(i / LARGURA)));
     return g;
   }
@@ -10303,6 +10307,7 @@ const Cena = (() => {
     const vias = viasNasAvenidas(), agora = relogio();
     const cruzRot = s.mapa[LINHA_RUA * LARGURA + COLUNA_RUA].via === 'rotatoria';
     const CRUZ = LINHA_RUA * LARGURA + COLUNA_RUA, centroDe = o => trajetoAvenida(o.horizontal ? 'h' : 'v').tileS[CRUZ];
+    const pedCruz = { h: naTravessiaCentral('h'), v: naTravessiaCentral('v') };
     // carros que vieram das ruas locais andam junto com os da avenida
     const frota = carros.concat(carrosLocais.filter(c => c.av && !c.manobra).map(c => c.av));
     frota.forEach(k => {
@@ -10331,9 +10336,10 @@ const Cena = (() => {
         const naRotatoria = frota.some(o => o.horizontal !== k.horizontal && Math.abs(o.p - centroDe(o)) < .5);
         if (naRotatoria && ate >= 0 && ate < .3) passo = 0;
       } else if (sinal[eixo] !== 'verde' && ate >= 0 && ate < .3 && !emerg) passo = 0; // socorro com sirene tem livre passagem (CTB, art. 29, VII)
+      if (pedCruz[eixo] && ate >= 0 && ate < .3) passo = 0; // pedestre na faixa do cruzamento: todos esperam ele passar (CTB, art. 70)
       // perto do radar todos reduzem; na faixa de pedestres, param enquanto alguém atravessa
       if (vias[eixo].radar.some(r => Math.abs(r - k.p) < 1.6)) passo *= .55;
-      vias[eixo].faixa.forEach(f => { const a = ((f.s - k.sentido * .55) - k.p) * k.sentido; if (a >= 0 && a < .3 && travessia(f.i, agora) >= 0) passo = 0; });
+      vias[eixo].faixa.forEach(f => { const a = ((f.s - k.sentido * .55) - k.p) * k.sentido; if (a >= 0 && a < .3 && faixaReservada(f.i, agora)) passo = 0; });
       vias[eixo].semPed.forEach(f => { const a = ((f.s - k.sentido * .55) - k.p) * k.sentido; if (a >= 0 && a < .3 && faseSemPed(f.i, agora).carros !== 'verde') passo = 0; });
       // faixa da direita para os lentos; na faixa exclusiva, só ônibus
       let alvo = LENTOS.includes(k.tipo) ? 1 : (k.faixa || 0);
@@ -10373,13 +10379,13 @@ const Cena = (() => {
         }
         if (k.plano) {
           if ((k.plano.s - k.p - passo) * k.sentido <= 0) {
-            const vem = frota.some(o => o !== k && o.horizontal === k.horizontal && o.sentido !== k.sentido && Math.abs(o.p - k.plano.s) < 1.3);
+            const vem = frota.some(o => o !== k && o.horizontal === k.horizontal && o.sentido !== k.sentido && Math.abs(o.p - k.plano.s) < 1.3) || pedestreNaBoca(k.plano);
             if (vem || k.lat > .15) { k.p = k.plano.s; passo = 0; }
             else { const j = k.plano; k.plano = null; sairDaAvenida(k, j); return; }
           }
         }
         const j = !k.plano && k.desde > 1.5 && vias[eixo].juncoes.find(jn => (jn.s - k.p) * k.sentido > 0 && (jn.s - k.p - passo) * k.sentido <= 0 && ladoDireito(tr, jn.s, k.sentido) === jn.d);
-        if (j && Math.random() < .6) { sairDaAvenida(k, j); return; }
+        if (j && !pedestreNaBoca(j) && Math.random() < .6) { sairDaAvenida(k, j); return; }
         if (k.p + passo < .6 || k.p + passo > tr.len - .6) { k.dono.av = null; reposicionar(k.dono); return; }
       }
       k.p += passo;
@@ -10429,6 +10435,7 @@ const Cena = (() => {
     const sentidoDe = (() => { const [, , tx, tz] = pontoNoTrajeto(tr, sA); return novo[0] * tx + novo[1] * tz > 0 ? 1 : -1; })();
     c.pare = (c.pare || 0) + dt;
     if (c.pare < .9) return; // parada obrigatória
+    if (pedestreEm(c.obj.position.x + h[0] * .08, c.obj.position.z + h[1] * .08, .3)) return; // alguém passando na calçada: espera
     // à direita basta o sentido em que vai entrar estar livre; à esquerda cruza a avenida: os dois sentidos precisam estar livres
     const frota = carros.concat(carrosLocais.filter(o => o.av).map(o => o.av));
     if (frota.some(o => o.horizontal === (eixo === 'h') && (esq || o.sentido === sentidoDe) && Math.abs(o.p - sA) < (esq ? 1.5 : 1.2))) { if (c.pare > 8) reposicionar(c); return; }
@@ -10547,6 +10554,11 @@ const Cena = (() => {
     const f = (t + (Math.abs(i) * 1.37) % 10) % 10;
     return f < 3.2 ? f / 3.2 : -1;
   }
+  // a faixa fica reservada um pouco antes de a pessoa pisar nela: quem vem chegando já para
+  function faixaReservada(i, t) {
+    const f = (t + (Math.abs(i) * 1.37) % 10) % 10;
+    return f < 3.4 || f > 8.8;
+  }
   const linhaAmarela = grp => [-.38, .38].forEach(z => grp.add(caixa(.98, .005, .03, '#F2C200', 0, 0, z)));
   Object.assign(MODELOS, {
     faixaOnibus(g, n, i) {
@@ -10655,7 +10667,7 @@ const Cena = (() => {
     },
     rampa(g, n, i) {
       const con = conexoesDe(i) || [0, 1, 2, 3], cinza = mat('#B0BEC5'), alerta = mat('#F2C200');
-      // na esquina fica o poste do semáforo (±.46, ±.46): as rampas ficam ao lado dele, na ponta de cada faixa de travessia
+      // o poste do semáforo fica na quina de fora (±.55, ±.55), fora do caminho da rampa
       // a rampa fica na calçada da rua que chega ao cruzamento (fora do asfalto), na ponta da faixa de travessia;
       // o aviso tátil amarelo fica na borda, voltado para a faixa
       const esquina = (x, z) => {
@@ -10670,8 +10682,9 @@ const Cena = (() => {
       if (con.length >= 3) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => esquina(x, z));
       else if (curva) esquina(con.includes(1) ? 1 : -1, con.includes(2) ? 1 : -1); // na esquina de dentro da curva
       else {
-        const grp = eixoRua(g, i);
-        [1, -1].forEach(lado => { grp.add(caixa(.22, .008, .1, cinza, .24, 0, lado * .445)); grp.add(caixa(.22, .01, .025, alerta, .24, 0, lado * .405)); }); // longe do poste de luz (meio do lote)
+        // com faixa de pedestres no trecho, a rampa fica na ponta da faixa; senão, longe do poste de luz (meio do lote)
+        const grp = eixoRua(g, i), via = i >= 0 && s.mapa[i] && s.mapa[i].via, x0 = ['faixaPedestre', 'semaforoPedestre'].includes(via) ? 0 : .24;
+        [1, -1].forEach(lado => { grp.add(caixa(.22, .008, .1, cinza, x0, 0, lado * .445)); grp.add(caixa(.22, .01, .025, alerta, x0, 0, lado * .405)); });
       }
       g.userData.altura = .2;
     },
@@ -10682,7 +10695,11 @@ const Cena = (() => {
     },
     semaforoSonoro(g, n, i) {
       const ondas = [];
-      [[.46, .46], [-.46, -.46], [.46, -.46], [-.46, .46]].forEach(([x, z], k) => {
+      // botoeiras presas aos postes: no cruzamento, nas quinas de fora; no semáforo de pedestres, nos postes dele
+      const ped = i >= 0 && s.mapa[i] && s.mapa[i].via === 'semaforoPedestre', alvo = ped ? eixoRua(g, i) : g;
+      const pos = ped ? [[-.34, .46], [.34, -.46]] : [[.55, .55], [-.55, -.55], [.55, -.55], [-.55, .55]];
+      pos.forEach(([x, z], k) => {
+        const g = alvo;
         g.add(caixa(.03, .05, .025, '#212121', x, .24, z));
         g.add(caixa(.016, .016, .003, mat('#E53935', { emissive: '#B71C1C', emissiveIntensity: .8 }), x, .265, z + .013));
         g.add(caixa(.016, .016, .003, mat('#43A047', { emissive: '#1B5E20', emissiveIntensity: .8 }), x, .245, z + .013));
@@ -10714,7 +10731,7 @@ const Cena = (() => {
       [-.25, .25].forEach(x => grp.add(caixa(.03, .005, .36, '#F5F5F5', x, 0, x < 0 ? .19 : -.19))); // linhas de retenção
       const luz = cor => new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: .05 });
       const carro = { verde: luz('#2ECC71'), amarelo: luz('#F1C40F'), vermelho: luz('#E74C3C') }, ped = { verde: luz('#2ECC71'), vermelho: luz('#E74C3C') };
-      [[-.16, .46, -1], [.16, -.46, 1]].forEach(([x, z, frente]) => { // um poste em cada calçada
+      [[-.34, .46, -1], [.34, -.46, 1]].forEach(([x, z, frente]) => { // um poste em cada calçada, ao lado da faixa (a rampa fica na ponta dela)
         grp.add(cilindro(.011, .013, .5, '#37474F', x, 0, z, 6));
         const cab = new THREE.Group(); cab.position.set(x, .44, z);
         cab.add(caixa(.035, .12, .045, '#212121', 0, -.06, 0));
@@ -11109,6 +11126,9 @@ const Cena = (() => {
       if (s.mapa[c.tile].via === 'lombada') passo *= .45;
       // não encosta no carro da frente no mesmo trajeto
       carrosLocais.forEach(o => { if (o !== c && o.tile === c.tile && o.ent === c.ent && o.s > c.s && o.s - c.s < .32) passo = 0; });
+      // já dentro do trecho com faixa: se alguém começou a atravessar, para antes das listras
+      const vt = s.mapa[c.tile].via, linha = c.tr.len / 2 - .24;
+      if (((vt === 'faixaPedestre' && travessia(c.tile, relogio()) >= 0) || (vt === 'semaforoPedestre' && faseSemPed(c.tile, relogio()).carros === 'vermelho')) && c.s <= linha && c.s + passo > linha) passo = Math.max(0, linha - c.s);
       if (c.s + passo >= c.tr.len) {
         const prox = vizinhoNa(c.tile, c.sai);
         if (!ehLocal(prox)) {
@@ -11120,7 +11140,7 @@ const Cena = (() => {
         const ent = (c.sai + 2) % 4, lp = s.mapa[prox], eixo = c.sai % 2 ? 'h' : 'v';
         const ocupado = carrosLocais.some(o => o !== c && o.tile === prox && (lp.via === 'rotatoria' || (o.ent === ent && o.s < .3)));
         const semaforo = temSemaforo(prox) && sinal[eixo] !== 'verde';
-        const pedestre = (lp.via === 'faixaPedestre' && travessia(prox, relogio()) >= 0) || (lp.via === 'semaforoPedestre' && faseSemPed(prox, relogio()).carros !== 'verde');
+        const pedestre = (lp.via === 'faixaPedestre' && faixaReservada(prox, relogio())) || (lp.via === 'semaforoPedestre' && faseSemPed(prox, relogio()).carros !== 'verde');
         if (ocupado || semaforo || pedestre) passo = Math.max(0, c.tr.len - c.s - .001); // espera: preferência de quem está na rotatória / sinal fechado
         else { const resto = c.s + passo - c.tr.len; entrarNoLote(c, prox, ent); c.s = resto; passo = 0; c.pare = 0; }
         }
@@ -11976,19 +11996,48 @@ const Cena = (() => {
       const [a, b] = trechoReto(horizontal ? 'h' : 'v'), centro = horizontal ? posX : posZ;
       const ini = centro(a) - .5, fim = centro(b) + .5;
       pessoas.push({ obj, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: Math.random() < .5 ? 1 : -1, ini, fim,
-        p: ini + Math.random() * (fim - ini), v: .12 + Math.random() * .1, fase: Math.random() * 6 });
+        p: foraDoCruzamento(horizontal, ini + Math.random() * (fim - ini)), v: .12 + Math.random() * .1, fase: Math.random() * 6 });
     }
+  }
+  // pedestres a pé nas calçadas das avenidas (moradores, turistas, estudantes e gari visíveis)
+  function pedestresAndando() { return pessoas.concat(extras).filter(k => k.obj.visible && k.obj.parent); }
+  function pedestreEm(x, z, r) { return pedestresAndando().some(k => Math.hypot(k.obj.position.x - x, k.obj.position.z - z) < r); }
+  // boca de uma rua local na avenida (j: { i: lote da avenida, d: lado da rua local })
+  function pedestreNaBoca(j) { const [cx, cz] = centroLote(j.i), h = DIRV[j.d]; return pedestreEm(cx + h[0] * .445, cz + h[1] * .445, .34); }
+  // quem anda pela calçada de uma avenida cruza a outra avenida no cruzamento central
+  const centroCruzamento = horizontal => horizontal ? posX(COLUNA_RUA) : posZ(LINHA_RUA);
+  // quem surge na calçada não aparece no meio da travessia (entraria sem esperar o sinal)
+  function foraDoCruzamento(horizontal, p) { const c = centroCruzamento(horizontal), d = p - c; return Math.abs(d) < .6 ? c + (d < 0 ? -.6 : .6) : p; }
+  function naTravessiaCentral(eixoCarro) { // há alguém atravessando a pista deste eixo?
+    return pedestresAndando().some(k => k.horizontal === (eixoCarro === 'v') && Math.abs(k.p - centroCruzamento(k.horizontal)) < .5);
+  }
+  function podeAtravessarCentral(horizontal, t) {
+    const eixo = horizontal ? 'v' : 'h', CRUZ = LINHA_RUA * LARGURA + COLUNA_RUA; // pista que vai cruzar
+    const c = trajetoAvenida(eixo).tileS[CRUZ], frota = carros.concat(carrosLocais.filter(o => o.av).map(o => o.av)).filter(o => o.horizontal === (eixo === 'h'));
+    if (s.mapa[CRUZ].via === 'rotatoria') return !frota.some(o => Math.abs(o.p - c) < 1.1); // sem semáforo: espera não vir carro
+    // mesmo ciclo de estadoSemaforo: só começa com a pista fechada, tempo de sobra e ninguém ainda dentro do cruzamento
+    // (com poucos quadros por segundo o carro que passou no amarelo demora a sair)
+    const p = t % 14, aberto = eixo === 'v' ? p < 4.5 : p >= 7 && p < 11.5;
+    return aberto && !frota.some(o => Math.abs(o.p - c) < .64);
+  }
+  // passo de quem anda na calçada: espera na esquina e atravessa sem demorar quando o sinal abre
+  function passoNaCalcada(k, dt, t) {
+    if (reduzido) return 0;
+    const c = centroCruzamento(k.horizontal), passo = k.v * k.sentido * dt;
+    if (Math.abs(k.p - c) < .5) { k.espera = false; return passo * 2.2; }
+    if ((k.p - c) * k.sentido < 0 && (k.p + passo - c) * k.sentido > -.5 && !podeAtravessarCentral(k.horizontal, t)) { k.espera = true; return 0; }
+    k.espera = false; return passo;
   }
   function moverPessoas(dt, t, luzes) {
     pessoas.forEach((k, n) => {
-      if (!reduzido) k.p += k.v * k.sentido * dt;
+      k.p += passoNaCalcada(k, dt, t);
       if (k.p > k.fim) k.p = k.ini;
       if (k.p < k.ini) k.p = k.fim;
       const calcada = .445 * k.lado + (n % 3 - 1) * .015;
       if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; } // rosto (+z) para onde anda
       else { k.obj.position.set(posX(COLUNA_RUA) + calcada, 0, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
-      const passo = k.obj.userData.cadeirante ? 0 : animarPasso(k.obj, t * 9 + k.fase, true);
-      if (k.obj.userData.cadeirante && !reduzido) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
+      const passo = k.obj.userData.cadeirante ? 0 : animarPasso(k.obj, t * 9 + k.fase, !k.espera);
+      if (k.obj.userData.cadeirante && !reduzido && !k.espera) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
       k.obj.position.y = Math.abs(passo) * .006;
       // à noite, metade das pessoas está em casa
       k.obj.visible = k.obj.userData.seguida || (k.p > k.ini + .05 && k.p < k.fim - .05 && !(luzes > .6 && n % 2));
@@ -12285,7 +12334,7 @@ const Cena = (() => {
     const add = (obj, tipo, v, n) => {
       const horizontal = n % 2 === 0, [a, b] = trechoReto(horizontal ? 'h' : 'v'), centro = horizontal ? posX : posZ;
       const ini = centro(a) - .5, fim = centro(b) + .5; scene.add(obj);
-      extras.push({ obj, tipo, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: n % 3 ? 1 : -1, ini, fim, p: ini + ((n * .37) % 1) * (fim - ini), v, fase: n });
+      extras.push({ obj, tipo, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: n % 3 ? 1 : -1, ini, fim, p: foraDoCruzamento(horizontal, ini + ((n * .37) % 1) * (fim - ini)), v, fase: n });
     };
     for (let k = 0; k < tur; k++) add(criarTurista(k), 'turista', .1, k + 1);
     for (let k = 0; k < escola; k++) add(criarPessoa(k * 4 + 2, true), 'escolar', .16, k + 2); // números pares: com mochila
@@ -12297,14 +12346,14 @@ const Cena = (() => {
       const ver = k.tipo === 'turista' ? hora >= 8 && hora < 21 : k.tipo === 'escolar' ? escolar : hora >= 5 && hora < 10;
       k.obj.visible = ver && k.p > k.ini + .05 && k.p < k.fim - .05;
       if (!ver) return;
-      if (!reduzido) k.p += k.v * k.sentido * dt;
+      k.p += passoNaCalcada(k, dt, t);
       if (k.p > k.fim) k.p = k.ini; if (k.p < k.ini) k.p = k.fim;
       const calcada = .43 * k.lado + (n % 3 - 1) * .012;
       if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; }
       else { k.obj.position.set(posX(COLUNA_RUA) + calcada, 0, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
-      const passo = animarPasso(k.obj, t * (k.tipo === 'gari' ? 5 : 9) + k.fase, true);
+      const passo = animarPasso(k.obj, t * (k.tipo === 'gari' ? 5 : 9) + k.fase, !k.espera);
       k.obj.position.y = Math.abs(passo) * .006;
-      if (k.tipo === 'turista' && !reduzido && Math.sin(t * .7 + n * 2) > .93) { k.p -= k.v * k.sentido * dt; animarPasso(k.obj, 0, false); } // parou para tirar foto
+      if (k.tipo === 'turista' && !reduzido && !k.espera && Math.abs(k.p - centroCruzamento(k.horizontal)) > .6 && Math.sin(t * .7 + n * 2) > .93) { k.p -= k.v * k.sentido * dt; animarPasso(k.obj, 0, false); } // parou para tirar foto
     });
   }
   function criarCachorro(n) {
@@ -12683,9 +12732,24 @@ const Cena = (() => {
       const vizinho = l => a.horizontal ? (r - l >= 0 && r - l < ALTURA ? (r - l) * LARGURA + c : -1) : (c + l >= 0 && c + l < LARGURA ? r * LARGURA + c + l : -1);
       const lado = !ehVia(vizinho(a.lado)) ? a.lado : !ehVia(vizinho(-a.lado)) ? -a.lado : 0;
       g.visible = lado !== 0; if (!lado) return;
-      if (a.horizontal) { g.position.z = posZ(r) - .46 * lado; g.userData.braco.rotation.y = Math.atan2(-lado, 0); }
-      else { g.position.x = posX(c) + .46 * lado; g.userData.braco.rotation.y = Math.atan2(0, -lado); }
+      if (a.horizontal) { g.position.z = posZ(r) - .46 * lado; g.position.x = posX(c) + desvioPoste(a.i, -lado, true); g.userData.braco.rotation.y = Math.atan2(-lado, 0); }
+      else { g.position.x = posX(c) + .46 * lado; g.position.z = posZ(r) + desvioPoste(a.i, lado, false); g.userData.braco.rotation.y = Math.atan2(0, -lado); }
     });
+    for (let k = postesLocais.length - 1; k >= 0; k--) { // postes das ruas locais (os de ruas refeitas saem da lista)
+      const pl = postesLocais[k]; let o = pl; while (o.parent) o = o.parent;
+      if (o !== scene) { if (pl.userData.visto) postesLocais.splice(k, 1); continue; }
+      pl.userData.visto = true;
+      const { lado, emX, i } = pl.userData.local, d = desvioPoste(i, lado, emX);
+      if (emX) pl.position.x = d; else pl.position.z = d;
+    }
+  }
+  // com faixa de pedestres no trecho, o poste de luz sai do meio do lote (a ponta da faixa é da rampa);
+  // vai para o lado sem a placa da faixa e sem o poste do semáforo de pedestres. lado: sinal da posição transversal do poste
+  function desvioPoste(i, lado, horizontal) {
+    const via = s.mapa[i] && s.mapa[i].via;
+    if (via === 'faixaPedestre') return -.4;
+    if (via === 'semaforoPedestre') return (horizontal ? 1 : -1) * Math.sign(lado) * .4;
+    return 0;
   }
   function atualizar() {
     if (!scene || !pronto) return;
@@ -13386,6 +13450,9 @@ const Cena = (() => {
       return entrarNoPasseio(tipo || 'pessoa');
     },
     pedestres: () => pessoas.map(k => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.sin(r), fz: Math.cos(r) }; }),
+    // trânsito no cruzamento central: quem anda nas calçadas (e se está esperando) e onde estão os carros
+    transito: () => ({ cx: posX(COLUNA_RUA), cz: posZ(LINHA_RUA), pessoas: pedestresAndando().map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal, p: k.p, espera: !!k.espera })),
+      carros: carros.concat(carrosLocais.filter(c => c.av).map(c => c.av)).map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal })) }),
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
     girando: () => !!(controls && controls.autoRotate),
     voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },
