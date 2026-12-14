@@ -4659,7 +4659,7 @@ const Cena = (() => {
     let sem = 0, pessoas = 0;
     lotes.forEach((i, n) => {
       const r = Math.floor(i / LARGURA), col = i % LARGURA, d = falta[i];
-      const folga = cob.fontes.reduce((b, f) => Math.max(b, f.raio - Math.hypot(Math.floor(f.i / LARGURA) - r, f.i % LARGURA - col)), -1);
+      const folga = cob.fontes.reduce((b, f) => Math.max(b, folgaAte(f, i)), -1); // alcance medido andando por terra
       if (d && d.gente > 0) { // moradia: atendida, perto de prédio lotado, ou longe de tudo
         if (d.falta < .5) c.copy(verde);
         else { sem++; pessoas += d.falta; c.copy(folga >= 0 ? laranja : vermelho); }
@@ -4729,7 +4729,7 @@ const Cena = (() => {
       destaque.position.set(posX(foco % LARGURA), .02, posZ(Math.floor(foco / LARGURA)));
       const l = s.mapa[foco];
       const travado = !s.bairros[bairroDe(foco).id];
-      const podeAqui = ehDispositivo(s.selecionado) ? !validarVia(s.selecionado, foco) : s.selecionado === 'ponteLocal' ? l && l.tipo === 'agua' : !l;
+      const podeAqui = ehDispositivo(s.selecionado) ? !validarVia(s.selecionado, foco) : s.selecionado === 'ponteLocal' ? l && l.tipo === 'agua' : !l && (!exigeAcesso(s.selecionado) || temAcesso(foco));
       destaque.material.color.set(modoDemolir ? (podeDemolir(foco) ? '#E53935' : '#FFFFFF') : travado ? '#F2B705' : s.selecionado ? (podeAqui ? (beiraRua(foco) ? '#F2B705' : '#FFFFFF') : '#E53935') : '#FFFFFF');
       destaque.material.opacity = s.selecionado || modoDemolir ? .55 : .35;
     }

@@ -23,8 +23,9 @@ async function licencaEConstrucao(pag, tipo = 'casa') {
   await clicar(pag, '#m-ok');
   await pag.waitForTimeout(200);
   const alvo = await pag.evaluate(() => {
+    const ac = mapaDeAcesso(); // só terreno com acesso por rua pode ser construído
     for (let i = 0; i < s.mapa.length; i++) {
-      if (s.mapa[i] || !liberado(i)) continue;
+      if (s.mapa[i] || !liberado(i) || !temAcesso(i, ac)) continue;
       const p = Mapa.posTela(i, true);
       if (p && Mapa.loteNoPonto(p.x, p.y) === i) return { i, x: p.x, y: p.y };
     }

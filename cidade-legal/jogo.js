@@ -341,9 +341,39 @@ const VAREJO = ['mercado', 'shopping', 'banco', 'posto', 'estacionamento', 'pont
   'teatro', 'museu', 'cultura', 'trabalhoApp', 'rodoviaria', 'estadio', 'terminal', 'portal', 'telecom'];
 const clientesDoComercio = pop => 60 + pop * 2.5; // visitantes + moradores (em renda/mês que o comércio consegue faturar)
 /* ── Necessidades da cidade: quem é atendido, por qual prédio, e se há trabalho ── */
-// Alcance (em quadras) dos serviços de bairro; +1 por nível do prédio. Água, esgoto e energia chegam pela rede,
-// e o fórum/defensoria atende a comarca inteira: esses não têm limite de distância, só de capacidade.
-const ALCANCE_SERVICO = { educacao: 4, saude: 4, seguranca: 5, lazer: 4 };
+// Acesso: o prédio precisa de caminho por terra até uma rua ligada às avenidas (no máximo 2 lotes: de frente
+// para a rua ou logo atrás). Do outro lado do rio, só com ponte. Sem acesso, ninguém mora, trabalha nem recebe
+// água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º, e art. 4º, IV).
+const DIST_ACESSO = 2;
+const vizinhos4 = i => { const r = Math.floor(i / LARGURA), c = i % LARGURA, o = []; if (r > 0) o.push(i - LARGURA); if (r < ALTURA - 1) o.push(i + LARGURA); if (c > 0) o.push(i - 1); if (c < LARGURA - 1) o.push(i + 1); return o; };
+const ehAguaLivre = i => s.mapa[i] && s.mapa[i].tipo === 'agua'; // ponte não é água: atravessa
+// distância por terra (passos de lote em lote, sem atravessar água) a partir de uma lista de lotes
+function distanciaPorTerra(origens, limite = Infinity) {
+  const d = new Array(LARGURA * ALTURA).fill(Infinity), fila = [];
+  origens.forEach(i => { d[i] = 0; fila.push(i); });
+  for (let q = 0; q < fila.length; q++) {
+    const i = fila[q]; if (d[i] >= limite) continue;
+    vizinhos4(i).forEach(j => { if (d[j] === Infinity && !ehAguaLivre(j)) { d[j] = d[i] + 1; fila.push(j); } });
+  }
+  return d;
+}
+function mapaDeAcesso() {
+  const av = [...lotesAvenida()], rede = new Set(av), fila = av.slice(); // ruas e pontes ligadas às avenidas
+  for (let q = 0; q < fila.length; q++) vizinhos4(fila[q]).forEach(j => { if (!rede.has(j) && ehRua(j)) { rede.add(j); fila.push(j); } });
+  return { rede, dist: distanciaPorTerra([...rede], DIST_ACESSO + 1) };
+}
+let ACESSO = null; // atualizado a cada calcular()
+const exigeAcesso = tipo => { const p = PREDIOS[tipo]; return !!p && p.cat !== 'enfeite' && !p.via && !['ruaLocal', 'ponteLocal'].includes(tipo); };
+const temAcesso = (i, ac = ACESSO || mapaDeAcesso()) => ac.dist[i] <= DIST_ACESSO;
+// funciona: tem acesso, ou não precisa dele
+const funciona = i => { const t = s.mapa[i]; return !t || !exigeAcesso(t.tipo) || temAcesso(i); };
+// quanto ainda sobra do alcance de um prédio de serviço até o lote i (−1 = não alcança por terra)
+const folgaAte = (f, i) => (f.dist[i] === Infinity || f.dist[i] > f.raio ? -1 : f.raio === Infinity ? 9 : f.raio - f.dist[i]);
+const lotesSemAcesso = () => s.mapa.map((t, i) => (t && exigeAcesso(t.tipo) && !temAcesso(i) ? i : -1)).filter(i => i >= 0);
+
+// Alcance dos serviços de bairro, em quadras andando por terra (o rio só se cruza pela ponte); +1 por nível do prédio.
+// Água, esgoto e energia chegam pela rede, e o fórum/defensoria atende a comarca inteira: sem limite de distância, só de capacidade.
+const ALCANCE_SERVICO = { educacao: 5, saude: 5, seguranca: 6, lazer: 5 };
 const alcanceDe = (k, l) => ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k] + ((l && l.nivel) || 1);
 const capacidadeServico = k => INFRA_BASICA[k] || 60; // pessoas por unidade (nível maior atende mais)
 // ocupação: parte das moradias que está de fato ocupada (a população real), pela felicidade
@@ -352,15 +382,15 @@ function prepararCobertura() {
   const demanda = [];
   s.mapa.forEach((t, i) => {
     const p = t && PREDIOS[t.tipo];
-    if (p && p.efeito.pop > 0) demanda.push({ i, r: Math.floor(i / LARGURA), c: i % LARGURA, base: p.efeito.pop * multNivel(t) });
+    if (p && p.efeito.pop > 0 && funciona(i)) demanda.push({ i, base: p.efeito.pop * multNivel(t) });
   });
   const servicos = {};
   for (const k in SERVICOS) {
     const fontes = [];
-    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k) fontes.push({ i, r: Math.floor(i / LARGURA), c: i % LARGURA, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) }); });
-    // quem mora mais perto de um prédio é atendido primeiro, até acabarem as vagas dele
+    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k && funciona(i)) fontes.push({ i, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) }); });
+    // quem mora mais perto (andando por terra) de um prédio é atendido primeiro, até acabarem as vagas dele
     const pares = [];
-    demanda.forEach((d, n) => fontes.forEach((f, m) => { const dist = Math.hypot(d.r - f.r, d.c - f.c); if (dist <= f.raio) pares.push([dist, n, m]); }));
+    fontes.forEach((f, m) => { const d = distanciaPorTerra([f.i], f.raio); f.dist = d; demanda.forEach((x, n) => { if (d[x.i] < Infinity && d[x.i] <= f.raio) pares.push([d[x.i], n, m]); }); });
     pares.sort((a, b) => a[0] - b[0]);
     servicos[k] = { fontes, pares };
   }
@@ -373,7 +403,7 @@ function coberturaServicos(ocup, prep = prepararCobertura()) {
     pares.forEach(([, n, m]) => { const x = Math.min(falta[n], resta[m]); falta[n] -= x; resta[m] -= x; });
     const sem = falta.reduce((a, x) => a + x, 0);
     res[k] = { total, sem, atendidos: total - sem, unidades: fontes.length, raio: ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k],
-      lotes: prep.demanda.map((d, n) => ({ i: d.i, gente: gente[n], falta: falta[n] })), fontes: fontes.map((f, m) => ({ i: f.i, raio: f.raio, sobra: resta[m] })) };
+      lotes: prep.demanda.map((d, n) => ({ i: d.i, gente: gente[n], falta: falta[n] })), fontes: fontes.map((f, m) => ({ i: f.i, raio: f.raio, sobra: resta[m], dist: f.dist })) };
   }
   return res;
 }
@@ -387,7 +417,7 @@ function vagasDoLote(t) {
 // empresas que dependem de mão de obra (o varejo já depende dos clientes)
 const precisaMaoDeObra = tipo => { const p = PREDIOS[tipo]; return p && p.efeito.renda > 0 && ['economia', 'industria', 'rural'].includes(p.cat) && !VAREJO.includes(tipo); };
 function empregos(pop) {
-  const vagas = s.mapa.reduce((a, t) => a + vagasDoLote(t), 0), trabalhadores = Math.round(pop * PARTE_QUE_TRABALHA);
+  const vagas = s.mapa.reduce((a, t, i) => a + (funciona(i) ? vagasDoLote(t) : 0), 0), trabalhadores = Math.round(pop * PARTE_QUE_TRABALHA);
   const desempregados = Math.max(0, trabalhadores - vagas), abertas = Math.max(0, vagas - trabalhadores);
   // com vagas sobrando demais, as empresas produzem menos (até −25%)
   const fator = vagas > 10 && vagas > trabalhadores * 1.25 ? Math.max(.75, trabalhadores * 1.25 / vagas) : 1;
@@ -398,6 +428,7 @@ function potencialDoLote(i) {
   return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1);
 }
 function rendaDoLote(i) {
+  if (!funciona(i)) return 0; // sem acesso por rua não há clientes nem trabalhadores
   const p = PREDIOS[s.mapa[i].tipo];
   let r = potencialDoLote(i) * (1 + (s.bonusRenda || 0));
   if (VAREJO.includes(s.mapa[i].tipo)) r *= s.demandaComercio === undefined ? 1 : s.demandaComercio;
@@ -410,12 +441,16 @@ function rendaDoLote(i) {
 
 function calcular() {
   let manut = 0, popCap = 0, felBonus = 0, felEnfeites = 0;
-  s.mapa.forEach(t => {
+  ACESSO = mapaDeAcesso();
+  const semAcesso = lotesSemAcesso();
+  s.mapa.forEach((t, i) => {
     dispositivos(t).forEach(k => { manut += PREDIOS[k].efeito.manutencao; felEnfeites += PREDIOS[k].efeito.felicidade; });
     if (!t || !PREDIOS[t.tipo]) return;
     const p = PREDIOS[t.tipo];
     const m = multNivel(t);
-    manut += p.efeito.manutencao * multManut(t); popCap += p.efeito.pop * m;
+    manut += p.efeito.manutencao * multManut(t); // a manutenção é paga mesmo sem acesso
+    if (!funciona(i)) return;
+    popCap += p.efeito.pop * m;
     if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade; else felBonus += p.efeito.felicidade * m;
   });
   // Serviços públicos: cada prédio atende quem mora no seu alcance, até a sua capacidade (~60 pessoas;
@@ -464,7 +499,7 @@ function calcular() {
   const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
   s.turismo = { turistas: turismo.turistas };
   const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup,
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
@@ -829,6 +864,9 @@ function construirEm(i, custoFinal) {
   if (!tipo) { toast('Escolha primeiro um prédio no painel "Construir".'); return; }
   const p = PREDIOS[tipo];
   if (!liberado(i)) { abrirBairro(bairroDe(i)); return; }
+  if (exigeAcesso(tipo) && !s.mapa[i] && !temAcesso(i, mapaDeAcesso())) {
+    toast('🚧 Sem acesso por rua: este terreno fica longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte). Construa uma 🛣️ rua local (e uma ponte, se precisar) até ele. Lei 6.766/1979, art. 2º, §5º.'); return;
+  }
   const naAgua = s.mapa[i] && s.mapa[i].tipo === 'agua';
   if (tipo === 'ponteLocal' && !naAgua) { toast('🌉 A ponte só pode ser construída sobre a água.'); return; }
   const ehAgua = j => s.mapa[j] && ['agua', 'ponte'].includes(s.mapa[j].tipo);
@@ -860,7 +898,9 @@ function construirEm(i, custoFinal) {
 function abrirPredio(i) {
   const tipo = s.mapa[i].tipo, p = PREDIOS[tipo];
   const bonus = [beiraRua(i) && '+20% por estar na beira da rua', naZonaIdeal(i) && '+30% pelo zoneamento certo'].filter(Boolean);
-  const extra = p.efeito.renda ? `<p class="nota">💰 Este prédio rende <b>${fmt(rendaDoLote(i))}</b>/mês${bonus.length ? ` (inclui ${bonus.join(' e ')})` : ''}.</p>` : '';
+  const isolado = exigeAcesso(tipo) && !temAcesso(i, mapaDeAcesso())
+    ? `<p class="nota aviso">🚧 <b>Sem acesso por rua.</b> Fica longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte): ninguém mora ou trabalha aqui, e não chegam água, esgoto, energia nem serviços. Construa uma 🛣️ rua local até ele. <i>Lei 6.766/1979, art. 2º, §5º (vias de circulação são infraestrutura básica).</i></p>` : '';
+  const extra = isolado + (p.efeito.renda ? `<p class="nota">💰 Este prédio rende <b>${fmt(rendaDoLote(i))}</b>/mês${bonus.length ? ` (inclui ${bonus.join(' e ')})` : ''}.</p>` : '');
   abrirModal(`<div class="cab-modal" style="--cor:${p.cor}"><span class="icone-grande">${p.icone}</span>
       <div><small>${p.area}</small><h2>${p.nome}</h2></div></div>
     ${ampliavel(tipo) ? `<div class="nivel-predio"><span>Nível ${'⭐'.repeat(s.mapa[i].nivel || 1)}${'☆'.repeat(MAX_NIVEL - (s.mapa[i].nivel || 1))}</span>

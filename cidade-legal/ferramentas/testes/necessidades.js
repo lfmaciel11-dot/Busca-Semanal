@@ -18,7 +18,7 @@ rodar('Necessidades da cidade', async nav => {
     for (let k = 0; k < 5; k++) calcular();
     const c = calcular(), edu = c.cobertura.educacao;
     const dist = i => Math.max(...perto.map(j => Math.hypot(lin(i) - lin(j), col(i) - col(j)))); // longe da casa mais distante
-    const escolaPerto = s.mapa.map((l, i) => (!l && s.bairros[bairroDe(i).id] ? i : -1)).filter(i => i >= 0).sort((x, y) => dist(x) - dist(y))[0];
+    const escolaPerto = s.mapa.map((l, i) => (!l && s.bairros[bairroDe(i).id] && temAcesso(i) ? i : -1)).filter(i => i >= 0).sort((x, y) => dist(x) - dist(y))[0];
     s.mapa[longe[0]] = null; s.mapa[escolaPerto] = { tipo: 'escola', nivel: 1 };
     for (let k = 0; k < 5; k++) calcular();
     const c2 = calcular();
@@ -33,8 +33,9 @@ rodar('Necessidades da cidade', async nav => {
   // capacidade: uma escola só atende ~60 pessoas; o resto fica "perto, mas sem vaga"
   const cap = await pag.evaluate(() => {
     const esc = s.mapa.findIndex(t => t && t.tipo === 'escola'), lin = Math.floor(esc / LARGURA), col = esc % LARGURA;
-    const livres = s.mapa.map((l, i) => (!l && Math.hypot(Math.floor(i / LARGURA) - lin, i % LARGURA - col) <= 4) ? i : -1).filter(i => i >= 0);
-    livres.slice(0, 16).forEach(i => { s.mapa[i] = { tipo: 'casa', nivel: 1 }; });
+    const d = distanciaPorTerra([esc]); // dentro do alcance andando por terra
+    const livres = s.mapa.map((l, i) => (!l && temAcesso(i) && d[i] <= 5) ? i : -1).filter(i => i >= 0);
+    livres.slice(0, 24).forEach(i => { s.mapa[i] = { tipo: 'casa', nivel: 1 }; });
     s.felicidade = 100; const c = calcular();
     return { total: Math.round(c.cobertura.educacao.total), sem: Math.round(c.cobertura.educacao.sem), atendidos: Math.round(c.cobertura.educacao.atendidos) };
   });
@@ -67,5 +68,31 @@ rodar('Necessidades da cidade', async nav => {
   verificar(/Necessidades da cidade/.test(painel) && /Trabalho/.test(painel) && /CF, art/.test(painel), 'botão 📋 abre o painel de necessidades com a lei de cada item');
   const leg = await pag.evaluate(() => { const b = document.querySelector('[data-ver]'); if (!b) return ''; b.click(); return document.getElementById('legenda-visao').innerText; });
   verificar(/Cobertura de/.test(leg) && /sem vaga/.test(leg), '"Ver no mapa" liga a camada de cobertura com a legenda');
+  // acesso: prédio longe de rua (ou do outro lado do rio sem ponte) não pode ser construído e, se existir, não funciona
+  const ac = await pag.evaluate(() => {
+    s.mapa = s.mapa.map(t => (t && ['casa', 'fabrica', 'escola'].includes(t.tipo) ? null : t));
+    const m = mapaDeAcesso(), longe = s.mapa.findIndex((t, i) => !t && m.dist[i] > DIST_ACESSO && m.dist[i] < Infinity);
+    const dinheiro = s.dinheiro; s.selecionado = 'casa';
+    construirEm(longe, PREDIOS.casa.custo);
+    const bloqueou = !s.mapa[longe] && s.dinheiro === dinheiro;
+    s.mapa[longe] = { tipo: 'casa', nivel: 1 }; s.felicidade = 100;
+    const c = calcular();
+    // terra do outro lado da água: a distância por terra não atravessa o rio (só a ponte)
+    const agua = s.mapa.findIndex((t, i) => t && t.tipo === 'agua' && i % LARGURA > 0 && i % LARGURA < LARGURA - 1
+      && !(s.mapa[i - 1] && s.mapa[i - 1].tipo === 'agua') && s.mapa[i + 1] && s.mapa[i + 1].tipo === 'agua' && !(s.mapa[i + 2] && s.mapa[i + 2].tipo === 'agua'));
+    let rio = null;
+    if (agua >= 0) { const d = distanciaPorTerra([agua - 1]); rio = d[agua + 2]; }
+    const fala = falasDosMoradores().find(x => x.tipo === 'acesso');
+    return { bloqueou, semAcesso: c.semAcesso.includes(longe), pop: c.pop, renda: rendaDoLote(longe), fala: fala && fala.tile === longe && fala.solucao === 'ruaLocal', rio };
+  });
+  verificar(ac.bloqueou, 'não deixa construir longe de qualquer rua ligada à cidade');
+  verificar(ac.semAcesso && ac.pop === 0 && ac.renda === 0, `prédio sem acesso não tem moradores nem renda (pop ${ac.pop}, renda ${ac.renda})`);
+  verificar(ac.fala, 'morador do prédio isolado pede uma rua até ele');
+  await pag.evaluate(() => { fecharModal(); document.getElementById('btn-necessidades').click(); });
+  await pag.waitForTimeout(300);
+  const painel2 = await pag.evaluate(() => document.querySelector('.modal:not(.oculto)').innerText);
+  verificar(/Acesso por rua/.test(painel2) && /6\.766/.test(painel2), 'o painel mostra o prédio isolado e a Lei 6.766/1979');
+  verificar(ac.rio === null || ac.rio > 3, `a distância por terra contorna o rio pela ponte (margens a ${ac.rio} passos)`);
+
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });

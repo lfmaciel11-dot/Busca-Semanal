@@ -46,10 +46,14 @@ function sortearLotes(lista, qtd, semente) {
 }
 function falasDosMoradores() {
   if (!s || !s.mapa) return [];
-  const c = calcular(), casas = residenciais(), falas = [], usados = new Set();
+  const c = calcular(), casas = residenciais().filter(funciona), falas = [], usados = new Set();
   const semente = (s.dias || 0) * 4 + Math.floor((Mapa.hora ? Mapa.hora() : 9) / 6) + s.mes * 31;
   const pendentes = new Set((s.pendentes || []).map(p => p.tile));
+  const LEI_ACESSO = 'Toda construção precisa de acesso por via ligada à cidade: as vias de circulação fazem parte da infraestrutura básica, junto com água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º), e as vias do loteamento devem se articular com as vias vizinhas (art. 4º, IV).';
   const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...f }); });
+  // 0) prédio sem acesso por rua: não funciona até chegar uma rua
+  if (c.semAcesso && c.semAcesso.length)
+    por(c.semAcesso, 1, { tipo: 'acesso', emoji: '🚧', texto: 'Não tem rua até aqui: ninguém consegue chegar, e nem água nem luz!', lei: LEI_ACESSO, solucao: 'ruaLocal' });
   // 1) serviços faltando: os balões saem das moradias que estão de fato sem atendimento (longe do prédio ou sem vaga nele)
   // (no máximo 4 balões de serviço, os que mais faltam primeiro, para sobrar espaço para trabalho, ônibus e impostos)
   c.faltas.slice().sort((a, b) => (c.descoberto[b] || 0) - (c.descoberto[a] || 0)).forEach(k => {
@@ -118,8 +122,7 @@ function diagnosticoServico(x) {
   let longe = 0, lotado = 0;
   x.lotes.forEach(l => {
     if (l.falta < .5) return;
-    const r = Math.floor(l.i / LARGURA), c = l.i % LARGURA;
-    const perto = x.fontes.some(f => Math.hypot(Math.floor(f.i / LARGURA) - r, f.i % LARGURA - c) <= f.raio);
+    const perto = x.fontes.some(f => folgaAte(f, l.i) >= 0); // alcance por terra: o rio só se cruza pela ponte
     if (perto) lotado += l.falta; else longe += l.falta;
   });
   return { longe: Math.round(longe), lotado: Math.round(lotado) };
@@ -132,7 +135,8 @@ function construirSolucao(tipo, servico, lote) {
   if (lote >= 0 && Mapa.focar) Mapa.focar(lote, false, 9);
   if (p.aula && !s.licencas[tipo]) return abrirAula(tipo, true);
   s.selecionado = tipo; render();
-  toast(`🏗️ Escolha um terreno vazio perto das casas em vermelho para ${p.icone} ${p.nome}.`);
+  toast(tipo === 'ruaLocal' ? `🏗️ Ligue o prédio isolado a uma rua da cidade com ${p.icone} ${p.nome} (e ponte, se houver rio no caminho).`
+    : `🏗️ Escolha um terreno vazio perto das casas em vermelho para ${p.icone} ${p.nome}.`);
 }
 function abrirNecessidades() {
   som('clique');
@@ -144,7 +148,7 @@ function abrirNecessidades() {
     const pior = x.lotes.filter(l => l.falta >= 1).sort((a, b) => b.falta - a.falta)[0];
     piores[k] = pior ? pior.i : -1;
     const alcance = x.raio === Infinity ? (['agua', 'esgoto', 'energia'].includes(k) ? 'chega pela rede a toda a cidade' : 'atende a cidade toda (comarca)')
-      : `alcance de ${x.raio + 1} quadras (mais a cada nível)`;
+      : `alcance de ${x.raio} quadras andando por terra (o rio só pela ponte; mais a cada nível)`;
     const d = diagnosticoServico(x);
     const situacao = x.total < 1 ? 'Ainda não há moradores.'
       : !x.unidades ? `<b>Nenhum prédio</b>: ${fmt(Math.round(x.sem))} pessoas sem atendimento.`
@@ -184,6 +188,14 @@ function abrirNecessidades() {
       <small>${c.pop < 60 ? 'Com mais de 60 moradores a cidade vai precisar de ônibus.' : onibus ? 'A cidade tem transporte coletivo. 👏' : 'Os moradores pedem ônibus (CF, art. 6º e art. 30, V).'}</small>
       ${c.pop >= 60 && !onibus ? `<div class="nec-acoes"><button class="chip" data-construir="pontoOnibus">🏗️ ${PREDIOS.pontoOnibus.icone} ${PREDIOS.pontoOnibus.nome}</button></div>` : ''}
     </li>`;
+  const isolados = c.semAcesso || [];
+  const acesso = isolados.length ? `<li>
+      <div class="nec-topo"><span>🚧 Acesso por rua</span><span>${isolados.length} prédio(s) isolado(s)</span></div>
+      ${barraNecessidade(0)}
+      <small>${isolados.map(i => `${PREDIOS[s.mapa[i].tipo].icone} ${PREDIOS[s.mapa[i].tipo].nome}`).slice(0, 4).join(', ')}${isolados.length > 4 ? '…' : ''}: longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte). Ninguém mora ou trabalha neles, e não chegam água, esgoto, energia nem serviços — mas a manutenção continua sendo paga.</small>
+      <small class="lei">⚖️ ${'Toda construção precisa de acesso por via ligada à cidade: as vias de circulação fazem parte da infraestrutura básica, junto com água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º), e as vias do loteamento devem se articular com as vias vizinhas (art. 4º, IV).'}</small>
+      <div class="nec-acoes"><button class="chip" data-ver-lote="${isolados[0]}">👁️ Ver no mapa</button><button class="chip" data-construir="ruaLocal" data-lote="${isolados[0]}">🏗️ ${PREDIOS.ruaLocal.icone} ${PREDIOS.ruaLocal.nome}</button></div>
+    </li>` : '';
   const moradia = `<li>
       <div class="nec-topo"><span>🏠 Moradias ocupadas</span><span>${Math.round(c.ocup * 100)}%</span></div>
       ${barraNecessidade(c.ocup)}
@@ -191,9 +203,9 @@ function abrirNecessidades() {
     </li>`;
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">📋</span>
       <div><small>${esc(s.nome)} · ${nomeMes(s.mes)}</small><h2>Necessidades da cidade</h2></div></div>
-    <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
+    <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (isolados.length ? 1 : 0) + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
       return n ? `<b>${n} necessidade(s) em aberto.</b> ` : '<b>Nenhuma necessidade em aberto. 👏</b> '; })()}Cada prédio de serviço atende as moradias dentro do seu alcance, até a sua capacidade. Quem fica de fora reclama — e a felicidade cai.</p>
-    <ul class="nec-lista">${linhas}${trabalho}${comercio}${transporte}${moradia}</ul>
+    <ul class="nec-lista">${acesso}${linhas}${trabalho}${comercio}${transporte}${moradia}</ul>
     <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => {
@@ -202,8 +214,9 @@ function abrirNecessidades() {
       if (piores[k] >= 0 && Mapa.focar) Mapa.focar(piores[k], false, 9);
     });
     cx.querySelectorAll('[data-construir]').forEach(b => b.onclick = () => {
-      const k = b.dataset.servico; construirSolucao(b.dataset.construir, k, k ? piores[k] : -1);
+      const k = b.dataset.servico; construirSolucao(b.dataset.construir, k, k ? piores[k] : b.dataset.lote ? +b.dataset.lote : -1);
     });
+    cx.querySelectorAll('[data-ver-lote]').forEach(b => b.onclick = () => { fecharModal(); if (Mapa.focar) Mapa.focar(+b.dataset.verLote, false, 9); });
   });
 }
 

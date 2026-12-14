@@ -57,7 +57,7 @@ rodar('Economia e caixa', async nav => {
   verificar(depoisSol > antesSol, `o relógio da cidade amanhece e o caixa sobe (${antesSol} → ${depoisSol})`);
   const falta = await pag.evaluate(() => {
     s.dinheiro = 10; s.selecionado = 'casa';
-    const i = s.mapa.findIndex((l, k) => !l && s.bairros[bairroDe(k).id] && beiraRua(k));
+    const ac = mapaDeAcesso(), i = s.mapa.findIndex((l, k) => !l && s.bairros[bairroDe(k).id] && temAcesso(k, ac));
     construirEm(i);
     return { msg: document.querySelector('.toast') ? document.querySelector('.toast').textContent : '', sel: s.selecionado, vazio: !s.mapa[i] };
   });
