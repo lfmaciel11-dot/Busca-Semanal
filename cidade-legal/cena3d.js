@@ -1066,7 +1066,8 @@ const Cena = (() => {
         const j = vizinhoNa(i, d); if (j < 0 || !av.has(j)) return;
         const [hx, hz] = DIRV[d], rx = -hz, rz = hx; // lado direito de quem sai da rua local
         g.add(caixa(hx ? .03 : .36, .006, hz ? .03 : .36, '#F5F5F5', hx * .44 + rx * .2, .012, hz * .44 + rz * .2));
-        placaSinal(g, 'pare', hx * .26 + rx * .46, hz * .26 + rz * .46); // um pouco antes da esquina, longe da rampa
+        // PARE (R-1) na calçada à direita de quem sai da rua local, antes da linha de retenção e voltada para o motorista
+        placaSinal(g, 'pare', hx * .3 + rx * .44, hz * .3 + rz * .44, Math.atan2(-hx, -hz));
       }); }
       g.userData.altura = .1;
     },
@@ -2310,10 +2311,12 @@ const Cena = (() => {
       else if (tipo === 'chaoIdoso') { ctx.clearRect(0, 0, W, W); texto(ctx, W, 'IDOSO', 'rgba(250,250,250,.95)', .22); }
     }));
   }
-  function placaSinal(g, tipo, x, z) {
-    g.add(cilindro(.009, .009, .4, '#455A64', x, 0, z, 6));
+  // rot: giro da placa; a face (desenhada em +z) fica voltada para (sin rot, cos rot)
+  function placaSinal(g, tipo, x, z, rot = 0) {
+    const p = new THREE.Group(); p.position.set(x, 0, z); p.rotation.y = rot; g.add(p);
+    p.add(cilindro(.009, .009, .4, '#455A64', 0, 0, 0, 6));
     const cinza = mat('#90A4AE'), face = new THREE.MeshStandardMaterial({ map: texSinal(tipo), transparent: ['r6a', 'r6b', 'r6c', 'vel60', 'vel30', 'pare', 'lombada'].includes(tipo), roughness: .6 });
-    g.add(caixa(.13, .13, .008, [cinza, cinza, cinza, cinza, face, cinza], x, .33, z + .01));
+    p.add(caixa(.13, .13, .008, [cinza, cinza, cinza, cinza, face, cinza], 0, .33, .01));
   }
   function eixoRua(g, i) {
     const grp = new THREE.Group(), con = conexoesDe(i) || [1, 3];
