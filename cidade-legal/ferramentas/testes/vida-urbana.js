@@ -60,5 +60,18 @@ rodar('Vida urbana', async nav => {
     return { completo: !!(s.bairrosCompletos && s.bairrosCompletos.centro), html: document.getElementById('aba-bairros').innerHTML };
   });
   verificar(bairro.completo && /Bairro completo/.test(bairro.html), 'Centro completo ganha selo ⭐');
+  // trânsito: no cruzamento central nenhum carro passa por cima de quem está atravessando na faixa
+  await pag.evaluate(() => { s.pop = 300; Mapa.definirHora(10); render(); });
+  let atravessando = 0, perto = 0;
+  for (let k = 0; k < 40; k++) {
+    const t = await pag.evaluate(() => { s.pop = 300; return Mapa.transito(); });
+    t.pessoas.forEach(p => {
+      if (Math.abs(p.h ? p.x - t.cx : p.z - t.cz) >= .5) return;
+      atravessando++;
+      if (t.carros.some(c => c.h !== p.h && Math.hypot(c.x - p.x, c.z - p.z) < .2)) perto++; // carros da pista que a pessoa cruza
+    });
+    await pag.waitForTimeout(500);
+  }
+  verificar(atravessando > 0 && perto === 0, `carros param para quem atravessa no cruzamento: ${atravessando} amostras de travessia, ${perto} com carro em cima`);
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });

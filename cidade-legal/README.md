@@ -9,7 +9,7 @@ Jogo educativo de construção de cidade em que o jogador, como prefeito(a), apr
 
 A cidade é em **3D** (Three.js, em `vendor/`): mapa de 32×24 lotes com duas avenidas, rio e pontes, sombras do sol, carros, nuvens e noite com janelas acesas no tema escuro. Arraste para mover o mapa, botão direito (ou dois dedos) para girar, role para zoom; W A S D também movem e Q E giram. Na aba Bairros, 📍 leva a câmera até cada bairro. Se o navegador não tiver WebGL, o jogo cai automaticamente para a versão isométrica 2.5D.
 
-O tempo passa de verdade: o sol cruza o céu, entardece e anoitece (janelas e postes acendem), e cada "Próximo mês" mostra um dia acelerado. O calendário (Janeiro · Ano 1) define a estação: as árvores e a grama mudam de cor e os ipês florescem (roxos em junho/julho, amarelos em agosto/setembro). Pedestres caminham nas calçadas conforme a população cresce.
+O tempo passa de verdade: o sol cruza o céu, entardece e anoitece (janelas e postes acendem), e cada "Próximo mês" mostra um dia acelerado. O calendário (Janeiro · Ano 1) define a estação: as árvores e a grama mudam de cor e os ipês florescem (roxos em junho/julho, amarelos em agosto/setembro). Pedestres caminham nas calçadas conforme a população cresce; no cruzamento central esperam na esquina o sinal fechar para os carros e atravessam na faixa, e os veículos param enquanto há alguém atravessando (CTB, art. 70) — também nas faixas de pedestres e ao entrar ou sair das ruas locais.
 
 | Arquivo | Função |
 |---|---|
@@ -278,7 +278,7 @@ A aba **♿ Acessibilidade** traz itens que podem ficar no mesmo trecho que a si
 | Item | Onde pode | O que ensina |
 |---|---|---|
 | 🚲 Ciclofaixa | Trecho reto, fora da ponte; não junto de vagas | Bicicleta como veículo (CTB, arts. 58 e 59), 1,5 m na ultrapassagem (art. 201) |
-| ♿ Rampa de acessibilidade | Qualquer trecho de rua fora da ponte (o ideal é junto de uma travessia) | Acessibilidade como direito (Lei 13.146/2015, art. 53; Lei 10.098/2000; Decreto 5.296/2004, art. 15) |
+| ♿ Rampa de acessibilidade | Qualquer trecho de rua fora da ponte (o ideal é junto de uma travessia; com faixa de pedestres no trecho, a rampa fica na ponta da faixa) | Acessibilidade como direito (Lei 13.146/2015, art. 53; Lei 10.098/2000; Decreto 5.296/2004, art. 15) |
 | 🦯 Piso tátil | Trecho reto | Piso direcional e de alerta, rotas acessíveis (Estatuto da Cidade, art. 41, §3º), cão-guia (Lei 11.126/2005) |
 | 🔊 Semáforo sonoro | Cruzamento com semáforo | Lei 10.098/2000, art. 9º |
 
