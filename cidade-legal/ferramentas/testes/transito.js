@@ -174,5 +174,32 @@ rodar('Trânsito e ruas duplicadas', async nav => {
     await pag.waitForTimeout(350);
   }
   verificar(colados.length === 0, `veículos mantêm distância (${amostras} amostras): ${colados.slice(0, 5).join(', ') || 'nenhum colado'}`);
+  // pedestres nas pontes: andam nas calçadas (simples, duplicada e cruzamento), atravessam pela faixa e os carros dão a vez
+  const pp = await pag.evaluate(() => {
+    const R = (r, c) => r * LARGURA + c, r0 = 7, c0 = 20, guardado = {};
+    const por = (i, l) => { if (!(i in guardado)) guardado[i] = s.mapa[i]; s.mapa[i] = l; };
+    for (let r = r0 - 2; r <= r0 + 2; r++) for (let c = c0 - 2; c <= c0 + 2; c++) por(R(r, c), { tipo: 'agua' });
+    for (let k = -2; k <= 2; k++) { por(R(r0, c0 + k), { tipo: 'ponteLocal', dupla: k !== 0 }); por(R(r0 + k, c0), { tipo: 'ponteLocal' }); }
+    for (let r = r0 + 3; r <= 10; r++) por(R(r, c0), { tipo: 'ruaLocal' });
+    [R(r0, c0 - 3), R(r0, c0 + 3), R(r0 - 3, c0)].forEach(i => por(i, { tipo: 'ruaLocal' }));
+    calcular(); render();
+    const naPonte = (x, z) => { const i = Math.floor(z + ALTURA / 2) * LARGURA + Math.floor(x + LARGURA / 2); return s.mapa[i] && s.mapa[i].tipo === 'ponteLocal'; };
+    const r = { linhas: new Set(), dupla: 0, faixa: 0, fora: 0, atropelo: 0 };
+    for (let q = 0; q < 900; q++) {
+      Mapa.definirHora(17.5); Mapa.simular(.05);
+      const at = Mapa.atores(), pp = at.filter(a => a.tipo === 'pessoaPonte' && a.obj.visible && a.esc > .5);
+      pp.forEach(a => {
+        const p = a.obj.position; r.linhas.add(a.linha);
+        if (!naPonte(p.x, p.z)) r.fora++;
+        const i = Math.floor(p.z + ALTURA / 2) * LARGURA + Math.floor(p.x + LARGURA / 2); if (s.mapa[i] && s.mapa[i].dupla) r.dupla++;
+        if (a.naFaixa) { r.faixa++; if (at.some(c => c.tipo === 'local' && c.obj.visible && Math.hypot(c.obj.position.x - p.x, c.obj.position.z - p.z) < .07)) r.atropelo++; }
+      });
+    }
+    Object.entries(guardado).forEach(([i, l]) => { s.mapa[i] = l; }); calcular(); render();
+    return { ...r, linhas: r.linhas.size };
+  });
+  verificar(pp.linhas >= 2 && pp.dupla > 0 && !pp.fora, `pedestres andam nas calçadas das pontes, inclusive da duplicada (${pp.linhas} linhas, ${pp.fora} fora da ponte)`);
+  verificar(pp.faixa > 0 && !pp.atropelo, `no cruzamento sobre a água atravessam pela faixa e os carros dão a vez (${pp.atropelo} encostos)`);
+
   verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
 });

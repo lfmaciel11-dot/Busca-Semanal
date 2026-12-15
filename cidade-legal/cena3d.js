@@ -1163,7 +1163,7 @@ const Cena = (() => {
     const partes = [];
     [0, 1, 2, 3].forEach(d => {
       const [dx, dz] = DIRV[d], aberto = con.includes(d);
-      if (aberto) return;
+      if (aberto) return; // a boca da rua já tem a faixa de pedestres pintada no asfalto do cruzamento (matCruz)
       // lado fechado: calçada e parapeito com balaústres, como na ponte reta
       partes.push([new THREE.BoxGeometry(dx ? .09 : 1, .022, dz ? .09 : 1), '#D9D4CA', Mx(dx * .41, .051, dz * .41)]);
       partes.push([new THREE.BoxGeometry(dx ? .034 : 1, .012, dz ? .034 : 1), '#E7E0D2', Mx(dx * .47, .108, dz * .47)]);
@@ -1316,6 +1316,13 @@ const Cena = (() => {
         deck.add(pocaDeLuz(.25, x * .8, .06, z * .8));
       });
       deck.rotation.y = o === 'v' ? Math.PI / 2 : 0; g.add(deck);
+      // chegando a um cruzamento sobre a água: linha de retenção antes da faixa de pedestres, na metade de quem chega
+      // (Resolução CONTRAN 973/2022, MBST vol. IV — sinalização horizontal)
+      if (i >= 0) forma.con.forEach(d => {
+        const j = vizinhoNa(i, d); if (j < 0 || !s.mapa[j] || s.mapa[j].tipo !== 'ponteLocal' || !formaPonte(j).junta) return;
+        const [hx, hz] = DIRV[d], rx = -hz, rz = hx, larg = dupla ? .34 : .28, meio = dupla ? .19 : .155;
+        const lr = caixa(hx ? .03 : larg, .003, hz ? .03 : larg, '#F5F5F5', hx * .46 + rx * meio, .052, hz * .46 + rz * meio); lr.castShadow = false; g.add(lr);
+      });
       g.userData.altura = .35;
     },
     lagoa(g, n) {
@@ -3162,6 +3169,7 @@ const Cena = (() => {
         else { const resto = c.s + passo - c.tr.len; entrarNoLote(c, prox, ent); c.s = resto; passo = 0; c.pare = 0; }
         }
       }
+      if (passo > 0 && pedestreNaFaixaDaPonte(c)) passo = 0; // dá a vez a quem atravessa na faixa da ponte (CTB, art. 70)
       c.s += passo;
       // rede de segurança: parado tempo demais (fora do PARE) num impasse que a regra não previu, some e reaparece em outro trecho
       c.paradoHa = passo > 0 || c.pare ? 0 : (c.paradoHa || 0) + dt;
@@ -4082,6 +4090,108 @@ const Cena = (() => {
     });
   }
 
+  /* ── Pedestres nas pontes locais: calçadas das pontes retas (simples e duplicadas) e dos cruzamentos sobre a água ── */
+  // cada "linha" é uma fileira de pontes seguidas no mesmo eixo; quem anda nela cruza as ruas do cruzamento pela faixa pintada
+  const pedestresPonte = [];
+  let linhasPonte = [], chavePontes = null;
+  const CALCADA_JUNCAO = .41; // nos cruzamentos sobre a água a calçada (e a faixa pintada no asfalto) fica a .41 do meio
+  const eixosPonte = i => { const f = formaPonte(i); return f.junta ? ['h', 'v'] : [f.o]; };
+  const ehPonteLocal = i => i >= 0 && !!s.mapa[i] && s.mapa[i].tipo === 'ponteLocal';
+  // (a ponte pode ter sido demolida: quem ainda anda nela está indo embora e só precisa de um afastamento qualquer)
+  function afastamentoPonte(i) { if (!ehPonteLocal(i)) return .355; const f = formaPonte(i); return f.junta ? CALCADA_JUNCAO : s.mapa[i].dupla ? .385 : .355; }
+  function montarLinhasPonte() {
+    const pontes = [];
+    s.mapa.forEach((l, i) => { if (l && l.tipo === 'ponteLocal') pontes.push(i); });
+    const chave = pontes.map(i => { const f = formaPonte(i); return i + (f.junta ? 'j' + f.con.join('') : f.o) + (s.mapa[i].dupla ? 'd' : ''); }).join(',');
+    if (chave === chavePontes) return;
+    chavePontes = chave;
+    const tem = new Set(pontes), linhas = [];
+    ['h', 'v'].forEach(e => {
+      const usado = new Set(), passo = e === 'h' ? 1 : LARGURA;
+      pontes.forEach(i => {
+        if (usado.has(i) || !eixosPonte(i).includes(e)) return;
+        const ok = j => tem.has(j) && eixosPonte(j).includes(e) && (e === 'v' || Math.floor(j / LARGURA) === Math.floor(i / LARGURA));
+        let a = i; while (ok(a - passo)) a -= passo;
+        const tiles = []; for (let j = a; ok(j); j += passo) { tiles.push(j); usado.add(j); }
+        const c0 = e === 'h' ? posX(tiles[0] % LARGURA) : posZ(Math.floor(tiles[0] / LARGURA));
+        linhas.push({ e, tiles, ini: c0 - .5, fim: c0 - .5 + tiles.length, id: e + tiles[0] + ':' + tiles.length,
+          eixo: e === 'h' ? posZ(Math.floor(tiles[0] / LARGURA)) : posX(tiles[0] % LARGURA) });
+      });
+    });
+    linhasPonte = linhas;
+    // vagas estáveis: quem continua numa linha que não mudou fica; quem perdeu a linha vai embora aos poucos
+    const vagas = [];
+    linhas.forEach(L => { const n = Math.min(4, Math.max(1, Math.round(L.tiles.length * .8))); for (let q = 0; q < n; q++) vagas.push({ id: L.id + '#' + q, L, q }); });
+    vagas.splice(16);
+    const ids = new Set(vagas.map(v => v.id));
+    pedestresPonte.forEach(k => { if (!ids.has(k.id)) k.sair = true; else delete k.sair; });
+    vagas.forEach(v => {
+      const k = pedestresPonte.find(o => o.id === v.id);
+      if (k) { k.L = v.L; return; }
+      const n = pedestresPonte.length + v.L.tiles[0];
+      const obj = n % 6 === 3 ? criarCadeirante(n) : criarPessoa(n * 7 + 3, n % 5 === 4); scene.add(obj);
+      const lado = v.q % 2 ? -1 : 1, larg = v.L.fim - v.L.ini;
+      let p = v.L.ini + .15 + ((v.q * .37 + v.L.tiles[0] * .13) % 1) * Math.max(0, larg - .3);
+      pedestresPonte.push({ id: v.id, L: v.L, obj, lado, sentido: v.q % 3 ? 1 : -1, p, v: .1 + ((n * .29) % 1) * .08, fase: n, esc: 0 });
+    });
+  }
+  // o pedestre está (ou entraria) na faixa do cruzamento: lote da junção com a rua aberta do lado em que ele anda
+  function faixaDaPonte(k, p) {
+    const L = k.L, idx = Math.floor(p - L.ini);
+    if (idx < 0 || idx >= L.tiles.length) return null;
+    const i = L.tiles[idx];
+    if (!ehPonteLocal(i)) return null;
+    const f = formaPonte(i);
+    if (!f.junta) return null;
+    const lado = L.e === 'h' ? (k.lado > 0 ? 2 : 0) : (k.lado > 0 ? 1 : 3);
+    if (!f.con.includes(lado)) return null;
+    const meio = L.ini + idx + .5;
+    if (Math.abs(p - meio) > .31) return null;
+    const [cx, cz] = [posX(i % LARGURA), posZ(Math.floor(i / LARGURA))], [dx, dz] = DIRV[lado];
+    return { i, x: cx + dx * CALCADA_JUNCAO, z: cz + dz * CALCADA_JUNCAO };
+  }
+  const carroPerto = (x, z, r) => carrosLocais.some(c => c.obj.visible && c.sumindo === undefined && !c.av && Math.hypot(c.obj.position.x - x, c.obj.position.z - z) < r);
+  function moverPedestresPonte(dt, t, luzes) {
+    montarLinhasPonte();
+    pedestresPonte.forEach((k, n) => {
+      const L = k.L;
+      let passo = reduzido ? 0 : k.v * k.sentido * dt;
+      const agora = faixaDaPonte(k, k.p);
+      k.naFaixa = !!agora;
+      if (agora) passo *= 2; // na faixa atravessa sem demorar
+      else if (passo) {
+        // antes de pôr o pé na faixa, olha os carros (depois de esperar muito, só não entra com carro em cima da faixa)
+        const adiante = faixaDaPonte(k, k.p + passo + .06 * k.sentido);
+        if (adiante && carroPerto(adiante.x, adiante.z, (k.espera || 0) > 6 ? .2 : .45)) { k.espera = (k.espera || 0) + dt; passo = 0; }
+        else k.espera = 0;
+      }
+      k.p += passo;
+      if (k.p > L.fim - .1) { k.p = L.fim - .1; k.sentido = -1; }
+      if (k.p < L.ini + .1) { k.p = L.ini + .1; k.sentido = 1; }
+      // afastamento do meio da pista: muda suave de uma ponte para a outra (simples, duplicada, cruzamento)
+      const rel = k.p - L.ini, idx = Math.max(0, Math.min(L.tiles.length - 1, Math.floor(rel))), fr = rel - idx;
+      let af = afastamentoPonte(L.tiles[idx]);
+      if (fr < .12 && idx > 0) af += (afastamentoPonte(L.tiles[idx - 1]) - af) * (.5 - fr / .24);
+      if (fr > .88 && idx < L.tiles.length - 1) af += (afastamentoPonte(L.tiles[idx + 1]) - af) * (.5 - (1 - fr) / .24);
+      const lat = L.eixo + k.lado * (af + (n % 3 - 1) * .006), y = k.naFaixa ? .046 : .062;
+      if (L.e === 'h') { k.obj.position.set(k.p, y, lat); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      else { k.obj.position.set(lat, y, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
+      const anda = passo !== 0;
+      const passada = k.obj.userData.cadeirante ? 0 : animarPasso(k.obj, t * 9 + k.fase, anda);
+      if (k.obj.userData.cadeirante && !reduzido && anda) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
+      k.obj.position.y += Math.abs(passada) * .006;
+      const fora = k.sair || (n % 2 && luzes > .6 + (n % 7) * .05); // à noite metade vai para casa
+      k.obj.visible = desvanecer(k, !fora, dt);
+    });
+    for (let n = pedestresPonte.length - 1; n >= 0; n--) if (pedestresPonte[n].sair && pedestresPonte[n].esc === 0) scene.remove(pedestresPonte.splice(n, 1)[0].obj);
+  }
+  // o carro da rua local para antes de quem já está atravessando a faixa do cruzamento sobre a ponte
+  function pedestreNaFaixaDaPonte(c) {
+    if (!pedestresPonte.length) return false;
+    const r = c.obj.rotation.y, fx = Math.cos(r), fz = -Math.sin(r), p = c.obj.position;
+    return pedestresPonte.some(k => k.naFaixa && k.obj.visible && [.1, .2].some(d => Math.hypot(k.obj.position.x - (p.x + fx * d), k.obj.position.z - (p.z + fz * d)) < .12));
+  }
+
   /* ══ Vida urbana: festas, falas dos moradores, turistas, estudantes, gari ══ */
   const GRUPO_VIDA = { festa: null, chaveFesta: '', falas: null, chaveFalas: '', porticos: null, chavePorticos: '', checar: 0 };
   const corLin = hex => linear(hex);
@@ -4829,7 +4939,7 @@ const Cena = (() => {
     const temReurb = conta(s, 'reurb') > 0;
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
-      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + (f => f.junta ? 'j' + f.con.join('') : f.o)(formaPonte(i)) + (l.dupla ? 'd' : '') : tipo;
+      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + (f => f.junta ? 'j' + f.con.join('') : f.o + f.con.filter(d => { const j = vizinhoNa(i, d); return j >= 0 && s.mapa[j] && s.mapa[j].tipo === 'ponteLocal' && formaPonte(j).junta; }).join(''))(formaPonte(i)) + (l.dupla ? 'd' : '') : tipo;
       const chave = base && base + ':' + ((l && l.nivel) || 1) + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
       if (tiposNoLote[i] === chave) return;
       if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
@@ -5179,7 +5289,7 @@ const Cena = (() => {
 
     const sinal = acenderSemaforos(t);
     sincronizarCarros(); moverCarros(dt, sinal); moverCarrosLocais(dt, sinal);
-    sincronizarPessoas(); moverPessoas(dt, t, luzes);
+    sincronizarPessoas(); moverPessoas(dt, t, luzes); moverPedestresPonte(dt, t, luzes);
     if (agora > GRUPO_VIDA.checar) { GRUPO_VIDA.checar = agora + 1500; sincronizarFestas(); sincronizarFalas(); sincronizarPorticos(); sincronizarExtras(); }
     moverExtras(dt, t); animarFestas(dt, t);
     if (GRUPO_VIDA.falas) { GRUPO_VIDA.falas.visible = !passeioRua && !s.selecionado; GRUPO_VIDA.falas.children.forEach(sp => { sp.position.y = sp.userData.base + (reduzido ? 0 : Math.sin(t * 2 + sp.userData.fase) * .04); }); }
@@ -5542,13 +5652,14 @@ const Cena = (() => {
       for (let q = 0; q < segundos * 20; q++) {
         relogioExtra += .05; const t = relogio(), sinal = acenderSemaforos(t);
         sincronizarCarros(); moverCarros(.05, sinal); moverCarrosLocais(.05, sinal);
-        sincronizarPessoas(); moverPessoas(.05, t, luzesAgora); moverExtras(.05, t);
+        sincronizarPessoas(); moverPessoas(.05, t, luzesAgora); moverPedestresPonte(.05, t, luzesAgora); moverExtras(.05, t);
       }
     },
     atores: () => carros.map(k => ({ obj: k.obj, tipo: 'avenida', esc: k.obj.scale.x, saindo: !!k.saindo }))
       .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85), estado: c.manobra ? 'manobra' : c.av ? 'avenida' : 'rua', tile: c.tile, manobra: c.manobra && { P: c.manobra.P.map(q => q.map(v => +v.toFixed(2))), u: +c.manobra.u.toFixed(2) }, vira: c.vira, ladoCurva: c.ladoCurva, ent: c.ent, sai: c.sai, s: c.s, pare: c.pare || 0, veiculo: c.tipo })))
       .concat(pessoas.map(k => ({ obj: k.obj, tipo: 'pessoa', esc: k.obj.scale.x / (k.base || 1) })))
-      .concat(extras.map(k => ({ obj: k.obj, tipo: k.tipo, esc: k.obj.scale.x / (k.base || 1) }))),
+      .concat(extras.map(k => ({ obj: k.obj, tipo: k.tipo, esc: k.obj.scale.x / (k.base || 1) })))
+      .concat(pedestresPonte.map(k => ({ obj: k.obj, tipo: 'pessoaPonte', esc: k.obj.scale.x / (k.base || 1), naFaixa: !!k.naFaixa, linha: k.L.id, espera: k.espera || 0 }))),
     posBloco: () => (GRUPO_VIDA.festa && GRUPO_VIDA.festa.userData.bloco ? GRUPO_VIDA.festa.userData.bloco.position.clone() : null),
     miniatura: tipo => miniaturas[tipo],
     visao(k) { visaoAtiva = k; return desenharVisao(); },
