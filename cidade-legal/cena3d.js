@@ -2196,7 +2196,10 @@ const Cena = (() => {
       const iK = obst.indexOf(k);
       obst.forEach((o, iO) => {
         if (o === k || o.horizontal !== k.horizontal || o.sentido !== k.sentido || Math.abs((o.lat ?? .1) - k.lat) > .14) return;
-        const folga = (o.p - k.p) * k.sentido, minimo = (k.comp + o.comp) / 2 + .12;
+        // na curva a faixa de dentro é mais curta que o eixo: mede também a distância no chão, a menor das duas
+        let folga = (o.p - k.p) * k.sentido;
+        const minimo = (k.comp + o.comp) / 2 + .12;
+        if (folga > 0 && folga < minimo + 1 && o.obj && o.obj.visible && k.obj.visible) folga = Math.min(folga, Math.hypot(o.obj.position.x - k.obj.position.x, o.obj.position.z - k.obj.position.z));
         if (folga > 0 && folga < minimo + Math.abs(passo)) passo = Math.sign(passo) * Math.min(Math.abs(passo), Math.max(0, folga - minimo));
         else if (folga === 0 && iK > iO) passo = 0;
       });
@@ -4621,9 +4624,47 @@ const Cena = (() => {
     if (via === 'semaforoPedestre') return (horizontal ? 1 : -1) * Math.sign(lado) * .4;
     return 0;
   }
+  // rua local chegando no lado de fora de uma curva da avenida: abre a calçada e liga com asfalto até a pista curva
+  const bocasCurva = {};
+  function bocaNaCurva(i, lados) {
+    const g = new THREE.Group(), con = ligacoesAvenida(i);
+    const C = [con.includes(1) ? .5 : -.5, con.includes(2) ? .5 : -.5]; // centro do arco da curva (curvaRua)
+    // faixa de t0 a t1 ao longo da borda do lado d, do lado de fora até o raio r do arco (um pouco além, sem fresta)
+    const faixa = (d, t0, t1, r, material, y) => {
+      const [dx, dz] = DIRV[d], px = -dz, pz = dx, pts = [], n = 14, borda = [];
+      for (let k = 0; k <= n; k++) {
+        const tt = t0 + (t1 - t0) * k / n, ex = dx * .5 + px * tt, ez = dz * .5 + pz * tt;
+        let u = 0; while (u < 1.1 && Math.hypot(ex - dx * u - C[0], ez - dz * u - C[1]) > r) u += .01;
+        u = Math.min(1.1, u + .04);
+        borda.push([ex, ez]); pts.push([ex - dx * u, ez - dz * u]);
+      }
+      const sh = new THREE.Shape();
+      sh.moveTo(borda[0][0], -borda[0][1]);
+      pts.forEach(([x, z]) => sh.lineTo(x, -z));
+      sh.lineTo(borda[n][0], -borda[n][1]); sh.lineTo(borda[0][0], -borda[0][1]);
+      const geo = new THREE.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, material); m.position.y = y; m.receiveShadow = true; g.add(m);
+    };
+    lados.forEach(d => {
+      faixa(d, -.38, .38, .86, matAsfalto(), .0075);
+      [-1, 1].forEach(l => faixa(d, l > 0 ? .38 : -.49, l > 0 ? .49 : -.38, .97, matPiso(), .0072)); // calçadas dos dois lados da boca
+    });
+    g.position.set(posX(i % LARGURA), 0, posZ(Math.floor(i / LARGURA)));
+    return g;
+  }
+  function sincronizarBocasCurva() {
+    curvasDaAvenida().forEach(i => {
+      const lados = [0, 1, 2, 3].filter(d => !ligacoesAvenida(i).includes(d) && ehLocal(vizinhoNa(i, d))), chave = lados.join('');
+      const b = bocasCurva[i];
+      if (b && b.chave === chave) return;
+      if (b) { scene.remove(b.g); delete bocasCurva[i]; }
+      if (lados.length) { const g = bocaNaCurva(i, lados); scene.add(g); bocasCurva[i] = { chave, g }; }
+    });
+  }
   function atualizar() {
     if (!scene || !pronto) return;
     ajustarPostesAvenida();
+    sincronizarBocasCurva();
     let orcamento = POR_QUADRO, faltou = false;
     const temReurb = conta(s, 'reurb') > 0;
     s.mapa.forEach((l, i) => {
@@ -5370,6 +5411,16 @@ const Cena = (() => {
     transito: () => ({ cx: posX(COLUNA_RUA), cz: posZ(LINHA_RUA), pessoas: pedestresAndando().map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal, p: k.p, espera: !!k.espera })),
       carros: carros.concat(carrosLocais.filter(c => c.av).map(c => c.av)).map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal })) }),
     // todos os veículos visíveis (avenidas e ruas locais), com direção e comprimento, para conferir que não se encostam
+    // para os testes: coloca uma fila de carros na avenida, a partir da distância p0 (eixo 'h' ou 'v')
+    filaNaAvenida(eixo, p0, n, sentido, lat, gap) {
+      const tr = trajetoAvenida(eixo), alvo = tr.tileS[[...curvasDaAvenida()].find(i => tr.tileS[i] !== undefined)];
+      const lista = carros.filter(k => k.horizontal === (eixo === 'h') && !k.volta && !k.parado && !MICRO.includes(k.tipo) && !LENTOS.includes(k.tipo)).slice(0, n);
+      carros.filter(k => k.horizontal === (eixo === 'h') && !lista.includes(k)).forEach((k, m) => { k.p = .3 + m * .8; k.volta = null; k.parado = 0; }); // os outros vão para a estrada, longe da cidade
+      lista.forEach((k, m) => { k.sentido = sentido; k.p = (p0 ?? alvo + sentido * .45) - sentido * m * gap; k.lat = lat; k.faixa = lat > .2 ? 1 : 0; k.v = m ? 1.5 : .001; posicionarCarro(k, sentido * lat); }); // o da frente parado logo depois da curva: a fila se forma nela
+      const [x, z] = pontoNoTrajeto(tr, alvo);
+      return { curva: alvo, n: lista.length, x, z };
+    },
+    bocaNaCurva: i => !!bocasCurva[i],
     veiculos: () => carros.map(k => ({ k, local: false })).concat(carrosLocais.map(c => ({ k: c.av || c, local: !c.av, c })))
       .filter(({ k }) => k.obj && k.obj.visible && (!k.obj.userData || true))
       .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p }; }),

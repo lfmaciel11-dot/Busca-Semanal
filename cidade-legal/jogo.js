@@ -62,7 +62,7 @@ function conexoes(i) {
   });
   return lista;
 }
-// lotes de curva da avenida: a calçada de fora da curva é fechada, então nenhuma rua local se liga ali
+// lotes de curva da avenida (a rua local que chega na curva ganha uma boca de asfalto no lado de fora)
 let cacheCurvasAv = { chave: null, lotes: new Set() };
 function curvasDaAvenida() {
   const chave = (s && s.avenidas) || 'curvas';
@@ -78,9 +78,7 @@ function curvasDaAvenida() {
   cacheCurvasAv = { chave, lotes };
   return lotes;
 }
-const ehRuaLocalOuPonte = i => s.mapa[i] && ['ruaLocal', 'ponteLocal'].includes(s.mapa[i].tipo);
-// j é rua ligada ao lote i (rua local encostada na curva da avenida não se liga)
-const ligaRua = (i, j) => ehRua(j) && !((ehRuaLocalOuPonte(i) && curvasDaAvenida().has(j)) || (ehRuaLocalOuPonte(j) && curvasDaAvenida().has(i)));
+const ligaRua = (i, j) => ehRua(j); // j é rua ligada ao lote i
 // Dispositivos de trânsito ficam sobre uma rua; as regras de onde podem ficar vêm do CTB
 const DISPOSITIVOS_VIA = Object.keys(PREDIOS).filter(k => PREDIOS[k].via);
 const VAGAS = ['zonaAzul', 'vagaPcd', 'vagaIdoso'];
@@ -912,8 +910,6 @@ function construirEm(i, custoFinal) {
   anotar(i, antes, -custo, `${p.icone} ${p.nome}`);
   ultimoConstruido = i;
   som('construir');
-  if (['ruaLocal', 'ponteLocal'].includes(tipo) && vizinhos4(i).some(j => curvasDaAvenida().has(j)) && !vizinhos4(i).some(j => ehRua(j) && ligaRua(i, j) && lotesAvenida().has(j)))
-    toast('↪️ A rua não se liga à avenida na curva: lá a calçada é fechada e falta visibilidade para entrar. Ligue a rua num trecho reto da avenida.');
   if (conta(s, tipo) === 1) {
     registrar(`🏗️ Inaugurado(a): <b>${p.icone} ${p.nome}</b>.`);
     if (p.aula) s.ultimaObra = `${p.icone} ${p.nome}`;

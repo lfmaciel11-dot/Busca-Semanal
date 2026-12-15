@@ -73,16 +73,31 @@ rodar('Trânsito e ruas duplicadas', async nav => {
   const salvo = await pag.evaluate(i => JSON.parse(JSON.stringify(s)).mapa[i].dupla === true, rua.trechos[0]);
   verificar(salvo, 'a duplicação vai junto no salvamento');
 
-  // rua local encostada na curva da avenida: a calçada de fora da curva é fechada, então não há ligação (nem PARE)
-  const curva = await pag.evaluate(() => {
+  // rua local chegando no lado de fora da curva da avenida: liga-se a ela (PARE e boca de asfalto na curva)
+  const curva = await pag.evaluate(async () => {
     const av = lotesAvenida(); let alvo = -1, cv = -1;
     for (const c of curvasDaAvenida()) for (const j of vizinhos4(c)) if (alvo < 0 && !s.mapa[j] && !av.has(j) && liberado(j)) { alvo = j; cv = c; }
-    s.selecionado = 'ruaLocal'; construirEm(alvo); s.selecionado = null;
-    const toast = [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' ');
-    const r = { achou: alvo >= 0, liga: conexoes(alvo).length, separada: !ligaRua(cv, alvo), aviso: /curva/.test(toast) };
+    s.selecionado = 'ruaLocal'; construirEm(alvo); s.selecionado = null; render();
+    await new Promise(r => setTimeout(r, 600));
+    const r = { achou: alvo >= 0, liga: conexoes(alvo).some(d => vizinhos4(alvo).includes(cv) && (Math.floor(alvo / LARGURA) + PASSOS[d][0]) * LARGURA + alvo % LARGURA + PASSOS[d][1] === cv), acesso: mapaDeAcesso().rede.has(alvo), boca: Mapa.bocaNaCurva(cv) };
     s.mapa[alvo] = null; render(); return r;
   });
-  verificar(curva.achou && curva.liga === 0 && curva.separada && curva.aviso, "rua encostada na curva da avenida não se liga a ela, e o jogo avisa");
+  verificar(curva.achou && curva.liga && curva.acesso && curva.boca, 'rua que chega na curva da avenida se liga a ela, com a calçada da curva aberta');
+
+  // na curva a faixa de dentro é mais curta: o carro de trás para pela distância no chão e não encavala no da frente
+  await pag.evaluate(() => { Object.defineProperty(s, 'pop', { get: () => 300, set() {}, configurable: true }); Mapa.definirHora(10); render(); });
+  let menorCurva = 9;
+  for (const [sent, lat] of [[1, .29], [-1, .29], [1, .1], [-1, .1]]) {
+    const f = await pag.evaluate(([sent, lat]) => Mapa.filaNaAvenida('h', undefined, 2, sent, lat, 1.4), [sent, lat]);
+    for (let k = 0; k < 35; k++) {
+      const v = await pag.evaluate(() => Mapa.veiculos());
+      const perto = v.filter(o => !o.local && o.h && o.sentido === sent && Math.abs(o.lat - lat) < .05 && Math.hypot(o.x - f.x, o.z - f.z) < 2);
+      for (let a = 0; a < perto.length; a++) for (let b = a + 1; b < perto.length; b++) menorCurva = Math.min(menorCurva, Math.hypot(perto[a].x - perto[b].x, perto[a].z - perto[b].z));
+      await pag.waitForTimeout(200);
+    }
+  }
+  verificar(menorCurva >= .4, `fila na curva da avenida: menor distância entre carros ${menorCurva.toFixed(2)} (sem encavalar)`);
+  await pag.evaluate(() => { delete s.pop; s.pop = 300; });
 
   // veículos: nas avenidas ninguém fica colado no da frente; nas ruas locais ninguém passa por cima de ninguém
   await pag.evaluate(() => { s.pop = 300; Mapa.definirHora(17.5); render(); });
