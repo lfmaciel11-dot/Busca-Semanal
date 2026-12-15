@@ -139,5 +139,28 @@ rodar('Carros e pedestres sem piscar', async nav => {
   verificar(!curvas.salto.length, `nenhum veículo salta de um quadro para o outro${curvas.salto.length ? ': ' + curvas.salto.slice(0, 3).join('; ') : ''}`);
   verificar(!curvas.giro.length, `nas curvas e manobras ninguém gira de repente${curvas.giro.length ? ': ' + curvas.giro.slice(0, 3).join('; ') : ''}`);
 
+  // varredura de bugs: rua solta (sem ligação com a avenida) não recebe carros, e demolir logo após virar o mês não quebra
+  const solta = await pag.evaluate(async () => {
+    const vazio = k => !s.mapa[k] && liberado(k) && !emAPP(k) && !lotesAvenida().has(k);
+    const semRua = k => !ehRua(k) && !lotesAvenida().has(k);
+    const livre = [...Array(LARGURA * ALTURA).keys()].find(i => {
+      const c = i % LARGURA, r = Math.floor(i / LARGURA);
+      if (c < 2 || c > LARGURA - 4 || r < 2 || r > ALTURA - 3) return false;
+      const viz = [-1, 2].flatMap(dc => [-1, 0, 1].map(dr => i + dc + dr * LARGURA)).concat([0, 1].flatMap(dc => [-1, 1].map(dr => i + dc + dr * LARGURA)));
+      return vazio(i) && vazio(i + 1) && viz.every(semRua);
+    });
+    s.dinheiro += 5000; s.selecionado = 'ruaLocal';
+    if (livre !== undefined) { construirEm(livre); construirEm(livre + 1); render(); }
+    const feitas = livre !== undefined && ehRua(livre) && ehRua(livre + 1);
+    Mapa.definirHora(17.5); Mapa.simular(20);
+    const nela = feitas ? Mapa.atores().filter(a => a.tipo === 'local' && (a.tile === livre || a.tile === livre + 1) && a.obj.visible && a.esc > .5).length : 0;
+    const casa = s.mapa.findIndex(l => l && RESIDENCIAIS.includes(l.tipo));
+    proximoMes();
+    if (casa >= 0) demolir(casa);
+    await new Promise(r => setTimeout(r, 700));
+    return { nela, pulou: !feitas };
+  });
+  verificar(solta.pulou || solta.nela === 0, `rua solta, sem ligação com a avenida, não recebe carros (${solta.pulou ? "sem espaço livre no mapa: teste pulado" : "achados: " + solta.nela})`);
+
   verificar(erros.length === 0, 'sem erros no console' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
 });

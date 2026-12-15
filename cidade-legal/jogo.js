@@ -1102,7 +1102,8 @@ function proximoMes() {
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
     if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) {
-      setTimeout(() => flutuar(k, `+${fmt(rendaDoLote(k))}`, 'pos'), Math.random() * 400);
+      const renda = rendaDoLote(k); // calcula já: se o lote for demolido antes da moedinha subir, não quebra
+      setTimeout(() => flutuar(k, `+${fmt(renda)}`, 'pos'), Math.random() * 400);
     }
   });
   som('moeda');

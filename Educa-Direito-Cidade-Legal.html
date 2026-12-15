@@ -11329,9 +11329,11 @@ const Cena = (() => {
   function entrarNoLote(c, i, ent) {
     c.tile = i; c.ent = ent; c.sai = escolherSaida(i, ent); c.tr = trajetoLocal(i, ent, c.sai, c.pista); c.s = 0; c.vira = null; c.ladoCurva = null;
   }
+  // rua local ligada à avenida (pelo cálculo do trânsito): só nela circulam carros, como diz o painel da rua
+  const ligadaAvenida = i => (typeof TRANSITO === 'undefined' || !TRANSITO || !TRANSITO.trechos) ? true : !!TRANSITO.trechos[i];
   function reposicionar(c) {
     const lotes = [];
-    s.mapa.forEach((l, i) => { if (ehLocal(i) && conexoes(i).length) lotes.push(i); });
+    s.mapa.forEach((l, i) => { if (ehLocal(i) && conexoes(i).length && ligadaAvenida(i)) lotes.push(i); });
     if (!lotes.length) { c.obj.visible = false; c.tile = -1; return; }
     // surge num trecho sem outro carro (nem nos vizinhos), para não aparecer em cima de ninguém
     const ocupados = new Set(carrosLocais.filter(o => o !== c && o.tile >= 0).flatMap(o => [o.tile, ...[0, 1, 2, 3].map(d => vizinhoNa(o.tile, d))]));
@@ -11345,7 +11347,7 @@ const Cena = (() => {
   function sumir(c) { if (c.sumindo === undefined) { c.sumindo = c.surgindo ?? 1; delete c.surgindo; } }
   function moverCarrosLocais(dt, sinal) {
     let n = 0;
-    s.mapa.forEach((l, i) => { if (ehLocal(i)) n++; });
+    s.mapa.forEach((l, i) => { if (ehLocal(i) && ligadaAvenida(i)) n++; });
     const T = typeof TRANSITO !== 'undefined' && TRANSITO; // mais viagens, mais carros nas ruas locais
     const desejado = Math.min(16, Math.floor(n / 3) + (T ? Math.min(6, Math.floor(T.viagens / 120)) : 0));
     // carros a mais terminam o que estão fazendo e somem aos poucos; se voltarem a ser precisos, ficam
@@ -11363,6 +11365,7 @@ const Cena = (() => {
     }
     const avenida = lotesAvenida();
     carrosLocais.forEach(c => {
+      if (c.manobra && c.tile >= 0 && !ehLocal(c.tile)) { delete c.manobra; delete c.reservaAv; sumir(c); } // a rua de onde saía foi demolida
       if (c.manobra) { moverManobra(c, dt); return; }
       if (c.av) return; // está na avenida: anda com os carros de lá
       if (c.sair && c.sumindo === undefined) sumir(c);
@@ -11373,7 +11376,7 @@ const Cena = (() => {
         if (c.sair) { c.remover = true; return; }
         c.obj.scale.setScalar(.01); reposicionar(c); return;
       }
-      if (c.tile < 0 || !ehLocal(c.tile)) { if (c.tile < 0) reposicionar(c); else sumir(c); return; }
+      if (c.tile < 0 || !ehLocal(c.tile) || !ligadaAvenida(c.tile)) { if (c.tile < 0) reposicionar(c); else sumir(c); return; } // rua demolida ou que ficou sem ligação
       let passo = reduzido ? 0 : c.v * dt;
       if (s.mapa[c.tile].via === 'radar') passo *= .55;
       if (s.mapa[c.tile].via === 'lombada') passo *= .45;
@@ -11408,6 +11411,9 @@ const Cena = (() => {
         }
       }
       c.s += passo;
+      // rede de segurança: parado tempo demais (fora do PARE) num impasse que a regra não previu, some e reaparece em outro trecho
+      c.paradoHa = passo > 0 || c.pare ? 0 : (c.paradoHa || 0) + dt;
+      if (c.paradoHa > 20) { c.paradoHa = 0; sumir(c); }
       const { pts, acum } = c.tr;
       let k = 1; while (k < pts.length - 1 && acum[k] < c.s) k++;
       const u = Math.max(0, Math.min(1, (c.s - acum[k - 1]) / ((acum[k] - acum[k - 1]) || 1)));
@@ -13788,7 +13794,7 @@ const Cena = (() => {
       }
     },
     atores: () => carros.map(k => ({ obj: k.obj, tipo: 'avenida', esc: k.obj.scale.x, saindo: !!k.saindo }))
-      .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85), estado: c.manobra ? 'manobra' : c.av ? 'avenida' : 'rua', tile: c.tile, ent: c.ent, sai: c.sai, s: c.s, pare: c.pare || 0, veiculo: c.tipo })))
+      .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85), estado: c.manobra ? 'manobra' : c.av ? 'avenida' : 'rua', tile: c.tile, manobra: c.manobra && { P: c.manobra.P.map(q => q.map(v => +v.toFixed(2))), u: +c.manobra.u.toFixed(2) }, vira: c.vira, ladoCurva: c.ladoCurva, ent: c.ent, sai: c.sai, s: c.s, pare: c.pare || 0, veiculo: c.tipo })))
       .concat(pessoas.map(k => ({ obj: k.obj, tipo: 'pessoa', esc: k.obj.scale.x / (k.base || 1) })))
       .concat(extras.map(k => ({ obj: k.obj, tipo: k.tipo, esc: k.obj.scale.x / (k.base || 1) }))),
     posBloco: () => (GRUPO_VIDA.festa && GRUPO_VIDA.festa.userData.bloco ? GRUPO_VIDA.festa.userData.bloco.position.clone() : null),
@@ -15000,7 +15006,8 @@ function proximoMes() {
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
     if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) {
-      setTimeout(() => flutuar(k, `+${fmt(rendaDoLote(k))}`, 'pos'), Math.random() * 400);
+      const renda = rendaDoLote(k); // calcula já: se o lote for demolido antes da moedinha subir, não quebra
+      setTimeout(() => flutuar(k, `+${fmt(renda)}`, 'pos'), Math.random() * 400);
     }
   });
   som('moeda');
