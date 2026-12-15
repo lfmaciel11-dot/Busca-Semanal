@@ -317,6 +317,7 @@ Cada prédio gera viagens na hora do rush (quem mora e quem trabalha nele). Elas
   - Ensina também a prioridade do coletivo e do não motorizado (Lei 12.587/2012, art. 6º, II), o Plano de Mobilidade obrigatório acima de 20 mil habitantes (art. 24, §1º) e o EIV, que analisa a geração de tráfego (Estatuto da Cidade, arts. 36 e 37, V).
 - **Visão 🚗 Trânsito:** pinta cada trecho de verde, amarelo, laranja ou vermelho. A rua duplicada ganha contorno azul.
 - **Ponte duplicada:** a ponte local também pode ser duplicada (💰 160, mais que a rua): ganha duas faixas por sentido e mureta no meio. A confirmação explica que é obra na margem do rio, Área de Preservação Permanente (Lei 12.651/2012, art. 3º, VIII, "b", e art. 8º). As avenidas principais já têm duas faixas em cada sentido.
+- **Ponte em cruzamento ou curva:** quando pontes locais se cruzam, formam T ou fazem curva sobre a água, a junção vira uma plataforma em pilares, com asfalto contínuo e parapeito só nos lados sem saída. Os trechos retos seguem a direção da rua que chega neles.
 - **Na animação:** os carros andam mais devagar nos trechos congestionados, e as ruas com mais viagens ganham mais carros.
 - **Distância entre veículos:**
   - nas avenidas, o passo nunca passa do espaço livre à frente;

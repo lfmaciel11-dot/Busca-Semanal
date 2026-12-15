@@ -9396,6 +9396,32 @@ const Cena = (() => {
     const av = agua(N) || agua(S), ah = agua(O) || agua(L);
     return av && !ah ? 'h' : ah && !av ? 'v' : 'h';
   }
+  // forma da ponte local pelas ligações: reta (h/v) ou junção (cruzamento, T, curva)
+  function formaPonte(i) {
+    const con = i >= 0 ? conexoes(i) : [];
+    if (con.length >= 3 || (con.length === 2 && (con[0] + 2) % 4 !== con[1])) return { junta: true, con };
+    if (con.length) return { o: con[0] % 2 === 0 ? 'v' : 'h', con };
+    return { o: orientacaoPonte(i), con };
+  }
+  function plataformaPonte(g, con) {
+    const concreto = IMG.concreto_cor ? pbr('concreto', 1, 1, { color: '#D8D4CC' }) : mat('#BDB8AE');
+    g.add(caixa(1, .06, 1, concreto, 0, -.02, 0));                                     // laje
+    [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]].forEach(([x, z]) => g.add(cilindro(.05, .06, .34, '#B9B2A6', x, -.36, z, 10))); // pilares
+    const pista = caixa(1, .012, 1, matCruz, 0, .04, 0); pista.castShadow = false; g.add(pista);
+    const partes = [];
+    [0, 1, 2, 3].forEach(d => {
+      const [dx, dz] = DIRV[d], aberto = con.includes(d);
+      if (aberto) return;
+      // lado fechado: calçada e parapeito com balaústres, como na ponte reta
+      partes.push([new THREE.BoxGeometry(dx ? .09 : 1, .022, dz ? .09 : 1), '#D9D4CA', Mx(dx * .41, .051, dz * .41)]);
+      partes.push([new THREE.BoxGeometry(dx ? .034 : 1, .012, dz ? .034 : 1), '#E7E0D2', Mx(dx * .47, .108, dz * .47)]);
+      for (let u = -.46; u <= .47; u += .046) partes.push([new THREE.CylinderGeometry(.006, .008, .05, 6), '#E7E0D2', Mx(dx ? dx * .47 : u, .077, dz ? dz * .47 : u)]);
+    });
+    // cantos de calçada, emendando as calçadas das pontes vizinhas
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => partes.push([new THREE.BoxGeometry(.19, .022, .19), '#D9D4CA', Mx(x * .405, .051, z * .405)]));
+    g.add(malha(juntar(partes), matVC(.85)));
+    g.userData.altura = .3;
+  }
   Object.assign(MODELOS, {
     estacaoAgua(g) {
       calcada(g);
@@ -9500,8 +9526,12 @@ const Cena = (() => {
       g.userData.altura = .35;
     },
     ponteLocal(g, n, i) {
+      // ponte que é cruzamento, T ou curva sobre a água: laje quadrada em pilares, asfalto inteiro,
+      // parapeito só nos lados fechados (antes cada lote virava uma ponte reta e o parapeito cortava a outra pista)
+      const forma = formaPonte(i);
+      if (forma.junta) { plataformaPonte(g, forma.con); return; }
       // ponte de tijolos em arco, com calçadas, parapeito com balaústres e dois lampiões
-      const o = orientacaoPonte(i);
+      const o = forma.o;
       const deck = new THREE.Group();
       const f = new THREE.Shape();
       f.moveTo(-.5, -.3); f.lineTo(-.4, -.3); f.absarc(0, -.3, .4, Math.PI, 0, true); f.lineTo(.5, -.3); f.lineTo(.5, -.02); f.lineTo(-.5, -.02); f.lineTo(-.5, -.3);
@@ -13041,7 +13071,7 @@ const Cena = (() => {
     const temReurb = conta(s, 'reurb') > 0;
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
-      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + orientacaoPonte(i) + (l.dupla ? 'd' : '') : tipo;
+      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + (f => f.junta ? 'j' + f.con.join('') : f.o)(formaPonte(i)) + (l.dupla ? 'd' : '') : tipo;
       const chave = base && base + ':' + ((l && l.nivel) || 1) + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
       if (tiposNoLote[i] === chave) return;
       if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
@@ -13793,6 +13823,7 @@ const Cena = (() => {
     pedestres: () => pessoas.map(k => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.sin(r), fz: Math.cos(r) }; }),
     // trânsito no cruzamento central: quem anda nas calçadas (e se está esperando) e onde estão os carros
     orientacaoPonte: i => orientacaoPonte(i),
+    formaPonte: i => formaPonte(i),
     transito: () => ({ cx: posX(COLUNA_RUA), cz: posZ(LINHA_RUA), pessoas: pedestresAndando().map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal, p: k.p, espera: !!k.espera })),
       carros: carros.concat(carrosLocais.filter(c => c.av).map(c => c.av)).map(k => ({ x: k.obj.position.x, z: k.obj.position.z, h: k.horizontal })) }),
     // todos os veículos visíveis (avenidas e ruas locais), com direção e comprimento, para conferir que não se encostam
