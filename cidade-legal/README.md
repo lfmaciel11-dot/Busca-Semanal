@@ -292,6 +292,8 @@ A rua local também pode chegar no lado de fora de uma curva da avenida: a curva
 
 Ninguém pisca na tela: quando começa ou acaba a hora do rush, anoitece ou a população muda, os veículos que já estão na avenida continuam nela. Os que sobram seguem até o fim da estrada, fora da cidade, e só então somem; os novos chegam pela estrada e crescem aos poucos. Carros das ruas locais e pedestres encolhem ao sair e crescem ao chegar, cada um no seu tempo. No fim da calçada o pedestre dá meia-volta, sem teleporte. O teste `ferramentas/testes/continuidade.js` confere isso quadro a quadro.
 
+A avenida não trava: quem espera para virar à esquerda e não consegue (o outro sentido não abre) desiste em até 4 s e segue em frente; bicicleta e patinete, que andam no bordo direito, só viram à direita; e quem começou a trocar de faixa termina a manobra, em vez de parar entre as duas faixas. O mesmo teste simula 4 minutos de rush numa cidade cheia (`Mapa.simular`) e confere que nenhum veículo fica 30 s parado no mesmo ponto.
+
 | Dispositivo | Onde pode | O que ensina |
 |---|---|---|
 | 🔄 Rotatória | Cruzamento de 3 ou 4 ruas (substitui o semáforo) | Preferência de quem já circula na rotatória (CTB, art. 29, III, "b"); seta antes de sair (art. 35) |

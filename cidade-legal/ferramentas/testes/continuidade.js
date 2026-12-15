@@ -86,5 +86,35 @@ rodar('Carros e pedestres sem piscar', async nav => {
   });
   verificar(calcada < .2, `pedestres andam sem saltos (maior deslocamento num quadro: ${calcada.toFixed(3)})`);
 
+  // avenida sem travar: 4 minutos de rush simulados (bicicletas que vêm das ruas locais, conversões à esquerda,
+  // ônibus, faixa e semáforo de pedestres); nenhum veículo fica 30 s parado no mesmo ponto da cidade
+  const trava = await pag.evaluate(() => {
+    const livre = i => i >= 0 && !s.mapa[i] && !emAPP(i);
+    for (let r = 1; r < ALTURA - 1; r += 3) for (const lado of [-1, 1]) {
+      const col = []; for (let k = 0; k < 4; k++) col.push(r * LARGURA + COLUNA_RUA + lado * (k + 1));
+      if (!col.every(livre)) continue;
+      col.forEach(i => { s.mapa[i] = { tipo: 'ruaLocal' }; });
+      col.forEach(i => [i - LARGURA, i + LARGURA].forEach(j => { if (livre(j)) s.mapa[j] = { tipo: 'condominio', nivel: 3 }; }));
+    }
+    ['micromobilidade', 'terminal', 'pontoOnibus', 'fabrica', 'pontoTaxi', 'ciclovia'].forEach(tipo => { const i = s.mapa.findIndex((l, i) => livre(i) && beiraRua(i)); if (i >= 0) s.mapa[i] = { tipo, nivel: 1 }; });
+    const vAv = [...lotesAvenida()].filter(i => i % LARGURA === COLUNA_RUA && Math.abs(Math.floor(i / LARGURA) - LINHA_RUA) > 2);
+    if (vAv.length > 4) { s.mapa[vAv[2]].via = 'faixaPedestre'; s.mapa[vAv[vAv.length - 3]].via = 'semaforoPedestre'; }
+    render();
+    Object.defineProperty(s, 'pop', { get: () => 300, set() {}, configurable: true });
+    const parado = new Map(); let pior = { t: 0 };
+    for (let q = 0; q < 48; q++) {
+      Mapa.definirHora(17.5);
+      Mapa.simular(5);
+      Mapa.atores().filter(a => (a.tipo === 'avenida' || a.tipo === 'local') && a.obj.visible).forEach(a => {
+        const p = a.obj.position, o = parado.get(a.obj), dentro = Math.abs(p.x) < LARGURA / 2 && Math.abs(p.z) < ALTURA / 2;
+        const t = o && dentro && Math.hypot(o.x - p.x, o.z - p.z) < .03 ? o.t + 5 : 0;
+        parado.set(a.obj, { x: p.x, z: p.z, t });
+        if (t > pior.t) pior = { t, x: p.x.toFixed(1), z: p.z.toFixed(1) };
+      });
+    }
+    return pior;
+  });
+  verificar(trava.t < 30, `4 min de rush: a avenida não trava (maior tempo parado no mesmo ponto: ${trava.t} s${trava.t ? ` em ${trava.x}, ${trava.z}` : ''})`);
+
   verificar(erros.length === 0, 'sem erros no console' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
 });

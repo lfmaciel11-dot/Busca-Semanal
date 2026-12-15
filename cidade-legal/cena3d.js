@@ -31,7 +31,8 @@ const Cena = (() => {
   let fantasma = null, fantasmaTipo = null, hover = -1, cursor = -1;
   let moverPorTeclado = () => {};
   let matAguaRio = null, texAgua = [], matRua, matCruz, matAvenida, matGrama, matCampo, chuva, pmrem, envCena, envAlvo, envDia = -1, envChuva = null, diaAtual = 1;
-  const relogio = () => performance.now() / 1000;
+  let relogioExtra = 0; // os testes adiantam o relógio para simular minutos de trânsito de uma vez
+  const relogio = () => performance.now() / 1000 + relogioExtra;
 
   const posX = c => c - LARGURA / 2 + .5;
   const posZ = r => r - ALTURA / 2 + .5;
@@ -2223,7 +2224,9 @@ const Cena = (() => {
       const latAlvo = MICRO.includes(k.tipo) ? LAT_MICRO : FAIXAS_AV[alvo], dLat = latAlvo - k.lat;
       const ladoLivre = Math.abs(dLat) < .01 || !obst.some(o => o !== k && o.horizontal === k.horizontal && o.sentido === k.sentido &&
         Math.abs((o.lat ?? .1) - latAlvo) < .09 && Math.abs((o.p - k.p) * k.sentido) < (k.comp + o.comp) / 2 + .1);
-      if (ladoLivre) k.lat += Math.sign(dLat) * Math.min(Math.abs(dLat), dt * .35);
+      // quem já começou a trocar de faixa termina a manobra (parado entre as duas faixas, travaria as duas)
+      const naFaixa = [...FAIXAS_AV, LAT_MICRO].some(f => Math.abs(k.lat - f) < .01);
+      if (ladoLivre || !naFaixa) k.lat += Math.sign(dLat) * Math.min(Math.abs(dLat), dt * .35);
       // não encosta no carro da frente na mesma faixa: o passo nunca passa do espaço que sobra,
       // e quem já ficou colado (ou lado a lado no meio de uma troca de faixa) espera o outro abrir distância
       const iK = obst.indexOf(k);
@@ -2252,14 +2255,17 @@ const Cena = (() => {
         k.desde += Math.abs(passo);
         // conversão à esquerda: escolhe a rua com antecedência, passa para a faixa da esquerda
         // e, na hora de virar, cede passagem a quem vem no sentido contrário (CTB, art. 38, parágrafo único)
-        if (k.desde > 1.5 && !k.plano) {
+        if (k.desde > 1.5 && !k.plano && !MICRO.includes(k.tipo)) { // bicicleta e patinete andam no bordo direito: só viram à direita
           const jn = vias[eixo].juncoes.find(x => { const a = (x.s - k.p) * k.sentido; return a > .8 && a < 2.5 && x.s !== k.recusou && ladoDireito(tr, x.s, -k.sentido) === x.d; });
-          if (jn) { if (Math.random() < .5) k.plano = jn; else k.recusou = jn.s; }
+          if (jn) { if (Math.random() < .5) { k.plano = jn; k.esperaPlano = 0; } else k.recusou = jn.s; }
         }
         if (k.plano) {
           if ((k.plano.s - k.p - passo) * k.sentido <= 0) {
             const vem = frota.some(o => o !== k && o.horizontal === k.horizontal && o.sentido !== k.sentido && Math.abs(o.p - k.plano.s) < 1.3) || pedestreNaBoca(k.plano);
-            if (vem || k.lat > .15) { k.p = k.plano.s; passo = 0; }
+            // espera um pouco; se o outro sentido não abre (ou não conseguiu ir para a faixa da esquerda), desiste e segue em frente,
+            // em vez de travar a avenida inteira atrás de si
+            if ((vem || k.lat > .15) && (k.esperaPlano = (k.esperaPlano || 0) + dt) > 4) { k.recusou = k.plano.s; k.plano = null; }
+            else if (vem || k.lat > .15) { k.p = k.plano.s; passo = 0; }
             else { const j = k.plano; k.plano = null; sairDaAvenida(k, j); return; }
           }
         }
@@ -5457,6 +5463,14 @@ const Cena = (() => {
     posTelaFala(k) { const sp = GRUPO_VIDA.falas && GRUPO_VIDA.falas.children[k]; if (!sp) return null; const v = sp.position.clone().project(camera), b = cv.getBoundingClientRect(); return { x: b.left + (v.x + 1) / 2 * b.width + 6, y: b.top + (1 - v.y) / 2 * b.height - 14 }; },
     extras: () => extras.filter(k => k.obj.visible).map(k => k.tipo),
     // todos os que andam pela cidade, com a escala em relação ao tamanho normal (para testar que ninguém pisca)
+    // para os testes: avança o trânsito e os pedestres em passos de 50 ms, sem desenhar (como se o jogo rodasse liso)
+    simular(segundos) {
+      for (let q = 0; q < segundos * 20; q++) {
+        relogioExtra += .05; const t = relogio(), sinal = acenderSemaforos(t);
+        sincronizarCarros(); moverCarros(.05, sinal); moverCarrosLocais(.05, sinal);
+        sincronizarPessoas(); moverPessoas(.05, t, luzesAgora); moverExtras(.05, t);
+      }
+    },
     atores: () => carros.map(k => ({ obj: k.obj, tipo: 'avenida', esc: k.obj.scale.x, saindo: !!k.saindo }))
       .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85) })))
       .concat(pessoas.map(k => ({ obj: k.obj, tipo: 'pessoa', esc: k.obj.scale.x / (k.base || 1) })))
@@ -5517,7 +5531,7 @@ const Cena = (() => {
     carroDeTeste() { const c = carrosLocais.find(o => o.teste); if (!c) return null; const k = c.av; return { x: c.obj.position.x, z: c.obj.position.z, manobra: !!c.manobra, av: !!k, lat: k && k.lat, p: k && k.p, sentido: k && k.sentido, tile: c.tile }; },
     veiculos: () => carros.map(k => ({ k, local: false })).concat(carrosLocais.map(c => ({ k: c.av || c, local: !c.av, c })))
       .filter(({ k }) => k.obj && k.obj.visible && (!k.obj.userData || true))
-      .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p, fila: !!k.fila }; }),
+      .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p, fila: !!k.fila, plano: !!k.plano, dono: !!k.dono, parado: k.parado > 0, saindo: !!k.saindo }; }),
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
     girando: () => !!(controls && controls.autoRotate),
     voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },
