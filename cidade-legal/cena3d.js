@@ -1260,10 +1260,17 @@ const Cena = (() => {
       const arco = new THREE.ExtrudeGeometry(f, { depth: .78, bevelEnabled: false }); arco.translate(0, 0, -.39);
       deck.add(malha(arco, IMG.tijolo_cor ? pbr('tijolo', 2, 2, { color: '#E6CDB5' }) : mat('#B5734E')));
       deck.add(caixa(1, .06, .82, IMG.concreto_cor ? pbr('concreto', 1, 1, { color: '#D8D4CC' }) : mat('#BDB8AE'), 0, -.02));
-      const pista = caixa(1, .012, .62, matRua, 0, .04); pista.castShadow = false; deck.add(pista);
+      // ponte duplicada: pista alargada até quase o parapeito, duas faixas por sentido e mureta no meio
+      const dupla = i >= 0 && s.mapa[i] && s.mapa[i].dupla;
+      const pista = caixa(1, .012, dupla ? .74 : .62, dupla ? matAvenida : matRua, 0, .04); pista.castShadow = false; deck.add(pista);
       const parapeito = [];
+      if (dupla) {
+        parapeito.push([new THREE.BoxGeometry(1, .03, .03), '#C9C4BA', Mx(0, .06, 0)]);                 // mureta central
+        [-1, 1].forEach(l => { for (let x = -.45; x < .5; x += .2) parapeito.push([new THREE.BoxGeometry(.1, .004, .012), '#F5F5F5', Mx(x + .05, .048, l * .195)]); }); // tracejado entre as faixas
+      }
       [-1, 1].forEach(l => {
-        parapeito.push([new THREE.BoxGeometry(1, .022, .09), '#D9D4CA', Mx(0, .051, l * .355)]);   // calçada
+        if (dupla) parapeito.push([new THREE.BoxGeometry(1, .022, .03), '#D9D4CA', Mx(0, .051, l * .385)]); // calçada estreita (a pista ocupou o resto)
+        else parapeito.push([new THREE.BoxGeometry(1, .022, .09), '#D9D4CA', Mx(0, .051, l * .355)]);   // calçada
         parapeito.push([new THREE.BoxGeometry(1, .012, .03), '#C7B9A6', Mx(0, .046, l * .405)]);
         for (let x = -.46; x <= .47; x += .046) parapeito.push([new THREE.CylinderGeometry(.006, .008, .05, 6), '#E7E0D2', Mx(x, .077, l * .405)]);
         parapeito.push([new THREE.BoxGeometry(1, .012, .034), '#E7E0D2', Mx(0, .108, l * .405)]);
@@ -2143,12 +2150,18 @@ const Cena = (() => {
     return melhor;
   }
   // dispositivos instalados nas avenidas, como posições ao longo de cada eixo
-  function posicionarCarro(k, faixa) {
+  function posicionarCarro(k, faixa, peloMovimento) {
     const [px, pz, tx, tz] = pontoNoTrajeto(trajetoAvenida(k.horizontal ? 'h' : 'v'), k.p);
     const x = px - tz * faixa, z = pz + tx * faixa; // faixa > 0: à direita de quem anda no sentido do trajeto
-    const dx = x - k.obj.position.x, dz = z - k.obj.position.z;
-    if (Math.hypot(dx, dz) > 1e-4 && Math.hypot(dx, dz) < .5) k.obj.rotation.y = Math.atan2(-dz, dx);
-    else if (Math.hypot(dx, dz) >= .5) k.obj.rotation.y = Math.atan2(-tz * k.sentido, tx * k.sentido);
+    // o carro aponta para onde a pista vai (nunca pelo deslocamento do quadro: parado, um ajuste de lado o fazia girar),
+    // com uma leve guinada enquanto troca de faixa
+    const anda = k.pAnt === undefined ? 0 : (k.p - k.pAnt) * k.sentido, lado = k.faixaAnt === undefined ? 0 : (faixa - k.faixaAnt) * k.sentido;
+    const guinada = anda > 1e-4 ? Math.max(-.35, Math.min(.35, Math.atan2(lado, anda))) : 0;
+    k.guinada = (k.guinada || 0) + (guinada - (k.guinada || 0)) * .3;
+    k.obj.rotation.y = Math.atan2(-tz * k.sentido, tx * k.sentido) - k.guinada;
+    // na meia-volta do retorno o carro gira de verdade: aí a direção vem do próprio movimento
+    if (peloMovimento) { const dx = x - k.obj.position.x, dz = z - k.obj.position.z; if (Math.hypot(dx, dz) > 1e-4) k.obj.rotation.y = Math.atan2(-dz, dx); }
+    k.pAnt = k.p; k.faixaAnt = faixa;
     k.obj.position.set(x, 0, z);
   }
   function viasNasAvenidas() {
@@ -2187,7 +2200,7 @@ const Cena = (() => {
         const f = (k.volta.f = Math.min(1, k.volta.f + (reduzido ? 0 : k.v * .6 * dt / (Math.PI * .1))));
         const ang = f * Math.PI, s0 = k.volta.s0;
         k.p = k.volta.c + s0 * .1 * Math.sin(ang);
-        posicionarCarro(k, s0 * .1 * Math.cos(ang));
+        posicionarCarro(k, s0 * .1 * Math.cos(ang), true);
         if (f >= 1) { k.sentido = -s0; k.p = k.volta.c; k.volta = null; k.lat = .1; }
         return;
       }
@@ -2199,7 +2212,7 @@ const Cena = (() => {
         return;
       }
       const emerg = emergenciaAtiva() && ['ambulancia', 'bombeiro', 'policia'].includes(k.tipo);
-      let passo = reduzido ? 0 : k.v * (emerg ? 1.5 : 1) * k.sentido * dt;
+      let passo = reduzido ? 0 : k.v * (emerg ? 1.5 : 1) * k.sentido * dt * fatorCurva(tr, k.p, k.sentido * k.lat);
       // semáforo do cruzamento das avenidas; com rotatória, cede a vez a quem já está nela
       const ate = ((centroDe(k) - k.sentido * .66) - k.p) * k.sentido;
       if (cruzRot) {
@@ -2269,7 +2282,9 @@ const Cena = (() => {
             else { const j = k.plano; k.plano = null; sairDaAvenida(k, j); return; }
           }
         }
-        const j = !k.plano && k.desde > 1.5 && vias[eixo].juncoes.find(jn => (jn.s - k.p) * k.sentido > 0 && (jn.s - k.p - passo) * k.sentido <= 0 && ladoDireito(tr, jn.s, k.sentido) === jn.d);
+        // conversão à direita: começa um pouco antes da esquina, porque a faixa onde entra na rua fica do lado de cá dela
+        const antesDaEsquina = jn => jn.s - k.sentido * .35;
+        const j = !k.plano && k.desde > 1.5 && vias[eixo].juncoes.find(jn => (antesDaEsquina(jn) - k.p) * k.sentido > 0 && (antesDaEsquina(jn) - k.p - passo) * k.sentido <= 0 && ladoDireito(tr, jn.s, k.sentido) === jn.d);
         if (j && !pedestreNaBoca(j) && Math.random() < .6) { sairDaAvenida(k, j); return; }
         if (k.p + passo < .6 || k.p + passo > tr.len - .6) { k.dono.av = null; reposicionar(k.dono); return; }
       }
@@ -2293,6 +2308,16 @@ const Cena = (() => {
     });
     for (let n = carros.length - 1; n >= 0; n--) if (carros[n].remover) scene.remove(carros.splice(n, 1)[0].obj);
   }
+  // na curva, a faixa de fora é mais longa que o eixo da via e a de dentro, mais curta: o passo é medido no chão
+  // (antes, quem ia por fora "acelerava" na curva); e todos reduzem nas curvas fechadas
+  function fatorCurva(tr, p, faixa) {
+    const d = .15, a = pontoNoTrajeto(tr, p - d), b = pontoNoTrajeto(tr, p + d);
+    const giro = Math.acos(Math.max(-1, Math.min(1, a[2] * b[2] + a[3] * b[3])));
+    if (giro < .01) return 1;
+    const chao = Math.hypot((b[0] - b[3] * faixa) - (a[0] - a[3] * faixa), (b[1] + b[2] * faixa) - (a[1] + a[2] * faixa)) / (2 * d);
+    const reduz = 1 / (1 + .3 * giro / (2 * d)); // curvatura (1/raio): raio de meio lote anda a ~60%
+    return reduz / Math.max(.4, chao);
+  }
   // pedal da bicicleta e rodas das motos, bicicletas e patinetes
   function animarDuasRodas(obj, t, andando) {
     const u = obj.userData;
@@ -2305,18 +2330,22 @@ const Cena = (() => {
     const [, , tx, tz] = pontoNoTrajeto(tr, p), hx = tx * sentido, hz = tz * sentido, rx = -hz, rz = hx;
     return DIRV.findIndex(([dx, dz]) => dx * rx + dz * rz > .9);
   }
-  // curva de manobra (entrar ou sair da avenida): Bézier de E até X passando pela "esquina" C
-  function manobra(c, E, h, X, fim) {
-    const d = (X[0] - E[0]) * h[0] + (X[1] - E[1]) * h[1], C = [E[0] + h[0] * d, E[1] + h[1] * d];
-    c.manobra = { P: [E, C, X], u: 0, len: Math.hypot(C[0] - E[0], C[1] - E[1]) + Math.hypot(X[0] - C[0], X[1] - C[1]) || .1, fim };
+  // curva de manobra (entrar ou sair da avenida): Bézier cúbica que sai de E na direção h e chega em X já na direção hFim
+  // da pista (antes, a curva terminava torta e o carro girava de repente ao entrar na faixa)
+  function manobra(c, E, h, X, fim, hFim) {
+    const dist = Math.hypot(X[0] - E[0], X[1] - E[1]), a = Math.min(.6, dist * .5);
+    const P1 = [E[0] + h[0] * a, E[1] + h[1] * a], P2 = [X[0] - hFim[0] * a, X[1] - hFim[1] * a];
+    const len = (dist + a * 2 + Math.hypot(P2[0] - P1[0], P2[1] - P1[1])) / 2 || .1; // aproximação do comprimento da curva
+    c.manobra = { P: [E, P1, P2, X], u: 0, len, fim };
   }
   function moverManobra(c, dt) {
-    const m = c.manobra, [E, C, X] = m.P;
+    const m = c.manobra, [A, B, C, D] = m.P;
     m.u = Math.min(1, m.u + (reduzido ? 0 : c.v * dt / m.len));
     const u = m.u, a = 1 - u;
-    c.obj.position.set(a * a * E[0] + 2 * a * u * C[0] + u * u * X[0], .013, a * a * E[1] + 2 * a * u * C[1] + u * u * X[1]);
-    const dx = 2 * a * (C[0] - E[0]) + 2 * u * (X[0] - C[0]), dz = 2 * a * (C[1] - E[1]) + 2 * u * (X[1] - C[1]);
-    if (Math.hypot(dx, dz) > 1e-6) c.obj.rotation.y = Math.atan2(-dz, dx);
+    const pt = k => a * a * a * A[k] + 3 * a * a * u * B[k] + 3 * a * u * u * C[k] + u * u * u * D[k];
+    const tg = k => 3 * a * a * (B[k] - A[k]) + 6 * a * u * (C[k] - B[k]) + 3 * u * u * (D[k] - C[k]);
+    c.obj.position.set(pt(0), .013, pt(1));
+    if (Math.hypot(tg(0), tg(1)) > 1e-6) c.obj.rotation.y = Math.atan2(-tg(1), tg(0));
     if (m.u >= 1) { const f = m.fim; delete c.manobra; f(); }
   }
   // rua local → avenida: para no PARE, espera um espaço e entra virando à direita, na faixa da direita
@@ -2337,7 +2366,7 @@ const Cena = (() => {
     }
     c.pare = (c.pare || 0) + dt;
     if (c.pare < .9) return; // parada obrigatória
-    if (pedestreEm(c.obj.position.x + h[0] * .08, c.obj.position.z + h[1] * .08, .3)) return; // alguém passando na calçada: espera
+    if (pedestreEm(c.obj.position.x + h[0] * .27, c.obj.position.z + h[1] * .27, .3)) return; // alguém passando na calçada: espera
     // à direita basta o sentido em que vai entrar estar livre; à esquerda cruza a avenida: os dois sentidos precisam estar livres
     const frota = carros.concat(carrosLocais.filter(o => o.av).map(o => o.av));
     if (frota.some(o => o.horizontal === (eixo === 'h') && (esq || o.sentido === sentidoDe) && Math.abs(o.p - sA) < (esq ? 1.5 : 1.2))) { if (c.pare > 8) sumir(c); return; }
@@ -2348,10 +2377,11 @@ const Cena = (() => {
     c.reservaAv = { horizontal: eixo === 'h', sentido: sentidoDe, p: pDest, comp: COMPRIMENTO[c.tipo] || .3, lat: MICRO.includes(c.tipo) ? LAT_MICRO : lat };
     manobra(c, [c.obj.position.x, c.obj.position.z], h, X, () => {
       const micro = MICRO.includes(c.tipo); delete c.reservaAv;
+      // chega na faixa onde a manobra terminou; bicicleta e patinete vão depois para o bordo, aos poucos
       c.av = { tipo: c.tipo || 'carro', obj: c.obj, horizontal: eixo === 'h', sentido: sentidoDe, p: pDest, comp: COMPRIMENTO[c.tipo] || .3, v: micro ? c.v + .05 : c.tipo === 'moto' ? 1.2 : .8 + Math.random() * .3,
-        faixa: esq ? 0 : (Math.random() < .5 ? 1 : 0), lat: micro ? LAT_MICRO : lat, dono: c, desde: 0 };
+        faixa: esq ? 0 : (Math.random() < .5 ? 1 : 0), lat, dono: c, desde: 0 };
       c.tile = -2; c.pare = 0; c.vira = null; c.ladoCurva = null;
-    });
+    }, [tx * sentidoDe, tz * sentidoDe]);
   }
   // avenida → rua local, virando à direita
   function sairDaAvenida(k, j) {
@@ -2359,7 +2389,7 @@ const Cena = (() => {
     const [cx, cz] = centroLote(L), X = [cx - h[0] * .35 - h[1] * FAIXA_LOCAL, cz - h[1] * .35 + h[0] * FAIXA_LOCAL];
     const [, , tx, tz] = pontoNoTrajeto(trajetoAvenida(k.horizontal ? 'h' : 'v'), k.p);
     c.av = null;
-    manobra(c, [c.obj.position.x, c.obj.position.z], [tx * k.sentido, tz * k.sentido], X, () => { entrarNoLote(c, L, ent); c.s = Math.min(.15, c.tr.len); });
+    manobra(c, [c.obj.position.x, c.obj.position.z], [tx * k.sentido, tz * k.sentido], X, () => { entrarNoLote(c, L, ent); c.s = Math.min(.15, c.tr.len); }, h);
   }
 
 
@@ -2972,7 +3002,12 @@ const Cena = (() => {
     let a = 0, b = tr.acum.length - 1;
     while (b - a > 1) { const m = (a + b) >> 1; if (tr.acum[m] < p) a = m; else b = m; }
     const P = tr.pts[a], Q = tr.pts[b], seg = (tr.acum[b] - tr.acum[a]) || 1, u = Math.max(0, Math.min(1, (p - tr.acum[a]) / seg));
-    return [P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u, (Q[0] - P[0]) / seg, (Q[1] - P[1]) / seg];
+    // a direção muda aos poucos de um segmento para o outro (antes girava aos saltos nas curvas, a cada ponto do trajeto)
+    const dir = k => { const A = tr.pts[k], B = tr.pts[k + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return [(B[0] - A[0]) / L, (B[1] - A[1]) / L]; };
+    let [tx, tz] = dir(a);
+    const viz = u < .5 ? a - 1 : a + 1;
+    if (viz >= 0 && viz < tr.pts.length - 1) { const [vx, vz] = dir(viz), w = u < .5 ? .5 - u : u - .5; tx += (vx - tx) * w; tz += (vz - tz) * w; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; }
+    return [P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u, tx, tz];
   }
 
   /* ── Carros nas ruas locais: seguem curvas, giram na rotatória e retornam onde é permitido ── */
@@ -3027,6 +3062,7 @@ const Cena = (() => {
     entrarNoLote(c, i, con[Math.floor(Math.random() * con.length)]);
     c.s = Math.random() * c.tr.len * .5; c.obj.visible = true; c.surgindo = 0;
   }
+  const RECUO_PARE = .2; // o centro do carro para a .3 do meio do lote: a frente fica antes da linha branca (a .44)
   // o carro some encolhendo (e reaparece em outro trecho, ou sai de vez), em vez de piscar
   function sumir(c) { if (c.sumindo === undefined) { c.sumindo = c.surgindo ?? 1; delete c.surgindo; } }
   function moverCarrosLocais(dt, sinal) {
@@ -3075,11 +3111,13 @@ const Cena = (() => {
       // já dentro do trecho com faixa: se alguém começou a atravessar, para antes das listras
       const vt = s.mapa[c.tile].via, linha = c.tr.len / 2 - .24;
       if (((vt === 'faixaPedestre' && travessia(c.tile, relogio()) >= 0) || (vt === 'semaforoPedestre' && faseSemPed(c.tile, relogio()).carros === 'vermelho')) && c.s <= linha && c.s + passo > linha) passo = Math.max(0, linha - c.s);
-      if (c.s + passo >= c.tr.len) {
-        const prox = vizinhoNa(c.tile, c.sai);
+      // PARE: para antes da linha de retenção, sem pôr a frente na calçada nem na faixa de pedestres da avenida
+      const proxAv = vizinhoNa(c.tile, c.sai), recuo = !ehLocal(proxAv) && avenida.has(proxAv) ? RECUO_PARE : 0;
+      if (c.s + passo >= c.tr.len - recuo) {
+        const prox = proxAv;
         if (!ehLocal(prox)) {
           if (!avenida.has(prox)) { sumir(c); return; }
-          c.s = c.tr.len - .001; entrarNaAvenida(c, prox, dt); // PARE: espera um espaço e entra na avenida
+          c.s = c.tr.len - recuo; entrarNaAvenida(c, prox, dt); // espera um espaço e entra na avenida
           if (c.manobra) return;
           passo = 0;
         } else {
@@ -4755,7 +4793,7 @@ const Cena = (() => {
     const temReurb = conta(s, 'reurb') > 0;
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
-      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + orientacaoPonte(i) : tipo;
+      const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + orientacaoPonte(i) + (l.dupla ? 'd' : '') : tipo;
       const chave = base && base + ':' + ((l && l.nivel) || 1) + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
       if (tiposNoLote[i] === chave) return;
       if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
@@ -5472,7 +5510,7 @@ const Cena = (() => {
       }
     },
     atores: () => carros.map(k => ({ obj: k.obj, tipo: 'avenida', esc: k.obj.scale.x, saindo: !!k.saindo }))
-      .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85) })))
+      .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85), estado: c.manobra ? 'manobra' : c.av ? 'avenida' : 'rua', tile: c.tile, ent: c.ent, sai: c.sai, s: c.s, pare: c.pare || 0, veiculo: c.tipo })))
       .concat(pessoas.map(k => ({ obj: k.obj, tipo: 'pessoa', esc: k.obj.scale.x / (k.base || 1) })))
       .concat(extras.map(k => ({ obj: k.obj, tipo: k.tipo, esc: k.obj.scale.x / (k.base || 1) }))),
     posBloco: () => (GRUPO_VIDA.festa && GRUPO_VIDA.festa.userData.bloco ? GRUPO_VIDA.festa.userData.bloco.position.clone() : null),
@@ -5524,7 +5562,7 @@ const Cena = (() => {
     // para os testes: põe o primeiro carro das ruas locais no fim do lote i, saindo pelo lado 'sai' (lado: lado da avenida a seguir na curva)
     carroLocalNoPare(i, ent, sai, lado) {
       const c = carrosLocais.find(o => !o.manobra && !o.av && !MICRO.includes(o.tipo) && o.tipo !== 'moto'); if (!c) return false;
-      c.tile = i; c.ent = ent; c.sai = sai; c.tr = trajetoLocal(i, ent, sai, c.pista); c.s = c.tr.len - .01; c.vira = null; c.ladoCurva = lado ?? null; c.pare = 0;
+      c.tile = i; c.ent = ent; c.sai = sai; c.tr = trajetoLocal(i, ent, sai, c.pista); c.s = c.tr.len - RECUO_PARE; c.vira = null; c.ladoCurva = lado ?? null; c.pare = 0;
       c.obj.visible = true; delete c.surgindo; delete c.sumindo; delete c.sair; c.obj.scale.setScalar(c.base || .85); c.teste = true; carrosLocais.forEach(o => { if (o !== c) o.teste = false; });
       return true;
     },

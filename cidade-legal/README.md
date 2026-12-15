@@ -294,6 +294,8 @@ Ninguém pisca na tela: quando começa ou acaba a hora do rush, anoitece ou a po
 
 A avenida não trava: quem espera para virar à esquerda e não consegue (o outro sentido não abre) desiste em até 4 s e segue em frente; bicicleta e patinete, que andam no bordo direito, só viram à direita; e quem começou a trocar de faixa termina a manobra, em vez de parar entre as duas faixas. O mesmo teste simula 4 minutos de rush numa cidade cheia (`Mapa.simular`) e confere que nenhum veículo fica 30 s parado no mesmo ponto.
 
+Nas curvas, o passo dos carros é medido no chão (quem vai pela faixa de fora não "acelera") e todos reduzem nas curvas fechadas. O carro aponta sempre para a direção da pista, que muda aos poucos ao longo da curva, com uma leve guinada ao trocar de faixa. As manobras entre rua local e avenida são curvas que já terminam alinhadas com a faixa, e a conversão à direita começa um pouco antes da esquina. No PARE, o carro espera com a frente antes da linha de retenção, fora da calçada e da faixa de pedestres da avenida. O teste confere, quadro a quadro, que nenhum veículo sai da rua, dá salto ou gira de repente.
+
 | Dispositivo | Onde pode | O que ensina |
 |---|---|---|
 | 🔄 Rotatória | Cruzamento de 3 ou 4 ruas (substitui o semáforo) | Preferência de quem já circula na rotatória (CTB, art. 29, III, "b"); seta antes de sair (art. 35) |
@@ -314,6 +316,7 @@ Cada prédio gera viagens na hora do rush (quem mora e quem trabalha nele). Elas
   - A confirmação ensina a **demanda induzida**: a rua duplicada atrai +12% de carros.
   - Ensina também a prioridade do coletivo e do não motorizado (Lei 12.587/2012, art. 6º, II), o Plano de Mobilidade obrigatório acima de 20 mil habitantes (art. 24, §1º) e o EIV, que analisa a geração de tráfego (Estatuto da Cidade, arts. 36 e 37, V).
 - **Visão 🚗 Trânsito:** pinta cada trecho de verde, amarelo, laranja ou vermelho. A rua duplicada ganha contorno azul.
+- **Ponte duplicada:** a ponte local também pode ser duplicada (💰 160, mais que a rua): ganha duas faixas por sentido e mureta no meio. A confirmação explica que é obra na margem do rio, Área de Preservação Permanente (Lei 12.651/2012, art. 3º, VIII, "b", e art. 8º). As avenidas principais já têm duas faixas em cada sentido.
 - **Na animação:** os carros andam mais devagar nos trechos congestionados, e as ruas com mais viagens ganham mais carros.
 - **Distância entre veículos:**
   - nas avenidas, o passo nunca passa do espaço livre à frente;

@@ -11,7 +11,12 @@ const LEI_EIV = 'Estatuto da Cidade (Lei 10.257/2001), arts. 36 e 37, V: o Estud
 let TRANSITO = null; // atualizado a cada calcular() (não vai para o salvamento)
 
 const ehRuaLocalT = i => s.mapa[i] && ['ruaLocal', 'ponteLocal'].includes(s.mapa[i].tipo);
-const podeDuplicar = i => !!(s.mapa[i] && s.mapa[i].tipo === 'ruaLocal' && !s.mapa[i].dupla);
+const podeDuplicar = i => !!(s.mapa[i] && ['ruaLocal', 'ponteLocal'].includes(s.mapa[i].tipo) && !s.mapa[i].dupla);
+// alargar a ponte é obra maior (sobre o rio, na APP): custa mais que alargar a rua
+const CUSTO_DUPLICAR_PONTE = 160;
+const ehPonteT = i => !!(s.mapa[i] && s.mapa[i].tipo === 'ponteLocal');
+const custoDuplicar = l => (l && l.tipo === 'ponteLocal' ? CUSTO_DUPLICAR_PONTE : CUSTO_DUPLICAR);
+const LEI_APP_OBRA = 'Lei 12.651/2012 (Código Florestal), art. 3º, VIII, "b", e art. 8º: obra do sistema viário é de utilidade pública e pode intervir na margem do rio (APP), com autorização do órgão ambiental.';
 // transporte coletivo, bicicleta e patinete tiram parte das viagens de carro (até 35%)
 function parteNoColetivo() {
   const ciclo = s.mapa.reduce((a, l) => a + (l && (l.acess || []).includes('ciclovia') ? 1 : 0), 0);
@@ -89,11 +94,11 @@ function extraTransito(i) {
   if (!l || !ehRuaLocalT(i)) return '';
   const t = transitoDe(i);
   const linha = t ? `<p class="nota ${t.razao >= 1 ? 'aviso' : ''}">🚗 <b>Trânsito no rush:</b> ${NOME_NIVEL[t.nivel]}, ${fmt(t.carga)} viagens para capacidade de ${fmt(t.cap)}${l.dupla ? ' (rua duplicada)' : ''}.
-      ${t.razao >= 1 && !l.dupla ? ' Dá para <b>duplicar</b> a rua, mas ônibus, ciclofaixa e patinete também tiram carros dela.' : ''}</p>`
+      ${t.razao >= 1 && !l.dupla ? ` Dá para <b>duplicar</b> ${ehPonteT(i) ? 'a ponte' : 'a rua'}, mas ônibus, ciclofaixa e patinete também tiram carros dela.` : ''}</p>`
     : '<p class="nota">🚗 Este trecho ainda não está ligado à avenida: nenhum carro passa por ele.</p>';
-  const botao = l.tipo !== 'ruaLocal' ? ''
-    : l.dupla ? `<div class="botoes"><button class="btn" id="m-desduplicar">↩️ Voltar a uma faixa por sentido (+${fmt(Math.floor(CUSTO_DUPLICAR / 2))})</button></div>`
-    : `<div class="botoes"><button class="btn" id="m-duplicar" ${s.dinheiro < CUSTO_DUPLICAR ? 'disabled' : ''}>↔️ Duplicar a rua (💰 ${fmt(CUSTO_DUPLICAR)})</button></div>`;
+  const custo = custoDuplicar(l), nome = ehPonteT(i) ? 'a ponte' : 'a rua';
+  const botao = l.dupla ? `<div class="botoes"><button class="btn" id="m-desduplicar">↩️ Voltar ${nome} a uma faixa por sentido (+${fmt(Math.floor(custo / 2))})</button></div>`
+    : `<div class="botoes"><button class="btn" id="m-duplicar" ${s.dinheiro < custo ? 'disabled' : ''}>↔️ Duplicar ${nome} (💰 ${fmt(custo)})</button></div>`;
   return linha + botao;
 }
 function aoAbrirTransito(i, cx) {
@@ -103,37 +108,39 @@ function aoAbrirTransito(i, cx) {
   if (v) v.onclick = () => { desduplicar(i); fecharModal(); };
 }
 function confirmarDuplicacao(i) {
-  const t = transitoDe(i);
+  const t = transitoDe(i), ponte = ehPonteT(i), custo = custoDuplicar(s.mapa[i]);
   abrirModal(`<div class="cab-modal" style="--cor:#4E5663"><span class="icone-grande">↔️</span>
-      <div><small>Mobilidade urbana</small><h2>Duplicar este trecho?</h2></div></div>
-    <p>A rua passa a ter <b>duas faixas em cada sentido</b>, com canteiro central: a capacidade sobe de ${CAP_RUA} para ${CAP_DUPLA} viagens no rush${t ? ` (hoje: ${fmt(t.carga)})` : ''}.</p>
-    <p class="nota">🚦 <b>Demanda induzida:</b> rua mais larga atrai mais carros (no jogo, +${Math.round((INDUZIDA - 1) * 100)}% no trecho). Só alargar ruas costuma adiar o congestionamento, não acabar com ele.</p>
+      <div><small>Mobilidade urbana</small><h2>Duplicar ${ponte ? 'esta ponte' : 'este trecho'}?</h2></div></div>
+    <p>${ponte ? 'A ponte é alargada e passa a ter' : 'A rua passa a ter'} <b>duas faixas em cada sentido</b>, ${ponte ? 'separadas por uma mureta' : 'com canteiro central'}: a capacidade sobe de ${CAP_RUA} para ${CAP_DUPLA} viagens no rush${t ? ` (hoje: ${fmt(t.carga)})` : ''}.</p>
+    ${ponte ? `<p class="nota">🌊 <b>Obra sobre o rio:</b> mexe na margem, que é Área de Preservação Permanente. <i>${LEI_APP_OBRA}</i> Por isso custa mais que alargar uma rua.</p>` : ''}
+    <p class="nota">🚦 <b>Demanda induzida:</b> ${ponte ? 'ponte' : 'rua'} mais larga atrai mais carros (no jogo, +${Math.round((INDUZIDA - 1) * 100)}% no trecho). Só alargar ruas costuma adiar o congestionamento, não acabar com ele.</p>
     <p class="nota">⚖️ A lei manda priorizar o transporte coletivo e a bicicleta: <i>${LEI_PNMU}</i> Cidades com mais de 20 mil habitantes precisam de Plano de Mobilidade Urbana (art. 24, §1º).</p>
     <p class="nota">🏗️ Obras e empreendimentos que geram muito tráfego passam pelo <b>EIV</b>. <i>${LEI_EIV}</i></p>
-    <div class="botoes"><button class="btn" id="m-nao">Cancelar</button><button class="btn primario" id="m-sim">↔️ Duplicar (💰 ${fmt(CUSTO_DUPLICAR)})</button></div>`, cx => {
+    <div class="botoes"><button class="btn" id="m-nao">Cancelar</button><button class="btn primario" id="m-sim">↔️ Duplicar (💰 ${fmt(custo)})</button></div>`, cx => {
     cx.querySelector('#m-nao').onclick = () => (dispositivos(s.mapa[i]).length ? abrirVia(i) : abrirPredio(i));
     cx.querySelector('#m-sim').onclick = () => { if (duplicar(i)) fecharModal(); };
   });
 }
 function duplicar(i) {
   if (!podeDuplicar(i)) return false;
-  if (s.dinheiro < CUSTO_DUPLICAR) { toast(faltaCaixa(CUSTO_DUPLICAR)); return false; }
+  const custo = custoDuplicar(s.mapa[i]), ponte = ehPonteT(i);
+  if (s.dinheiro < custo) { toast(faltaCaixa(custo)); return false; }
   const antes = copia(s.mapa[i]);
-  s.dinheiro -= CUSTO_DUPLICAR;
+  s.dinheiro -= custo;
   s.mapa[i].dupla = true;
   s.duplicadas = (s.duplicadas || 0) + 1;
-  anotar(i, antes, -CUSTO_DUPLICAR, '↔️ duplicação da rua');
-  if (s.duplicadas === 1) registrar('↔️ Primeira rua duplicada. Lembre: ônibus e ciclofaixa também desafogam o trânsito (Lei 12.587/2012, art. 6º, II).');
+  anotar(i, antes, -custo, ponte ? '↔️ duplicação da ponte' : '↔️ duplicação da rua');
+  if (s.duplicadas === 1) registrar(`↔️ Primeira ${ponte ? 'ponte' : 'rua'} duplicada. Lembre: ônibus e ciclofaixa também desafogam o trânsito (Lei 12.587/2012, art. 6º, II).`);
   som('construir'); render();
-  flutuar(i, `−${CUSTO_DUPLICAR} 💰`, 'neg');
+  flutuar(i, `−${custo} 💰`, 'neg');
   return true;
 }
 function desduplicar(i) {
   const l = s.mapa[i];
   if (!l || !l.dupla) return;
-  const antes = copia(l), volta = Math.floor(CUSTO_DUPLICAR / 2);
+  const antes = copia(l), volta = Math.floor(custoDuplicar(l) / 2);
   delete l.dupla; s.dinheiro += volta;
-  anotar(i, antes, volta, '↩️ rua volta a uma faixa por sentido');
+  anotar(i, antes, volta, l.tipo === 'ponteLocal' ? '↩️ ponte volta a uma faixa por sentido' : '↩️ rua volta a uma faixa por sentido');
   render();
 }
 

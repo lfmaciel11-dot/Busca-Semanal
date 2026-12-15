@@ -62,6 +62,32 @@ rodar('Trânsito e ruas duplicadas', async nav => {
   const via = await pag.evaluate(i => { s.mapa[i].via = 'lombada'; abrirVia(i); const h = document.querySelector('.modal').innerHTML; fecharModal(); delete s.mapa[i].via; render(); return /Trânsito no rush/.test(h) && /Duplicar a rua/.test(h); }, rua.trechos[3]);
   verificar(via, 'o painel de uma rua com lombada também oferece duplicar');
 
+  // PARE: o carro espera com a frente antes da linha de retenção, fora da calçada e da faixa de pedestres da avenida
+  const pare = await pag.evaluate(async i => {
+    if (!Mapa.carroLocalNoPare(i, 0, 2)) return null;
+    await new Promise(r => setTimeout(r, 150));
+    const c = Mapa.carroDeTeste(), borda = Math.floor(i / LARGURA) - ALTURA / 2 + 1; // divisa com a avenida, ao sul
+    return { dist: borda - c.z, manobra: c.manobra || c.av };
+  }, rua.trechos[0]);
+  verificar(pare && !pare.manobra && pare.dist > .17 && pare.dist < .25, `no PARE o carro espera antes da linha (centro a ${pare && pare.dist.toFixed(2)} da divisa; a frente não passa da faixa branca)`);
+
+  // ponte local também pode ser duplicada: custa mais e a confirmação explica a obra na margem do rio (APP)
+  const ponte = await pag.evaluate(() => {
+    const i = s.mapa.findIndex(l => l && l.tipo === 'agua'); if (i < 0) return null;
+    s.mapa[i] = { tipo: 'ponteLocal' }; s.dinheiro = 5000; render();
+    abrirPredio(i);
+    const painel = document.querySelector('.modal').innerHTML;
+    document.getElementById('m-duplicar').click();
+    const conf = document.querySelector('.modal').textContent, antes = s.dinheiro;
+    document.getElementById('m-sim').click();
+    const r = { painel: /Duplicar a ponte/.test(painel), conf, dupla: !!s.mapa[i].dupla, gasto: antes - s.dinheiro, cap: TRANSITO.trechos[i] ? TRANSITO.trechos[i].cap : capacidadeRua(i) };
+    desfazerUltima(); r.desfez = !s.mapa[i].dupla;
+    s.mapa[i] = { tipo: 'agua' }; render(); return r;
+  });
+  verificar(ponte && ponte.painel && ponte.dupla && ponte.gasto === 160, `a ponte pode ser duplicada (−${ponte && ponte.gasto})`);
+  verificar(ponte && /12\.651/.test(ponte.conf) && /APP|Preservação Permanente/.test(ponte.conf), 'a confirmação da ponte explica a obra na margem do rio (Código Florestal)');
+  verificar(ponte && ponte.desfez, 'desfazer volta a ponte a uma faixa por sentido');
+
   // visão do trânsito e painel de necessidades
   const visao = await pag.evaluate(() => { escolherVisao('transito'); const leg = document.getElementById('legenda-visao').textContent; const r = Mapa.visao('transito'); escolherVisao(''); return { leg, pintados: r.pintados }; });
   verificar(/Trânsito no rush/.test(visao.leg) && visao.pintados >= 7, `visão 🚗 Trânsito pinta ${visao.pintados} trechos e explica as cores`);

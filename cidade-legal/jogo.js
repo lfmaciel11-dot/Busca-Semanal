@@ -973,7 +973,7 @@ function valorInvestido(l) {
   const p = PREDIOS[l.tipo];
   if (p) { v += p.custo; for (let n = 1; n < (l.nivel || 1); n++) v += Math.round(p.custo * .8 * n); }
   dispositivos(l).forEach(k => { v += PREDIOS[k].custo; });
-  if (l.dupla && typeof CUSTO_DUPLICAR !== 'undefined') v += CUSTO_DUPLICAR; // rua duplicada (transito.js)
+  if (l.dupla && typeof custoDuplicar === 'function') v += custoDuplicar(l); // rua ou ponte duplicada (transito.js)
   return v;
 }
 // o que existe no lote e pode ser demolido ('' se nada)

@@ -116,5 +116,28 @@ rodar('Carros e pedestres sem piscar', async nav => {
   });
   verificar(trava.t < 30, `4 min de rush: a avenida não trava (maior tempo parado no mesmo ponto: ${trava.t} s${trava.t ? ` em ${trava.x}, ${trava.z}` : ''})`);
 
+  // curvas e manobras: ninguém sai da rua, dá salto ou gira de repente (2 min de rush simulados, quadro a quadro)
+  const curvas = await pag.evaluate(() => {
+    const ruaEm = (x, z) => { const c = Math.floor(x + LARGURA / 2), r = Math.floor(z + ALTURA / 2); if (c < 0 || r < 0 || c >= LARGURA || r >= ALTURA) return true; const i = r * LARGURA + c; return ehRua(i) || lotesAvenida().has(i); };
+    const ant = new Map(), achou = { fora: [], salto: [], giro: [] };
+    for (let q = 0; q < 2400; q++) {
+      Mapa.definirHora(17.5); Mapa.simular(.05);
+      Mapa.atores().filter(a => a.tipo === 'local' || a.tipo === 'avenida').forEach(a => {
+        if (!(a.obj.visible && a.esc > .5)) { ant.delete(a.obj); return; }
+        const p = a.obj.position, ry = a.obj.rotation.y, o = ant.get(a.obj), onde = `${a.tipo}${a.estado ? '/' + a.estado : ''} em ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`;
+        if (!ruaEm(p.x, p.z)) achou.fora.push(onde);
+        if (o) {
+          const d = Math.hypot(p.x - o.x, p.z - o.z); if (d > .14) achou.salto.push(`${onde} (${d.toFixed(2)})`);
+          let g = Math.abs(ry - o.ry) % (2 * Math.PI); if (g > Math.PI) g = 2 * Math.PI - g; if (g > .6) achou.giro.push(`${onde} (${g.toFixed(2)} rad)`);
+        }
+        ant.set(a.obj, { x: p.x, z: p.z, ry });
+      });
+    }
+    return achou;
+  });
+  verificar(!curvas.fora.length, `nenhum veículo sai da rua${curvas.fora.length ? ': ' + curvas.fora.slice(0, 3).join('; ') : ''}`);
+  verificar(!curvas.salto.length, `nenhum veículo salta de um quadro para o outro${curvas.salto.length ? ': ' + curvas.salto.slice(0, 3).join('; ') : ''}`);
+  verificar(!curvas.giro.length, `nas curvas e manobras ninguém gira de repente${curvas.giro.length ? ': ' + curvas.giro.slice(0, 3).join('; ') : ''}`);
+
   verificar(erros.length === 0, 'sem erros no console' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
 });
