@@ -144,8 +144,10 @@ function abrirVia(i) {
       ${varios ? `<h3>${p.icone} ${p.nome} <small>${p.area}</small></h3>` : ''}
       ${p.aula ? (varios ? `<details><summary>Ver a aula</summary>${htmlAula(p)}</details>` : htmlAula(p)) : `<p class="resumo">${p.bonus}</p>`}
       <button class="btn perigo pequeno" data-remover="${k}">Remover ${varios ? p.nome : ''} (+${Math.floor(p.custo / 2)})</button></div>`; }).join('')}
+    ${typeof extraTransito === 'function' ? extraTransito(i) : ''}
     <div class="botoes"><button class="btn primario" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
+    if (typeof aoAbrirTransito === 'function') aoAbrirTransito(i, cx);
     cx.querySelectorAll('[data-remover]').forEach(b => b.onclick = () => {
       const k = b.dataset.remover, antes = copia(l), pendAntes = s.pendentes.filter(x => x.tile === i).map(copia);
       if (l.via === k) delete l.via; else l.acess = (l.acess || []).filter(x => x !== k);
@@ -460,6 +462,8 @@ function calcular() {
   felBonus += humorImpostos();           // imposto alto irrita, baixo agrada
   const prep = prepararCobertura();
   const gestao = typeof ajusteFelicidadeGestao === 'function' ? ajusteFelicidadeGestao : () => 0; // lixo, planos, patrimônio (gestao.js)
+  if (typeof calcularTransito === 'function') TRANSITO = calcularTransito(); // ruas congestionadas no rush (transito.js)
+  const penalTransito = typeof TRANSITO !== 'undefined' && TRANSITO ? TRANSITO.penal : 0;
   const avaliar = felSuposta => {
     const ocup = ocupacao(felSuposta), cobertura = coberturaServicos(ocup, prep);
     const faltas = [], descoberto = {};
@@ -476,6 +480,7 @@ function calcular() {
     const emprego = empregos(popCap * ocup);
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
     penal -= gestao(popCap * ocup);
+    penal += penalTransito;
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -910,6 +915,7 @@ function abrirPredio(i) {
     ${ampliavel(tipo) ? `<div class="nivel-predio"><span>Nível ${'⭐'.repeat(s.mapa[i].nivel || 1)}${'☆'.repeat(MAX_NIVEL - (s.mapa[i].nivel || 1))}</span>
       <small>${(s.mapa[i].nivel || 1) < MAX_NIVEL ? 'Ampliar soma +50% aos efeitos (renda, moradores, felicidade e atendimento).' : 'Nível máximo.'}</small></div>` : ''}
     ${typeof extraPredio === 'function' ? extraPredio(i) : ''}
+    ${typeof extraTransito === 'function' ? extraTransito(i) : ''}
     ${p.aula ? htmlAula(p) : `<p class="resumo">${p.cat === 'enfeite' ? 'Enfeites deixam a cidade mais agradável: cada um soma felicidade (até um limite de +12 no total).' : 'Obra de infraestrutura da cidade.'}${p.bonus ? ' ' + p.bonus : ''}</p>`}${extra}
     <div class="botoes">
       ${tipo !== 'prefeitura' && !s.mapa[i].tombado ? `<button class="btn perigo" id="m-demolir">${typeof ehPrivado === 'function' && ehPrivado(i) ? `🧨 Desapropriar e demolir (−${fmt(indenizacao(i))})` : `🧨 Demolir (+${fmt(Math.floor(valorInvestido(s.mapa[i]) / 2))})`}</button>` : ''}
@@ -934,6 +940,7 @@ function abrirPredio(i) {
     const d = cx.querySelector('#m-demolir');
     if (d) d.onclick = () => { fecharModal(); pedirDemolicao(i); };
     if (typeof aoAbrirPredio === 'function') aoAbrirPredio(i, cx);
+    if (typeof aoAbrirTransito === 'function') aoAbrirTransito(i, cx);
   });
 }
 
@@ -949,6 +956,7 @@ function valorInvestido(l) {
   const p = PREDIOS[l.tipo];
   if (p) { v += p.custo; for (let n = 1; n < (l.nivel || 1); n++) v += Math.round(p.custo * .8 * n); }
   dispositivos(l).forEach(k => { v += PREDIOS[k].custo; });
+  if (l.dupla && typeof CUSTO_DUPLICAR !== 'undefined') v += CUSTO_DUPLICAR; // rua duplicada (transito.js)
   return v;
 }
 // o que existe no lote e pode ser demolido ('' se nada)
@@ -1880,7 +1888,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-fechar-celular').onclick = () => abrirCelular(false);
   if (Mapa.visao) {
     const VISOES = [['', 'Nenhuma', '🏙️'], ['agua', 'Água', '💧'], ['esgoto', 'Esgoto', '🚽'], ['energia', 'Energia', '⚡'], ['educacao', 'Educação', '🏫'],
-      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿']];
+      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿'], ['transito', 'Trânsito', '🚗']];
     let visaoAtual = '';
     // liga uma visão (também chamada pelo painel de Necessidades); a legenda vem da mesma conta que a felicidade usa
     window.escolherVisao = k => {
@@ -1894,6 +1902,11 @@ document.addEventListener('DOMContentLoaded', () => {
           Lotes vizinhos da água são Área de Preservação Permanente (Código Florestal, art. 4º): só rua, ponte, porto, saneamento, parque, árvore e mata ciliar.
           <div class="cores"><span><i style="background:#26A69A"></i>APP livre</span><span><i style="background:#2E7D32"></i>vegetação ou obra permitida</span><span><i style="background:#E74C3C"></i>prédio na margem (alaga)</span></div>
           ${leg.pessoas ? `<small>${leg.pessoas} prédio(s) ocupando a margem.</small>` : '<small>A margem está respeitada. 👏</small>'}`;
+      } else if (visaoAtual === 'transito') {
+        $('legenda-visao').innerHTML = `<b>🚗 Trânsito no rush</b>
+          Viagens de quem mora e trabalha em cada prédio, pelas ruas locais até a avenida, comparadas com a capacidade de cada trecho. Clique numa rua para duplicá-la.
+          <div class="cores"><span><i style="background:#2ECC71"></i>livre</span><span><i style="background:#F1C40F"></i>moderado</span><span><i style="background:#F39C12"></i>lento</span><span><i style="background:#E74C3C"></i>congestionado</span><span><i style="background:#3A80F0"></i>contorno = duplicada</span></div>
+          ${leg.semAtendimento ? `<small>${leg.semAtendimento} trecho(s) congestionado(s) ou lento(s). Ônibus e ciclofaixa também tiram carros da rua (Lei 12.587/2012, art. 6º, II).</small>` : '<small>O trânsito flui em todas as ruas. 👏</small>'}`;
       } else if (visaoAtual) {
         const v = VISOES.find(x => x[0] === visaoAtual);
         $('legenda-visao').innerHTML = `<b>${v[2]} Cobertura de ${v[1].toLowerCase()}</b>

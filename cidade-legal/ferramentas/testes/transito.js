@@ -1,0 +1,94 @@
+// Trânsito: carga das ruas locais até a avenida, congestionamento, duplicação de rua (com a lição de mobilidade),
+// visão do trânsito no mapa e veículos que nunca ficam colados uns nos outros.
+const { abrirJogo, comecar, verificar, rodar } = require('./comum');
+
+rodar('Trânsito e ruas duplicadas', async nav => {
+  const { pag, erros } = await abrirJogo(nav);
+  await comecar(pag);
+  await pag.waitForTimeout(600);
+
+  // uma rua local saindo da avenida para o norte, com moradias dos dois lados
+  const rua = await pag.evaluate(() => {
+    s.bairros = Object.fromEntries(BAIRROS.map(b => [b.id, true])); s.dinheiro = 50000;
+    const livre = (r, c) => r >= 0 && c >= 0 && c < LARGURA && !s.mapa[r * LARGURA + c];
+    let col = -1;
+    for (let c = 2; c < LARGURA - 2 && col < 0; c++) {
+      if (c === COLUNA_RUA || Math.abs(c - COLUNA_RUA) < 3) continue;
+      let ok = true;
+      for (let r = LINHA_RUA - 7; r < LINHA_RUA && ok; r++) for (const dc of [-1, 0, 1]) if (!livre(r, c + dc) || emAPP(r * LARGURA + c + dc)) ok = false;
+      if (ok) col = c;
+    }
+    const trechos = [];
+    for (let r = LINHA_RUA - 1; r >= LINHA_RUA - 7; r--) { const i = r * LARGURA + col; s.mapa[i] = { tipo: 'ruaLocal' }; trechos.push(i); }
+    const casas = [];
+    for (let r = LINHA_RUA - 7; r < LINHA_RUA; r++) for (const dc of [-1, 1]) { const i = r * LARGURA + col + dc; s.mapa[i] = { tipo: 'casa', nivel: 1 }; casas.push(i); }
+    render();
+    const T = TRANSITO, cargas = trechos.map(i => T.trechos[i] ? T.trechos[i].carga : -1);
+    return { col, trechos, casas, cargas };
+  });
+  verificar(rua.col >= 0, `achou espaço para a rua de teste na coluna ${rua.col}`);
+  const c = rua.cargas;
+  verificar(c.every(x => x > 0) && c.every((x, k) => k === 0 || x <= c[k - 1]), `a carga cresce até a avenida: ${c.join(' > ')} viagens`);
+
+  // adensar: prédios de apartamentos congestionam o trecho junto da avenida
+  const cheio = await pag.evaluate(({ casas }) => {
+    casas.forEach(i => { s.mapa[i] = { tipo: 'condominio', nivel: 3 }; });
+    render();
+    const T = TRANSITO;
+    return { cong: T.congestionados + T.lentos, penal: T.penal, pior: T.pior };
+  }, rua);
+  verificar(cheio.cong > 0 && cheio.penal > 0, `rua adensada congestiona (${cheio.cong} trecho(s), −${cheio.penal.toFixed(1)} de felicidade)`);
+  verificar(rua.trechos.slice(0, 2).includes(cheio.pior.i), 'o pior trecho fica junto da avenida');
+
+  // painel da rua: botão de duplicar, confirmação com a lei, duplicação e desfazer
+  const dup = await pag.evaluate(i => {
+    abrirPredio(i);
+    const painel = document.querySelector('.modal').innerHTML;
+    document.getElementById('m-duplicar').click();
+    const conf = document.querySelector('.modal').textContent;
+    const antes = s.dinheiro, cargaAntes = TRANSITO.trechos[i].carga;
+    document.getElementById('m-sim').click();
+    const T = TRANSITO.trechos[i];
+    return { painel: /Trânsito no rush/.test(painel) && /Duplicar a rua/.test(painel), conf, dupla: !!s.mapa[i].dupla, gasto: antes - s.dinheiro, cap: T.cap, induzida: T.carga > cargaAntes, razao: T.razao };
+  }, rua.trechos[0]);
+  verificar(dup.painel, 'o painel da rua mostra o trânsito e o botão de duplicar');
+  verificar(/12\.587/.test(dup.conf) && /Demanda induzida/.test(dup.conf) && /EIV/.test(dup.conf), 'a confirmação ensina a PNMU (Lei 12.587/2012), a demanda induzida e o EIV');
+  verificar(dup.dupla && dup.gasto === 70 && dup.cap === 190, `duplicou: −${dup.gasto}, capacidade ${dup.cap}`);
+  verificar(dup.induzida, 'a rua duplicada atrai mais carros (demanda induzida)');
+  const desfez = await pag.evaluate(i => { desfazerUltima(); const d = !s.mapa[i].dupla; s.mapa[i].dupla = true; render(); return d; }, rua.trechos[0]);
+  verificar(desfez, 'desfazer volta a rua a uma faixa por sentido');
+
+  // rua com dispositivo (lombada) também mostra o trânsito no painel
+  const via = await pag.evaluate(i => { s.mapa[i].via = 'lombada'; abrirVia(i); const h = document.querySelector('.modal').innerHTML; fecharModal(); delete s.mapa[i].via; render(); return /Trânsito no rush/.test(h) && /Duplicar a rua/.test(h); }, rua.trechos[3]);
+  verificar(via, 'o painel de uma rua com lombada também oferece duplicar');
+
+  // visão do trânsito e painel de necessidades
+  const visao = await pag.evaluate(() => { escolherVisao('transito'); const leg = document.getElementById('legenda-visao').textContent; const r = Mapa.visao('transito'); escolherVisao(''); return { leg, pintados: r.pintados }; });
+  verificar(/Trânsito no rush/.test(visao.leg) && visao.pintados >= 7, `visão 🚗 Trânsito pinta ${visao.pintados} trechos e explica as cores`);
+  const nec = await pag.evaluate(() => { abrirNecessidades(); const h = document.querySelector('.modal').textContent; fecharModal(); return h; });
+  verificar(/Trânsito nas ruas/.test(nec), 'o painel de necessidades mostra o trânsito');
+
+  // modelo 3D da rua duplicada sem erro; salvar e carregar mantém a duplicação
+  await pag.waitForTimeout(800);
+  const salvo = await pag.evaluate(i => JSON.parse(JSON.stringify(s)).mapa[i].dupla === true, rua.trechos[0]);
+  verificar(salvo, 'a duplicação vai junto no salvamento');
+
+  // veículos: nas avenidas ninguém fica colado no da frente; nas ruas locais ninguém passa por cima de ninguém
+  await pag.evaluate(() => { s.pop = 300; Mapa.definirHora(17.5); render(); });
+  await pag.waitForTimeout(1500);
+  let colados = [], amostras = 0;
+  for (let k = 0; k < 30; k++) {
+    const v = await pag.evaluate(() => { s.pop = 300; return Mapa.veiculos(); });
+    amostras++;
+    for (let a = 0; a < v.length; a++) for (let b = a + 1; b < v.length; b++) {
+      const A = v[a], B = v[b], d = Math.hypot(A.x - B.x, A.z - B.z);
+      const alinh = A.fx * B.fx + A.fz * B.fz, lat = Math.abs((B.x - A.x) * -A.fz + (B.z - A.z) * A.fx);
+      if ((!A.local && !B.local && alinh > .7 && lat < .08 && d < (A.comp + B.comp) / 2 * .8) || (A.local && B.local && !A.manobra && !B.manobra && d < .12))
+        colados.push(`${A.tipo}/${B.tipo} d=${d.toFixed(2)}`);
+    }
+    if (k === 10) await pag.evaluate(() => Mapa.definirHora(6.9)); // muda o rush: entram carros novos
+    await pag.waitForTimeout(350);
+  }
+  verificar(colados.length === 0, `veículos mantêm distância (${amostras} amostras): ${colados.slice(0, 5).join(', ') || 'nenhum colado'}`);
+  verificar(!erros.length, 'sem erros no console: ' + erros.join(' | '));
+});

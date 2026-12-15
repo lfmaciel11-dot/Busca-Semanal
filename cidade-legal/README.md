@@ -296,6 +296,28 @@ As ruas locais (🛣️) mudam de forma sozinhas conforme as ruas vizinhas: reta
 
 O jogo recusa o retorno onde o CTB proíbe e explica o motivo: em ponte ou viaduto e em curva (art. 206, II), e em cruzamento, entrando na contramão (art. 206, IV). Na rotatória, os carros contornam a ilha central e esperam quem já está circulando; no retorno, alguns fazem a meia-volta quando a outra faixa está livre.
 
+### Trânsito e ruas duplicadas (`transito.js`)
+
+Cada prédio gera viagens na hora do rush (quem mora e quem trabalha nele). Elas seguem pelas ruas locais, pelo caminho mais curto, até a avenida, e se somam em cada trecho. Por isso o trecho que chega na avenida é o mais carregado.
+
+- **Capacidade:** rua simples 80 viagens; **rua duplicada** 190. Vagas na pista tiram 15% (o carro parado ocupa a faixa); lombada e ponte, 10%.
+- **Transporte coletivo e bicicleta** tiram até 35% das viagens de carro: terminal, estação de trem, pontos de ônibus, patinete e ciclofaixa.
+- **Congestionamento** custa até −4 de felicidade. Os moradores perto do trecho parado reclamam, e o painel 📋 Necessidades mostra o pior trecho.
+- **Duplicar a rua:** clique num trecho de rua local e use ↔️ **Duplicar a rua** (💰 70; demolir devolve metade, desfazer funciona).
+  - A rua ganha duas faixas por sentido e canteiro central, e os carros usam as duas faixas.
+  - A confirmação ensina a **demanda induzida**: a rua duplicada atrai +12% de carros.
+  - Ensina também a prioridade do coletivo e do não motorizado (Lei 12.587/2012, art. 6º, II), o Plano de Mobilidade obrigatório acima de 20 mil habitantes (art. 24, §1º) e o EIV, que analisa a geração de tráfego (Estatuto da Cidade, arts. 36 e 37, V).
+- **Visão 🚗 Trânsito:** pinta cada trecho de verde, amarelo, laranja ou vermelho. A rua duplicada ganha contorno azul.
+- **Na animação:** os carros andam mais devagar nos trechos congestionados, e as ruas com mais viagens ganham mais carros.
+- **Distância entre veículos:**
+  - nas avenidas, o passo nunca passa do espaço livre à frente;
+  - a troca de faixa só acontece com espaço ao lado;
+  - o carro novo surge num lugar vago;
+  - quem entra vindo de uma rua local reserva o lugar onde vai chegar;
+  - nas ruas locais, quem está mais adiante no trajeto passa primeiro nos cruzamentos e no balão.
+
+Teste: `ferramentas/testes/transito.js`.
+
 ### Economia e caixa
 
 - **Receitas**: IPTU (moradias), ISS (comércio e serviços) e repasses — FPM (20 + 0,5 por morador), SUS (metade da manutenção de saúde) e Fundeb (metade da manutenção de escolas e creches).
