@@ -49,6 +49,21 @@ rodar('Necessidades da cidade', async nav => {
   });
   verificar(balao.n > 0 && balao.ok, `balões de falta de serviço nas casas sem aquele atendimento (${balao.n})`);
 
+  // casa perto da escola lotada: a fala diz que a escola está cheia (e não que não existe escola) e mostra qual é
+  const lot = await pag.evaluate(() => {
+    const esc = s.mapa.findIndex(t => t && t.tipo === 'escola'), orig = window.calcular;
+    // os outros serviços (sem prédio nenhum) faltam mais e ocupariam os balões: aqui só a escola importa
+    window.calcular = (...a) => { const c = orig(...a); c.faltas = c.faltas.filter(k => k === 'educacao'); return c; };
+    let f; try { f = falasDosMoradores().find(x => x.servico === 'educacao'); } finally { window.calcular = orig; }
+    if (!f) return { achou: false };
+    abrirFala(f); const html = document.querySelector('.modal').textContent;
+    const botao = !!document.getElementById('m-fala-lotado'); fecharModal();
+    return { achou: true, lotado: f.lotado, esc, texto: f.texto, lei: f.lei, html, botao };
+  });
+  verificar(lot.achou && lot.lotado === lot.esc && /lotada/.test(lot.texto) && /ECA, art\. 53, V/.test(lot.lei),
+    `casa ao alcance de escola cheia reclama de escola lotada, não de falta de escola ("${lot.texto}")`);
+  verificar(lot.botao && /atende \d+ pessoas/.test(lot.html) && /amplie/.test(lot.html), 'a fala mostra quantas vagas a escola tem e como resolver (ampliar ou construir outra)');
+
   // trabalho: muitas casas e nenhuma vaga = desemprego; muitas empresas e poucas casas = falta mão de obra
   const trab = await pag.evaluate(() => {
     const c = calcular();

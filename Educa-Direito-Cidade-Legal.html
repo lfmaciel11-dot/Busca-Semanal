@@ -16820,6 +16820,18 @@ const FALAS_SERVICO = {
   esgoto: ['🚽', 'O esgoto corre a céu aberto na nossa rua!', 'Coleta e tratamento de esgoto fazem parte do saneamento básico, com meta de 90% da população atendida até 2033 (Lei 11.445/2007, art. 11-B).'],
   energia: ['⚡', 'A luz cai toda hora aqui no bairro!', 'Energia elétrica é serviço público essencial; quem presta deve oferecer serviço adequado, contínuo e seguro (Lei 8.987/1995, art. 6º).'],
 };
+// quando há prédio ao alcance, mas ele já está cheio (as vagas ficaram com quem mora mais perto), a fala é outra
+const FALAS_LOTADO = {
+  educacao: ['A escola aqui perto está lotada: não tem vaga para o meu filho!', 'Criança e adolescente têm direito a escola pública e gratuita perto de casa (ECA, art. 53, V). Não oferecer o ensino obrigatório, ou oferecê-lo de forma irregular, gera responsabilidade da autoridade (CF, art. 208, §2º).'],
+  saude: ['O posto aqui perto vive lotado: não consigo consulta!', 'A saúde é direito de todos e dever do Estado, com acesso universal e igualitário (CF, art. 196). O atendimento deve ser integral (CF, art. 198, II).'],
+  seguranca: ['A delegacia daqui não dá conta do bairro todo!', 'Segurança pública é dever do Estado e responsabilidade de todos (CF, art. 144). O município pode criar guarda municipal (art. 144, §8º).'],
+  lazer: ['O parque aqui perto vive cheio: não cabe mais ninguém!', 'O lazer é direito social (CF, art. 6º), e o poder público deve incentivá-lo como forma de promoção social (CF, art. 217, §3º).'],
+};
+// prédio do serviço que alcança o lote mas está cheio (o mais perto), ou −1 se nenhum alcança
+function predioLotadoPerto(x, i) {
+  const perto = x.fontes.filter(f => folgaAte(f, i) >= 0).sort((a, b) => a.dist[i] - b.dist[i]);
+  return perto.length ? perto[0].i : -1;
+}
 const residenciais = () => s.mapa.map((t, i) => (t && RESIDENCIAIS.includes(t.tipo) ? i : -1)).filter(i => i >= 0);
 // Escolhe lotes de um jeito que muda devagar (a cada 6 horas do relógio), para os balões não pularem
 function sortearLotes(lista, qtd, semente) {
@@ -16833,7 +16845,7 @@ function falasDosMoradores() {
   const semente = (s.dias || 0) * 4 + Math.floor((Mapa.hora ? Mapa.hora() : 9) / 6) + s.mes * 31;
   const pendentes = new Set((s.pendentes || []).map(p => p.tile));
   const LEI_ACESSO = 'Toda construção precisa de acesso por via ligada à cidade: as vias de circulação fazem parte da infraestrutura básica, junto com água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º), e as vias do loteamento devem se articular com as vias vizinhas (art. 4º, IV).';
-  const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...f }); });
+  const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...(typeof f === 'function' ? f(i) : f) }); });
   // 0) prédio sem acesso por rua: não funciona até chegar uma rua
   if (c.semAcesso && c.semAcesso.length)
     por(c.semAcesso, 1, { tipo: 'acesso', emoji: '🚧', texto: 'Não tem rua até aqui: ninguém consegue chegar, e nem água nem luz!', lei: LEI_ACESSO, solucao: 'ruaLocal' });
@@ -16843,7 +16855,11 @@ function falasDosMoradores() {
     if (falas.length >= 4) return;
     const [emoji, texto, lei] = FALAS_SERVICO[k];
     const sem = c.cobertura ? c.cobertura[k].lotes.filter(x => x.falta >= 1).map(x => x.i) : [];
-    por(sem.length ? sem : casas, Math.min(2, Math.ceil((c.descoberto[k] || 0) / 40)), { tipo: 'servico', servico: k, emoji, texto, lei, solucao: SERVICO_PREDIO[k] });
+    por(sem.length ? sem : casas, Math.min(2, Math.ceil((c.descoberto[k] || 0) / 40)), i => {
+      const lotado = FALAS_LOTADO[k] && c.cobertura ? predioLotadoPerto(c.cobertura[k], i) : -1;
+      if (lotado < 0) return { tipo: 'servico', servico: k, emoji, texto, lei, solucao: SERVICO_PREDIO[k] };
+      return { tipo: 'servico', servico: k, emoji, texto: FALAS_LOTADO[k][0], lei: FALAS_LOTADO[k][1], solucao: SERVICO_PREDIO[k], lotado };
+    });
   });
   // 1b) trabalho: desemprego nas casas; vaga sobrando na empresa que não acha gente
   const e = c.emprego;
@@ -16877,15 +16893,24 @@ function abrirFala(f) {
   som('clique');
   const b = bairroDe(f.tile), p = f.solucao && PREDIOS[f.solucao];
   const bloqueado = p && p.nivel > nivelAtual(), semLicenca = p && p.aula && !s.licencas[f.solucao];
+  const lotado = (() => { // fala de prédio cheio: quanto ele atende e a que distância está
+    const l = f.lotado >= 0 && s.mapa[f.lotado]; if (!l || !PREDIOS[l.tipo]) return null;
+    const x = calcular().cobertura[f.servico], fonte = x && x.fontes.find(o => o.i === f.lotado); if (!fonte) return null;
+    const cap = Math.round(capacidadeServico(f.servico) * multNivel(l) * (typeof fatorQuadro === 'function' ? fatorQuadro() : 1));
+    return { p: PREDIOS[l.tipo], dist: fonte.dist[f.tile], cap, atende: Math.round(cap - fonte.sobra) };
+  })();
   const botao = f.acao === 'orcamento' ? '<button class="btn primario" id="m-fala-acao">📊 Abrir o Orçamento</button>'
     : p ? (bloqueado ? `<p class="nota">🔒 ${p.icone} ${p.nome} libera no título <b>${NIVEIS[p.nivel].titulo}</b>.</p>`
       : `<button class="btn primario" id="m-fala-acao">${semLicenca ? '📝 Tirar a licença de' : '🏗️ Construir'} ${p.icone} ${p.nome}</button>`) : '';
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">${f.emoji}</span>
       <div><small>Morador(a) de ${b.icone} ${esc(b.nome)}</small><h2>Voz do bairro</h2></div></div>
     <blockquote class="fala">“${esc(f.texto)}”</blockquote>
+    ${lotado ? `<p class="nota">${lotado.p.icone} <b>${esc(lotado.p.nome)}</b> fica a ${lotado.dist} quadra(s) daqui, mas já atende ${lotado.atende} pessoas: são todas as vagas que tem (${lotado.cap}). As vagas ficam com quem mora mais perto. Para atender aqui: <b>amplie</b> o prédio (+50% de vagas por nível) ou <b>construa outro</b> perto daqui.</p>` : ''}
     <p class="nota">⚖️ ${f.lei}</p>
-    <div class="botoes">${botao}<button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
+    <div class="botoes">${lotado ? `<button class="btn" id="m-fala-lotado">🔍 Ver ${lotado.p.icone} ${esc(lotado.p.nome)}</button>` : ''}${botao}<button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
+    const vl = cx.querySelector('#m-fala-lotado');
+    if (vl) vl.onclick = () => { fecharModal(); if (Mapa.focar) Mapa.focar(f.lotado, true); setTimeout(() => abrirPredio(f.lotado), 250); };
     const a = cx.querySelector('#m-fala-acao');
     if (a) a.onclick = () => {
       fecharModal();
