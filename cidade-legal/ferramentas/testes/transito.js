@@ -73,6 +73,17 @@ rodar('Trânsito e ruas duplicadas', async nav => {
   const salvo = await pag.evaluate(i => JSON.parse(JSON.stringify(s)).mapa[i].dupla === true, rua.trechos[0]);
   verificar(salvo, 'a duplicação vai junto no salvamento');
 
+  // rua local encostada na curva da avenida: a calçada de fora da curva é fechada, então não há ligação (nem PARE)
+  const curva = await pag.evaluate(() => {
+    const av = lotesAvenida(); let alvo = -1, cv = -1;
+    for (const c of curvasDaAvenida()) for (const j of vizinhos4(c)) if (alvo < 0 && !s.mapa[j] && !av.has(j) && liberado(j)) { alvo = j; cv = c; }
+    s.selecionado = 'ruaLocal'; construirEm(alvo); s.selecionado = null;
+    const toast = [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' ');
+    const r = { achou: alvo >= 0, liga: conexoes(alvo).length, separada: !ligaRua(cv, alvo), aviso: /curva/.test(toast) };
+    s.mapa[alvo] = null; render(); return r;
+  });
+  verificar(curva.achou && curva.liga === 0 && curva.separada && curva.aviso, "rua encostada na curva da avenida não se liga a ela, e o jogo avisa");
+
   // veículos: nas avenidas ninguém fica colado no da frente; nas ruas locais ninguém passa por cima de ninguém
   await pag.evaluate(() => { s.pop = 300; Mapa.definirHora(17.5); render(); });
   await pag.waitForTimeout(1500);

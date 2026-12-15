@@ -288,6 +288,8 @@ Bicicletas circulam nas ciclofaixas, e há pedestres cadeirantes nas calçadas.
 
 As ruas locais (🛣️) mudam de forma sozinhas conforme as ruas vizinhas: reta, **curva**, T, cruzamento ou **balão de retorno** na rua sem saída. Carros circulam por elas, fazem as curvas, param no sinal vermelho e dão a volta no balão.
 
+Rua local não se liga à avenida no lado de fora de uma curva: ali a calçada é fechada e falta visibilidade para entrar. A rua encostada na curva termina em balão (sem placa PARE), e o jogo avisa para ligá-la num trecho reto.
+
 | Dispositivo | Onde pode | O que ensina |
 |---|---|---|
 | 🔄 Rotatória | Cruzamento de 3 ou 4 ruas (substitui o semáforo) | Preferência de quem já circula na rotatória (CTB, art. 29, III, "b"); seta antes de sair (art. 35) |

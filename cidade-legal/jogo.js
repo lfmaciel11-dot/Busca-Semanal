@@ -58,10 +58,29 @@ function conexoes(i) {
   const r = Math.floor(i / LARGURA), c = i % LARGURA, lista = [];
   PASSOS.forEach(([dr, dc], d) => {
     const rr = r + dr, cc = c + dc;
-    if (rr >= 0 && rr < ALTURA && cc >= 0 && cc < LARGURA && ehRua(rr * LARGURA + cc)) lista.push(d);
+    if (rr >= 0 && rr < ALTURA && cc >= 0 && cc < LARGURA && ligaRua(i, rr * LARGURA + cc)) lista.push(d);
   });
   return lista;
 }
+// lotes de curva da avenida: a calçada de fora da curva é fechada, então nenhuma rua local se liga ali
+let cacheCurvasAv = { chave: null, lotes: new Set() };
+function curvasDaAvenida() {
+  const chave = (s && s.avenidas) || 'curvas';
+  if (cacheCurvasAv.chave === chave) return cacheCurvasAv.lotes;
+  const lotes = new Set();
+  ['h', 'v'].forEach(e => {
+    const t = caminhoAvenida(e);
+    for (let k = 1; k < t.length - 1; k++) {
+      const a = t[k - 1], b = t[k], c = t[k + 1]; // muda de linha para coluna (ou o contrário): é curva
+      if ((Math.floor(a / LARGURA) === Math.floor(b / LARGURA)) !== (Math.floor(b / LARGURA) === Math.floor(c / LARGURA))) lotes.add(b);
+    }
+  });
+  cacheCurvasAv = { chave, lotes };
+  return lotes;
+}
+const ehRuaLocalOuPonte = i => s.mapa[i] && ['ruaLocal', 'ponteLocal'].includes(s.mapa[i].tipo);
+// j é rua ligada ao lote i (rua local encostada na curva da avenida não se liga)
+const ligaRua = (i, j) => ehRua(j) && !((ehRuaLocalOuPonte(i) && curvasDaAvenida().has(j)) || (ehRuaLocalOuPonte(j) && curvasDaAvenida().has(i)));
 // Dispositivos de trânsito ficam sobre uma rua; as regras de onde podem ficar vêm do CTB
 const DISPOSITIVOS_VIA = Object.keys(PREDIOS).filter(k => PREDIOS[k].via);
 const VAGAS = ['zonaAzul', 'vagaPcd', 'vagaIdoso'];
@@ -361,7 +380,7 @@ function distanciaPorTerra(origens, limite = Infinity) {
 }
 function mapaDeAcesso() {
   const av = [...lotesAvenida()], rede = new Set(av), fila = av.slice(); // ruas e pontes ligadas às avenidas
-  for (let q = 0; q < fila.length; q++) vizinhos4(fila[q]).forEach(j => { if (!rede.has(j) && ehRua(j)) { rede.add(j); fila.push(j); } });
+  for (let q = 0; q < fila.length; q++) vizinhos4(fila[q]).forEach(j => { if (!rede.has(j) && ligaRua(fila[q], j)) { rede.add(j); fila.push(j); } });
   return { rede, dist: distanciaPorTerra([...rede], DIST_ACESSO + 1) };
 }
 let ACESSO = null; // atualizado a cada calcular()
@@ -893,6 +912,8 @@ function construirEm(i, custoFinal) {
   anotar(i, antes, -custo, `${p.icone} ${p.nome}`);
   ultimoConstruido = i;
   som('construir');
+  if (['ruaLocal', 'ponteLocal'].includes(tipo) && vizinhos4(i).some(j => curvasDaAvenida().has(j)) && !vizinhos4(i).some(j => ehRua(j) && ligaRua(i, j) && lotesAvenida().has(j)))
+    toast('↪️ A rua não se liga à avenida na curva: lá a calçada é fechada e falta visibilidade para entrar. Ligue a rua num trecho reto da avenida.');
   if (conta(s, tipo) === 1) {
     registrar(`🏗️ Inaugurado(a): <b>${p.icone} ${p.nome}</b>.`);
     if (p.aula) s.ultimaObra = `${p.icone} ${p.nome}`;

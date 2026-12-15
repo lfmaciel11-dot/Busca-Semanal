@@ -38,7 +38,7 @@ function calcularTransito() {
   av.forEach(i => { dist[i] = 0; fila.push(i); });
   for (let q = 0; q < fila.length; q++) {
     const i = fila[q];
-    vizinhos4(i).forEach(j => { if (dist[j] === Infinity && ehRuaLocalT(j)) { dist[j] = dist[i] + 1; pai[j] = i; fila.push(j); } });
+    vizinhos4(i).forEach(j => { if (dist[j] === Infinity && ehRuaLocalT(j) && ligaRua(i, j)) { dist[j] = dist[i] + 1; pai[j] = i; fila.push(j); } });
   }
   const coletivo = parteNoColetivo();
   let viagens = 0;

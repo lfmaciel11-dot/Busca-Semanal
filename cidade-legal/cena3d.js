@@ -2128,7 +2128,7 @@ const Cena = (() => {
         const j = vizinhoNa(i, d); if (j < 0 || av.has(j)) return;
         if (s.mapa[j] && ['pontoOnibus', 'pontoAcessivel', 'terminal'].includes(s.mapa[j].tipo)) v[e].paradas.push({ s: tr.tileS[i], d });
         if (s.mapa[j] && s.mapa[j].tipo === 'rodoviaria') v[e].paradas.push({ s: tr.tileS[i], d, rodo: true });
-        if (ehLocal(j)) v[e].juncoes.push({ s: tr.tileS[i], i, d });
+        if (ehLocal(j) && ligaRua(i, j)) v[e].juncoes.push({ s: tr.tileS[i], i, d });
       });
     }); });
     return v;
