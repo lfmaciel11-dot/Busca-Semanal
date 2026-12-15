@@ -290,6 +290,8 @@ As ruas locais (🛣️) mudam de forma sozinhas conforme as ruas vizinhas: reta
 
 A rua local também pode chegar no lado de fora de uma curva da avenida: a curva vira um cruzamento (asfalto no lote todo, faixas de pedestre, calçada só nos lados fechados, pintura da curva por cima), com placa PARE. Quem sai da rua local escolhe um dos dois lados da avenida e entra na faixa certa: à direita na faixa da direita; atravessando, na da esquerda. Nas curvas, a distância entre os carros é medida no chão (a faixa de dentro da curva é mais curta), para nenhum carro encavalar no da frente.
 
+Ninguém pisca na tela: quando começa ou acaba a hora do rush, anoitece ou a população muda, os veículos que já estão na avenida continuam nela. Os que sobram seguem até o fim da estrada, fora da cidade, e só então somem; os novos chegam pela estrada e crescem aos poucos. Carros das ruas locais e pedestres encolhem ao sair e crescem ao chegar, cada um no seu tempo. No fim da calçada o pedestre dá meia-volta, sem teleporte. O teste `ferramentas/testes/continuidade.js` confere isso quadro a quadro.
+
 | Dispositivo | Onde pode | O que ensina |
 |---|---|---|
 | 🔄 Rotatória | Cruzamento de 3 ou 4 ruas (substitui o semáforo) | Preferência de quem já circula na rotatória (CTB, art. 29, III, "b"); seta antes de sair (art. 35) |

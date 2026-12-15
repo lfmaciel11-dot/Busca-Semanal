@@ -10329,19 +10329,52 @@ const Cena = (() => {
     if ((conta(s, 'aterro') || conta(s, 'ecoponto')) && (hora >= 21 || hora < 7)) desejado.push('lixo'); // coleta de lixo à noite e de madrugada
     if (s.turismo && s.turismo.turistas >= 25 && hora >= 7 && hora < 20) desejado.push('turismo');   // ônibus de excursão
     if (conta(s, 'lavoura') + conta(s, 'pecuaria') + conta(s, 'cooperativa')) desejado.push('trator');
-    while (carros.length > desejado.length) scene.remove(carros.pop().obj);
-    desejado.forEach((tipo, i) => {
-      if (carros[i] && carros[i].tipo === tipo) return;
-      if (carros[i]) scene.remove(carros[i].obj);
-      const horizontal = i % 2 === 0, sentido = i % 4 < 2 ? 1 : -1;
-      const obj = tipo === 'turismo' ? criarVeiculo('rodoviario', '#FF8F00') : criarVeiculo(tipo, CORES_CARRO[i % CORES_CARRO.length]);
-      scene.add(obj);
-      const v = { turismo: .6, rodoviario: .75, onibus: .6, trator: .35, caminhao: .75, lixo: .55, bombeiro: 1.1, ambulancia: 1.1, bike: .32, patinete: .4, moto: 1.2 + Math.random() * .3 }[tipo] || .9 + Math.random() * .6;
-      // a posição é a distância percorrida no trajeto da avenida, que segue pela estrada além da cidade
-      const faixa = LENTOS.includes(tipo) || MICRO.includes(tipo) || i % 3 === 0 ? 1 : 0;
-      const comp = COMPRIMENTO[tipo] || .34, lat = MICRO.includes(tipo) ? LAT_MICRO : FAIXAS_AV[faixa];
-      carros[i] = { tipo, obj, horizontal, sentido, comp, p: lugarLivre(horizontal, sentido, comp, lat), v, faixa, lat };
+    // cada tipo é comparado pela quantidade, não pela posição na lista: quando muda a hora do rush ou a população,
+    // os veículos que já estão na rua continuam onde estão; os que sobram seguem até o fim da estrada e só então somem,
+    // e os novos chegam pela estrada, de fora da cidade (antes eram recriados no meio da avenida, "do nada")
+    const quer = {}; desejado.forEach(tipo => { quer[tipo] = (quer[tipo] || 0) + 1; });
+    const tem = {};
+    carros.forEach(k => { if (!k.saindo) tem[k.tipo] = (tem[k.tipo] || 0) + 1; });
+    // sobrando: o mais distante do centro da cidade é o que vai embora
+    const longe = k => { const tr = trajetoAvenida(k.horizontal ? 'h' : 'v'); return k.sentido > 0 ? k.p : tr.len - k.p; };
+    Object.keys(tem).forEach(tipo => {
+      let sobra = tem[tipo] - (quer[tipo] || 0);
+      if (sobra <= 0) return;
+      carros.filter(k => k.tipo === tipo && !k.saindo).sort((a, b) => longe(b) - longe(a)).slice(0, sobra).forEach(k => { k.saindo = true; });
     });
+    Object.keys(quer).forEach(tipo => {
+      let falta = quer[tipo] - (tem[tipo] || 0);
+      // quem estava indo embora e voltou a ser preciso fica na rua
+      carros.filter(k => k.tipo === tipo && k.saindo).slice(0, Math.max(0, falta)).forEach(k => { delete k.saindo; falta--; });
+      for (; falta > 0; falta--) carros.push(novoCarroNaAvenida(tipo, carros.length));
+    });
+    if (reduzido) for (let n = carros.length - 1; n >= 0; n--) if (carros[n].saindo) scene.remove(carros.splice(n, 1)[0].obj); // sem animação, ninguém anda até o fim
+    if (carros.length) sincronizarCarros.jaRodou = true; // ao abrir o jogo a avenida já começa cheia; depois, quem chega vem pela estrada
+  }
+  // veículo novo: escolhe o sentido com menos gente e entra pela ponta da estrada, fora da cidade
+  function novoCarroNaAvenida(tipo, n) {
+    const usados = [[true, 1], [true, -1], [false, 1], [false, -1]].map(([h, sn]) => ({ h, sn, q: carros.filter(k => !k.saindo && k.horizontal === h && k.sentido === sn).length + Math.random() * .5 }));
+    const { h: horizontal, sn: sentido } = usados.sort((a, b) => a.q - b.q)[0];
+    const obj = tipo === 'turismo' ? criarVeiculo('rodoviario', '#FF8F00') : criarVeiculo(tipo, CORES_CARRO[n % CORES_CARRO.length]);
+    scene.add(obj);
+    const v = { turismo: .6, rodoviario: .75, onibus: .6, trator: .35, caminhao: .75, lixo: .55, bombeiro: 1.1, ambulancia: 1.1, bike: .32, patinete: .4, moto: 1.2 + Math.random() * .3 }[tipo] || .9 + Math.random() * .6;
+    // a posição é a distância percorrida no trajeto da avenida, que segue pela estrada além da cidade
+    const faixa = LENTOS.includes(tipo) || MICRO.includes(tipo) || Math.random() < .35 ? 1 : 0;
+    const comp = COMPRIMENTO[tipo] || .34, lat = MICRO.includes(tipo) ? LAT_MICRO : FAIXAS_AV[faixa];
+    const k = { tipo, obj, horizontal, sentido, comp, p: 0, v, faixa, lat };
+    if (sincronizarCarros.jaRodou) { k.surgindo = 0; obj.scale.setScalar(.01); }
+    k.p = !sincronizarCarros.jaRodou ? lugarLivre(horizontal, sentido, comp, lat) : lugarNaEntrada(horizontal, sentido, comp, lat);
+    return k;
+  }
+  // começo da estrada de quem chega à cidade: o veículo novo aparece lá longe e vem andando
+  function lugarNaEntrada(horizontal, sentido, comp, lat) {
+    const len = trajetoAvenida(horizontal ? 'h' : 'v').len, frota = carros.concat(carrosLocais.filter(c => c.av).map(c => c.av));
+    const mesmos = frota.filter(o => o.horizontal === horizontal && o.sentido === sentido && Math.abs((o.lat ?? .1) - lat) < .16);
+    for (let d = .3; d < 6; d += .25) {
+      const p = sentido > 0 ? d : len - d;
+      if (!mesmos.some(o => Math.abs(o.p - p) < (comp + o.comp) / 2 + .3)) return p;
+    }
+    return sentido > 0 ? .3 : len - .3;
   }
   // ponto do trajeto com espaço para um veículo novo (não surge em cima da fila parada no semáforo)
   function lugarLivre(horizontal, sentido, comp, lat) {
@@ -10483,6 +10516,8 @@ const Cena = (() => {
         if (k.p + passo < .6 || k.p + passo > tr.len - .6) { k.dono.av = null; reposicionar(k.dono); return; }
       }
       k.p += passo;
+      // quem não é mais preciso vai embora pelo fim da estrada (some longe, sem sumir no meio da cidade)
+      if (k.saindo && (k.p > tr.len - .2 || k.p < .2)) { k.remover = true; return; }
       if (k.p > tr.len) k.p -= tr.len;
       if (k.p < 0) k.p += tr.len;
       // na rotatória as duas faixas viram uma só, contornando a ilha central
@@ -10490,9 +10525,15 @@ const Cena = (() => {
       vias[eixo].rot.forEach(c => { const d = k.p - c; if (Math.abs(d) < .5) w = Math.max(w, (1 + Math.cos(Math.PI * d / .5)) / 2); });
       posicionarCarro(k, k.sentido * (k.lat + (.37 - k.lat) * w));
       k.obj.visible = k.p > .15 && k.p < tr.len - .15;
+      if (!k.dono) { // nas pontas da estrada o veículo cresce ao chegar e encolhe ao partir, em vez de piscar
+        if (k.surgindo !== undefined) { k.surgindo = Math.min(1, k.surgindo + dt * 2); if (k.surgindo >= 1) delete k.surgindo; }
+        const ponta = Math.min(1, Math.min(k.p, tr.len - k.p) / 1.2), esc = Math.max(.01, Math.min(ponta, k.surgindo ?? 1));
+        if (Math.abs(k.obj.scale.x - esc) > 1e-3) k.obj.scale.setScalar(esc);
+      }
       animarDuasRodas(k.obj, agora, passo !== 0);
       if (k.obj.userData.sirene) k.obj.userData.sirene.emissiveIntensity = emerg && Math.floor(agora * 4) % 2 ? 1.8 : .1;
     });
+    for (let n = carros.length - 1; n >= 0; n--) if (carros[n].remover) scene.remove(carros.splice(n, 1)[0].obj);
   }
   // pedal da bicicleta e rodas das motos, bicicletas e patinetes
   function animarDuasRodas(obj, t, andando) {
@@ -10541,7 +10582,7 @@ const Cena = (() => {
     if (pedestreEm(c.obj.position.x + h[0] * .08, c.obj.position.z + h[1] * .08, .3)) return; // alguém passando na calçada: espera
     // à direita basta o sentido em que vai entrar estar livre; à esquerda cruza a avenida: os dois sentidos precisam estar livres
     const frota = carros.concat(carrosLocais.filter(o => o.av).map(o => o.av));
-    if (frota.some(o => o.horizontal === (eixo === 'h') && (esq || o.sentido === sentidoDe) && Math.abs(o.p - sA) < (esq ? 1.5 : 1.2))) { if (c.pare > 8) reposicionar(c); return; }
+    if (frota.some(o => o.horizontal === (eixo === 'h') && (esq || o.sentido === sentidoDe) && Math.abs(o.p - sA) < (esq ? 1.5 : 1.2))) { if (c.pare > 8) sumir(c); return; }
     const lat = FAIXAS_AV[esq ? 0 : 1];
     if (pDest === null) pDest = sA + sentidoDe * (esq ? .55 : .4);
     const [px, pz, tx, tz] = pontoNoTrajeto(tr, pDest);
@@ -11228,24 +11269,39 @@ const Cena = (() => {
     entrarNoLote(c, i, con[Math.floor(Math.random() * con.length)]);
     c.s = Math.random() * c.tr.len * .5; c.obj.visible = true; c.surgindo = 0;
   }
+  // o carro some encolhendo (e reaparece em outro trecho, ou sai de vez), em vez de piscar
+  function sumir(c) { if (c.sumindo === undefined) { c.sumindo = c.surgindo ?? 1; delete c.surgindo; } }
   function moverCarrosLocais(dt, sinal) {
     let n = 0;
     s.mapa.forEach((l, i) => { if (ehLocal(i)) n++; });
     const T = typeof TRANSITO !== 'undefined' && TRANSITO; // mais viagens, mais carros nas ruas locais
     const desejado = Math.min(16, Math.floor(n / 3) + (T ? Math.min(6, Math.floor(T.viagens / 120)) : 0));
-    while (carrosLocais.length > desejado) scene.remove(carrosLocais.pop().obj);
-    while (carrosLocais.length < desejado) {
+    // carros a mais terminam o que estão fazendo e somem aos poucos; se voltarem a ser precisos, ficam
+    let ativos = carrosLocais.filter(c => !c.sair).length;
+    for (let k = carrosLocais.length - 1; k >= 0 && ativos > desejado; k--) if (!carrosLocais[k].sair) { carrosLocais[k].sair = true; ativos--; }
+    for (let k = 0; k < carrosLocais.length && ativos < desejado; k++) if (carrosLocais[k].sair) { delete carrosLocais[k].sair; ativos++; }
+    if (!n) for (let k = carrosLocais.length - 1; k >= 0; k--) if (carrosLocais[k].sair && !carrosLocais[k].av && !carrosLocais[k].manobra) scene.remove(carrosLocais.splice(k, 1)[0].obj); // não há mais rua
+    while (carrosLocais.filter(c => !c.sair).length < desejado) {
       const k = carrosLocais.length, micro = conta(s, 'micromobilidade') > 0;
       const tipo = k % 5 === 1 ? 'moto' : k % 5 === 3 ? 'bike' : k % 5 === 4 && micro ? 'patinete' : conta(s, 'pontoTaxi') && k % 3 === 2 ? 'taxi' : 'carro';
       const c = { tipo, obj: criarVeiculo(tipo, CORES_CARRO[(k * 3 + 1) % CORES_CARRO.length]), v: { moto: .7, bike: .3, patinete: .35 }[tipo] || .5 + Math.random() * .25,
         pista: MICRO.includes(tipo) || k % 2 ? .29 : .1 }; // faixa que usa nas ruas duplicadas (bicicleta e patinete na da direita)
-      c.obj.scale.setScalar(MICRO.includes(tipo) || tipo === 'moto' ? 1 : .85); scene.add(c.obj); reposicionar(c); carrosLocais.push(c);
+      c.base = MICRO.includes(tipo) || tipo === 'moto' ? 1 : .85;
+      c.obj.scale.setScalar(c.base); scene.add(c.obj); reposicionar(c); carrosLocais.push(c);
     }
     const avenida = lotesAvenida();
     carrosLocais.forEach(c => {
       if (c.manobra) { moverManobra(c, dt); return; }
       if (c.av) return; // está na avenida: anda com os carros de lá
-      if (c.tile < 0 || !ehLocal(c.tile)) { reposicionar(c); return; }
+      if (c.sair && c.sumindo === undefined) sumir(c);
+      if (c.sumindo !== undefined) {
+        c.sumindo = reduzido ? 0 : c.sumindo - dt * 2.5;
+        if (c.sumindo > 0) { c.obj.scale.setScalar((c.base || .85) * c.sumindo); return; }
+        delete c.sumindo;
+        if (c.sair) { c.remover = true; return; }
+        c.obj.scale.setScalar(.01); reposicionar(c); return;
+      }
+      if (c.tile < 0 || !ehLocal(c.tile)) { if (c.tile < 0) reposicionar(c); else sumir(c); return; }
       let passo = reduzido ? 0 : c.v * dt;
       if (s.mapa[c.tile].via === 'radar') passo *= .55;
       if (s.mapa[c.tile].via === 'lombada') passo *= .45;
@@ -11264,7 +11320,7 @@ const Cena = (() => {
       if (c.s + passo >= c.tr.len) {
         const prox = vizinhoNa(c.tile, c.sai);
         if (!ehLocal(prox)) {
-          if (!avenida.has(prox)) { reposicionar(c); return; }
+          if (!avenida.has(prox)) { sumir(c); return; }
           c.s = c.tr.len - .001; entrarNaAvenida(c, prox, dt); // PARE: espera um espaço e entra na avenida
           if (c.manobra) return;
           passo = 0;
@@ -11286,8 +11342,9 @@ const Cena = (() => {
       c.obj.rotation.y = Math.atan2(-(pts[k][1] - pts[k - 1][1]), pts[k][0] - pts[k - 1][0]);
       animarDuasRodas(c.obj, relogio(), passo !== 0);
       if (s.mapa[c.tile].via === 'lombada') { const d = Math.abs(c.s - c.tr.len / 2); if (d < .12) c.obj.position.y += .016 * (1 - d / .12); } // sobe a lombada
-      if (c.surgindo !== undefined) { c.surgindo = Math.min(1, c.surgindo + dt * 3); c.obj.scale.setScalar(.85 * c.surgindo); if (c.surgindo >= 1) delete c.surgindo; }
+      if (c.surgindo !== undefined) { c.surgindo = Math.min(1, c.surgindo + dt * 3); c.obj.scale.setScalar((c.base || .85) * Math.max(.01, c.surgindo)); if (c.surgindo >= 1) delete c.surgindo; }
     });
+    for (let k = carrosLocais.length - 1; k >= 0; k--) if (carrosLocais[k].remover) scene.remove(carrosLocais.splice(k, 1)[0].obj);
   }
 
   /* ── Terreno ────────────────────────────────────────────────────────────── */
@@ -12119,16 +12176,30 @@ const Cena = (() => {
     });
   }
 
+  // aparecer e sumir sem piscar: a escala vai de 0 a 1 (e volta) em meio segundo
+  function desvanecer(k, quer, dt) {
+    if (k.base === undefined) k.base = k.obj.scale.x || 1;
+    if (k.esc === undefined) k.esc = quer ? 1 : 0;
+    k.esc = reduzido ? (quer ? 1 : 0) : Math.max(0, Math.min(1, k.esc + (quer ? 1 : -1) * dt * 2));
+    const e = k.base * Math.max(.01, k.esc);
+    if (Math.abs(k.obj.scale.x - e) > 1e-4) k.obj.scale.setScalar(e);
+    return k.esc > 0;
+  }
   function sincronizarPessoas() {
     const alvo = Math.min(40, 4 + Math.floor((s.pop || 0) / 5));
-    while (pessoas.length > alvo) scene.remove(pessoas.pop().obj);
+    // quem sobra vai embora aos poucos; se a população voltar a crescer, fica
+    let ativos = pessoas.filter(k => !k.sair).length;
+    for (let n = pessoas.length - 1; n >= 0 && ativos > alvo; n--) if (!pessoas[n].sair) { pessoas[n].sair = true; ativos--; }
+    for (let n = 0; n < pessoas.length && ativos < alvo; n++) if (pessoas[n].sair) { delete pessoas[n].sair; ativos++; }
+    for (let n = pessoas.length - 1; n >= 0; n--) if (pessoas[n].sair && pessoas[n].esc === 0) scene.remove(pessoas.splice(n, 1)[0].obj);
     while (pessoas.length < alvo) {
       const n = pessoas.length, horizontal = n % 2 === 0;
       const obj = n % 6 === 3 ? criarCadeirante(n) : criarPessoa(n * 5 + 1, n % 6 === 5); scene.add(obj);
       const [a, b] = trechoReto(horizontal ? 'h' : 'v'), centro = horizontal ? posX : posZ;
       const ini = centro(a) - .5, fim = centro(b) + .5;
       pessoas.push({ obj, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: Math.random() < .5 ? 1 : -1, ini, fim,
-        p: foraDoCruzamento(horizontal, ini + Math.random() * (fim - ini)), v: .12 + Math.random() * .1, fase: Math.random() * 6 });
+        p: foraDoCruzamento(horizontal, ini + .3 + Math.random() * (fim - ini - .6)), v: .12 + Math.random() * .1, fase: Math.random() * 6,
+        esc: sincronizarPessoas.jaRodou ? 0 : undefined });
     }
   }
   // pedestres a pé nas calçadas das avenidas (moradores, turistas, estudantes e gari visíveis)
@@ -12161,18 +12232,21 @@ const Cena = (() => {
     k.espera = false; return passo;
   }
   function moverPessoas(dt, t, luzes) {
+    sincronizarPessoas.jaRodou = true;
     pessoas.forEach((k, n) => {
       k.p += passoNaCalcada(k, dt, t);
-      if (k.p > k.fim) k.p = k.ini;
-      if (k.p < k.ini) k.p = k.fim;
+      // no fim da calçada (curva ou ponta da avenida) dá meia-volta, em vez de sumir e reaparecer na outra ponta
+      if (k.p > k.fim - .08) { k.p = k.fim - .08; k.sentido = -1; }
+      if (k.p < k.ini + .08) { k.p = k.ini + .08; k.sentido = 1; }
       const calcada = .445 * k.lado + (n % 3 - 1) * .015;
       if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; } // rosto (+z) para onde anda
       else { k.obj.position.set(posX(COLUNA_RUA) + calcada, 0, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
       const passo = k.obj.userData.cadeirante ? 0 : animarPasso(k.obj, t * 9 + k.fase, !k.espera);
       if (k.obj.userData.cadeirante && !reduzido && !k.espera) k.obj.userData.rodas.forEach(w => { w.children[0].rotation.z = t * 6 * k.sentido; });
       k.obj.position.y = Math.abs(passo) * .006;
-      // à noite, metade das pessoas está em casa
-      k.obj.visible = k.obj.userData.seguida || (k.p > k.ini + .05 && k.p < k.fim - .05 && !(luzes > .6 && n % 2));
+      // à noite, metade das pessoas vai para casa, uma de cada vez
+      const naRua = k.obj.userData.seguida || (!k.sair && !(n % 2 && luzes > .6 + (n % 7) * .05));
+      k.obj.visible = desvanecer(k, naRua, dt);
     });
   }
 
@@ -12459,27 +12533,30 @@ const Cena = (() => {
     const tur = Math.min(6, Math.floor(((s.turismo && s.turismo.turistas) || 0) / 10));
     const escola = conta(s, 'escola') + conta(s, 'creche') > 0 ? Math.min(6, 2 + Math.floor((s.pop || 0) / 40)) : 0;
     const gari = (s.pop || 0) >= 20 ? 1 : 0;
-    const chave = tur + '|' + escola + '|' + gari;
-    if (chave === sincronizarExtras.chave) return;
-    sincronizarExtras.chave = chave;
-    extras.splice(0).forEach(k => scene.remove(k.obj));
-    const add = (obj, tipo, v, n) => {
+    // cada um tem sua identidade (tipo e número): quem continua não é recriado, quem sobra vai embora aos poucos
+    const quer = new Map();
+    for (let k = 0; k < tur; k++) quer.set('turista' + k, () => [criarTurista(k), 'turista', .1, k + 1]);
+    for (let k = 0; k < escola; k++) quer.set('escolar' + k, () => [criarPessoa(k * 4 + 2, true), 'escolar', .16, k + 2]); // números pares: com mochila
+    if (gari) quer.set('gari0', () => [criarGari(1), 'gari', .05, 3]);
+    extras.forEach(k => { if (quer.has(k.id)) { delete k.sair; quer.delete(k.id); } else k.sair = true; });
+    quer.forEach((fazer, id) => {
+      const [obj, tipo, v, n] = fazer();
       const horizontal = n % 2 === 0, [a, b] = trechoReto(horizontal ? 'h' : 'v'), centro = horizontal ? posX : posZ;
       const ini = centro(a) - .5, fim = centro(b) + .5; scene.add(obj);
-      extras.push({ obj, tipo, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: n % 3 ? 1 : -1, ini, fim, p: foraDoCruzamento(horizontal, ini + ((n * .37) % 1) * (fim - ini)), v, fase: n });
-    };
-    for (let k = 0; k < tur; k++) add(criarTurista(k), 'turista', .1, k + 1);
-    for (let k = 0; k < escola; k++) add(criarPessoa(k * 4 + 2, true), 'escolar', .16, k + 2); // números pares: com mochila
-    if (gari) add(criarGari(1), 'gari', .05, 3);
+      extras.push({ id, obj, tipo, horizontal, lado: n % 4 < 2 ? 1 : -1, sentido: n % 3 ? 1 : -1, ini, fim, p: foraDoCruzamento(horizontal, ini + .3 + ((n * .37) % 1) * (fim - ini - .6)), v, fase: n, esc: 0 });
+    });
   }
   function moverExtras(dt, t) {
     const escolar = (hora >= 6.5 && hora < 8) || (hora >= 11.5 && hora < 13) || (hora >= 17 && hora < 18.5);
     extras.forEach((k, n) => {
-      const ver = k.tipo === 'turista' ? hora >= 8 && hora < 21 : k.tipo === 'escolar' ? escolar : hora >= 5 && hora < 10;
-      k.obj.visible = ver && k.p > k.ini + .05 && k.p < k.fim - .05;
-      if (!ver) return;
+      // cada um chega e vai embora no seu horário, sumindo devagar (não todos no mesmo quadro)
+      const atraso = (n % 5) * .07;
+      const ver = !k.sair && (k.tipo === 'turista' ? hora >= 8 + atraso && hora < 21 - atraso : k.tipo === 'escolar' ? escolar || (k.obj.visible && hora >= 18.5 && hora < 18.5 + atraso) : hora >= 5 && hora < 10);
+      k.obj.visible = desvanecer(k, ver, dt);
+      if (!k.obj.visible) return;
       k.p += passoNaCalcada(k, dt, t);
-      if (k.p > k.fim) k.p = k.ini; if (k.p < k.ini) k.p = k.fim;
+      if (k.p > k.fim - .08) { k.p = k.fim - .08; k.sentido = -1; }
+      if (k.p < k.ini + .08) { k.p = k.ini + .08; k.sentido = 1; }
       const calcada = .43 * k.lado + (n % 3 - 1) * .012;
       if (k.horizontal) { k.obj.position.set(k.p, 0, posZ(LINHA_RUA) + calcada); k.obj.rotation.y = k.sentido > 0 ? Math.PI / 2 : -Math.PI / 2; }
       else { k.obj.position.set(posX(COLUNA_RUA) + calcada, 0, k.p); k.obj.rotation.y = k.sentido > 0 ? 0 : Math.PI; }
@@ -12487,6 +12564,7 @@ const Cena = (() => {
       k.obj.position.y = Math.abs(passo) * .006;
       if (k.tipo === 'turista' && !reduzido && !k.espera && Math.abs(k.p - centroCruzamento(k.horizontal)) > .6 && Math.sin(t * .7 + n * 2) > .93) { k.p -= k.v * k.sentido * dt; animarPasso(k.obj, 0, false); } // parou para tirar foto
     });
+    for (let n = extras.length - 1; n >= 0; n--) if (extras[n].sair && extras[n].esc === 0) scene.remove(extras.splice(n, 1)[0].obj);
   }
   function criarCachorro(n) {
     const pelo = ['#8D6E63', '#F5F5F5', '#212121', '#D7A86E'][n % 4];
@@ -13626,6 +13704,11 @@ const Cena = (() => {
     ultimoFogo: () => ultimoFogo, festasNaCena: () => GRUPO_VIDA.chaveFesta, falasNaCena: () => (GRUPO_VIDA.falas ? GRUPO_VIDA.falas.children.length : 0),
     posTelaFala(k) { const sp = GRUPO_VIDA.falas && GRUPO_VIDA.falas.children[k]; if (!sp) return null; const v = sp.position.clone().project(camera), b = cv.getBoundingClientRect(); return { x: b.left + (v.x + 1) / 2 * b.width + 6, y: b.top + (1 - v.y) / 2 * b.height - 14 }; },
     extras: () => extras.filter(k => k.obj.visible).map(k => k.tipo),
+    // todos os que andam pela cidade, com a escala em relação ao tamanho normal (para testar que ninguém pisca)
+    atores: () => carros.map(k => ({ obj: k.obj, tipo: 'avenida', esc: k.obj.scale.x, saindo: !!k.saindo }))
+      .concat(carrosLocais.map(c => ({ obj: c.obj, tipo: 'local', esc: c.obj.scale.x / (c.base || .85) })))
+      .concat(pessoas.map(k => ({ obj: k.obj, tipo: 'pessoa', esc: k.obj.scale.x / (k.base || 1) })))
+      .concat(extras.map(k => ({ obj: k.obj, tipo: k.tipo, esc: k.obj.scale.x / (k.base || 1) }))),
     posBloco: () => (GRUPO_VIDA.festa && GRUPO_VIDA.festa.userData.bloco ? GRUPO_VIDA.festa.userData.bloco.position.clone() : null),
     miniatura: tipo => miniaturas[tipo],
     visao(k) { visaoAtiva = k; return desenharVisao(); },
@@ -13664,8 +13747,9 @@ const Cena = (() => {
     // para os testes: coloca uma fila de carros na avenida, a partir da distância p0 (eixo 'h' ou 'v')
     filaNaAvenida(eixo, p0, n, sentido, lat, gap) {
       const tr = trajetoAvenida(eixo), alvo = tr.tileS[[...curvasDaAvenida()].find(i => tr.tileS[i] !== undefined)];
-      const lista = carros.filter(k => k.horizontal === (eixo === 'h') && !k.volta && !k.parado && !MICRO.includes(k.tipo) && !LENTOS.includes(k.tipo)).slice(0, n);
-      carros.filter(k => k.horizontal === (eixo === 'h') && !lista.includes(k)).forEach((k, m) => { k.p = .3 + m * .8; k.volta = null; k.parado = 0; }); // os outros vão para a estrada, longe da cidade
+      const lista = carros.filter(k => k.horizontal === (eixo === 'h') && !k.volta && !k.parado && !k.saindo && k.tipo === 'carro').slice(0, n);
+      carros.filter(k => k.horizontal === (eixo === 'h') && !lista.includes(k)).forEach((k, m) => { k.p = .3 + m * .8; if (k.p > alvo - 4) k.p += 8; k.volta = null; k.parado = 0; }); // os outros vão para a estrada, longe da cidade
+      carros.forEach(k => { k.fila = lista.includes(k); });
       lista.forEach((k, m) => { k.sentido = sentido; k.p = (p0 ?? alvo + sentido * .45) - sentido * m * gap; k.lat = lat; k.faixa = lat > .2 ? 1 : 0; k.v = m ? 1.5 : .001; posicionarCarro(k, sentido * lat); }); // o da frente parado logo depois da curva: a fila se forma nela
       const [x, z] = pontoNoTrajeto(tr, alvo);
       return { curva: alvo, n: lista.length, x, z };
@@ -13675,13 +13759,13 @@ const Cena = (() => {
     carroLocalNoPare(i, ent, sai, lado) {
       const c = carrosLocais.find(o => !o.manobra && !o.av && !MICRO.includes(o.tipo) && o.tipo !== 'moto'); if (!c) return false;
       c.tile = i; c.ent = ent; c.sai = sai; c.tr = trajetoLocal(i, ent, sai, c.pista); c.s = c.tr.len - .01; c.vira = null; c.ladoCurva = lado ?? null; c.pare = 0;
-      c.obj.visible = true; delete c.surgindo; c.teste = true; carrosLocais.forEach(o => { if (o !== c) o.teste = false; });
+      c.obj.visible = true; delete c.surgindo; delete c.sumindo; delete c.sair; c.obj.scale.setScalar(c.base || .85); c.teste = true; carrosLocais.forEach(o => { if (o !== c) o.teste = false; });
       return true;
     },
     carroDeTeste() { const c = carrosLocais.find(o => o.teste); if (!c) return null; const k = c.av; return { x: c.obj.position.x, z: c.obj.position.z, manobra: !!c.manobra, av: !!k, lat: k && k.lat, p: k && k.p, sentido: k && k.sentido, tile: c.tile }; },
     veiculos: () => carros.map(k => ({ k, local: false })).concat(carrosLocais.map(c => ({ k: c.av || c, local: !c.av, c })))
       .filter(({ k }) => k.obj && k.obj.visible && (!k.obj.userData || true))
-      .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p }; }),
+      .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p, fila: !!k.fila }; }),
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
     girando: () => !!(controls && controls.autoRotate),
     voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },

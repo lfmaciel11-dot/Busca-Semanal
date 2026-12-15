@@ -109,7 +109,7 @@ rodar('Trânsito e ruas duplicadas', async nav => {
     const f = await pag.evaluate(([sent, lat]) => Mapa.filaNaAvenida('h', undefined, 2, sent, lat, 1.4), [sent, lat]);
     for (let k = 0; k < 35; k++) {
       const v = await pag.evaluate(() => Mapa.veiculos());
-      const perto = v.filter(o => !o.local && o.h && o.sentido === sent && Math.abs(o.lat - lat) < .05 && Math.hypot(o.x - f.x, o.z - f.z) < 2);
+      const perto = v.filter(o => !o.local && o.fila && o.h && o.sentido === sent && Math.abs(o.lat - lat) < .05 && Math.hypot(o.x - f.x, o.z - f.z) < 2);
       for (let a = 0; a < perto.length; a++) for (let b = a + 1; b < perto.length; b++) menorCurva = Math.min(menorCurva, Math.hypot(perto[a].x - perto[b].x, perto[a].z - perto[b].z));
       await pag.waitForTimeout(200);
     }
