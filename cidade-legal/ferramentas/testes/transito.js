@@ -84,6 +84,24 @@ rodar('Trânsito e ruas duplicadas', async nav => {
   });
   verificar(curva.achou && curva.liga && curva.acesso && curva.boca, 'rua que chega na curva da avenida se liga a ela, com a calçada da curva aberta');
 
+  // carro da rua local entrando na avenida pela curva: vai para a faixa certa do lado escolhido, sem cortar a pista
+  const entrada = await pag.evaluate(async () => {
+    [[12, 4], [13, 4], [14, 4], [14, 5], [14, 6], [13, 6], [12, 6], [12, 5]].forEach(([r, c]) => { const i = r * LARGURA + c; if (!s.mapa[i]) s.mapa[i] = { tipo: 'ruaLocal' }; });
+    render(); await new Promise(r => setTimeout(r, 1500));
+    const curva = 11 * LARGURA + 4, local = 12 * LARGURA + 4, res = {};
+    for (const lado of [0, 1]) { // a curva liga ao norte (0) e ao leste (1); a rua local chega pelo sul
+      if (!Mapa.carroLocalNoPare(local, 2, 0, lado)) { res[lado] = 'sem carro'; continue; }
+      let c = null;
+      for (let k = 0; k < 300 && !(c && c.av); k++) { await new Promise(r => setTimeout(r, 30)); c = Mapa.carroDeTeste(); }
+      res[lado] = c && c.av ? { lat: +c.lat.toFixed(2), x: +c.x.toFixed(2), z: +c.z.toFixed(2) } : 'não entrou';
+    }
+    return { res, cx: posXdo(curva) };
+    function posXdo(i) { return [i % LARGURA - LARGURA / 2 + .5, Math.floor(i / LARGURA) - ALTURA / 2 + .5]; }
+  });
+  const [cxA, czA] = entrada.cx, n = entrada.res[0], l = entrada.res[1];
+  verificar(Math.abs(n.lat - .1) < .05 && Math.abs(n.x - (cxA + n.lat)) < .06 && n.z < czA - .3, `entrando pela curva rumo ao norte: faixa da esquerda (${JSON.stringify(n)})`);
+  verificar(Math.abs(l.lat - .29) < .05 && Math.abs(l.z - (czA + l.lat)) < .06 && l.x > cxA + .3, `entrando pela curva rumo ao leste (à direita): faixa da direita (${JSON.stringify(l)})`);
+
   // na curva a faixa de dentro é mais curta: o carro de trás para pela distância no chão e não encavala no da frente
   await pag.evaluate(() => { Object.defineProperty(s, 'pop', { get: () => 300, set() {}, configurable: true }); Mapa.definirHora(10); render(); });
   let menorCurva = 9;

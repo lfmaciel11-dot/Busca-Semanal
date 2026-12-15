@@ -288,7 +288,7 @@ Bicicletas circulam nas ciclofaixas, e há pedestres cadeirantes nas calçadas.
 
 As ruas locais (🛣️) mudam de forma sozinhas conforme as ruas vizinhas: reta, **curva**, T, cruzamento ou **balão de retorno** na rua sem saída. Carros circulam por elas, fazem as curvas, param no sinal vermelho e dão a volta no balão.
 
-A rua local também pode chegar no lado de fora de uma curva da avenida: a calçada da curva se abre e o asfalto liga as duas, com placa PARE. Nas curvas, a distância entre os carros é medida no chão (a faixa de dentro da curva é mais curta), para nenhum carro encavalar no da frente.
+A rua local também pode chegar no lado de fora de uma curva da avenida: a curva vira um cruzamento (asfalto no lote todo, faixas de pedestre, calçada só nos lados fechados, pintura da curva por cima), com placa PARE. Quem sai da rua local escolhe um dos dois lados da avenida e entra na faixa certa: à direita na faixa da direita; atravessando, na da esquerda. Nas curvas, a distância entre os carros é medida no chão (a faixa de dentro da curva é mais curta), para nenhum carro encavalar no da frente.
 
 | Dispositivo | Onde pode | O que ensina |
 |---|---|---|
