@@ -3582,6 +3582,7 @@ const Cena = (() => {
 
     // Municípios vizinhos (regiao.js): placa de divisa onde cada avenida sai do mapa e, mais adiante, a cidade vizinha
     if (typeof VIZINHOS !== 'undefined') {
+      const postesViz = []; // postes de luz das ruas dos vizinhos (instanciados no fim)
       const placa = (linhas, fundo, w, h) => {
         const tex = canvasTex(512, Math.round(512 * h / w), (ctx, W, H) => {
           ctx.fillStyle = fundo; ctx.fillRect(0, 0, W, H);
@@ -3611,6 +3612,72 @@ const Cena = (() => {
         const nome = placa([[`${v.icone} ${v.nome}`, 78, .42], [`município vizinho · ${v.habitantes} hab.`, 40, .8]], 'rgba(0,105,92,.88)', 3.4, 1);
         nome.position.set(cx, altura(cx, cz) + v.alto * 2 + 2.4, cz); scene.add(nome);
       });
+      function postoDeGasolina(por, a, b) {
+        const g = new THREE.Group();
+        [[-.35, -.25], [.35, -.25], [-.35, .25], [.35, .25]].forEach(([x, z]) => g.add(caixa(.04, .4, .04, '#ECEFF1', x, 0, z)));
+        g.add(caixa(.95, .06, .7, '#C62828', 0, .4, 0)); g.add(caixa(.97, .02, .72, '#FFFFFF', 0, .38, 0));
+        [-.18, .18].forEach(x => g.add(caixa(.08, .18, .1, '#FAFAFA', x, 0, 0)));
+        g.add(caixa(.5, .32, .4, fachada('#FFFFFF', 2, 1), .1, 0, -.65)); // loja de conveniência
+        g.add(caixa(.04, .6, .04, '#9E9E9E', .6, 0, .45)); g.add(caixa(.22, .18, .04, '#C62828', .6, .55, .45));
+        g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+        por(g, a, b);
+      }
+      // Carros, ônibus, trator e pedestres circulando; fumaça, guindastes e barcos trabalhando
+      function vidaNaCidade(C, segs, extras) {
+        const N = { portoNovo: [26, 34, 2], serraAlta: [6, 12, 0], ribeirao: [8, 18, 1], campoBelo: [4, 8, 0] }[C.v.id] || [4, 6, 0];
+        const coresCarro = ['#E53935', '#1E88E5', '#FAFAFA', '#212121', '#9E9E9E', '#FDD835', '#43A047', '#6D4C41'];
+        const moveis = [];
+        const novo = (obj, vel, lateral) => {
+          if (!segs.length) return;
+          const seg = segs[Math.floor(rand() * segs.length)], [A, B] = seg, len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+          scene.add(obj); moveis.push({ obj, seg, len, s: rand() * len, ida: rand() < .5, vel, lateral, fase: rand() * 6 });
+        };
+        for (let k = 0; k < N[0]; k++) {
+          const trator = C.v.id === 'campoBelo' && k === 0, g = new THREE.Group();
+          if (trator) {
+            g.add(caixa(.22, .1, .13, '#2E7D32', 0, .04)); g.add(caixa(.09, .1, .1, '#263238', -.05, .14));
+            [-.07, .07].forEach(z => { const r = malha(new THREE.CylinderGeometry(.07, .07, .04, 10), mat('#212121'), -.08, .07, z); r.rotation.x = Math.PI / 2; g.add(r); });
+          } else { g.add(caixa(.26, .07, .13, coresCarro[k % coresCarro.length], 0, .02)); g.add(caixa(.14, .06, .115, '#37474F', -.01, .09)); g.add(caixa(.012, .025, .1, matLampada, .131, .04)); } // faróis acendem à noite
+          g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+          novo(g, trator ? .12 : .45 + rand() * .3, .08);
+        }
+        for (let k = 0; k < N[2]; k++) { const bus = new THREE.Group(); bus.add(caixa(.5, .15, .15, '#FBC02D', 0, .02)); bus.add(caixa(.48, .05, .155, '#37474F', 0, .1)); novo(bus, .35, .08); }
+        const roupas = ['#E53935', '#1E88E5', '#FDD835', '#43A047', '#8E24AA', '#FF7043', '#26A69A', '#ECEFF1'], peles = ['#F1C27D', '#C68642', '#8D5524', '#E0AC69'];
+        for (let k = 0; k < N[1]; k++) {
+          const p = new THREE.Group(); p.add(cilindro(.022, .028, .09, roupas[k % roupas.length], 0, .02)); p.add(malha(new THREE.SphereGeometry(.022, 8, 6), mat(peles[k % peles.length]), 0, .13, 0));
+          novo(p, .06 + rand() * .05, .22);
+        }
+        const puffs = extras.fumaca.flatMap(([x, y, z, esc]) => Array.from({ length: 5 }, (_, i) => {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(.12 * esc, 8, 6), new THREE.MeshStandardMaterial({ color: '#E0E0E0', transparent: true, opacity: .6, roughness: 1, depthWrite: false }));
+          scene.add(b); return { b, x, y, z, esc, i };
+        }));
+        let ultimo = null;
+        animados.push(t => {
+          const dt = ultimo === null ? 0 : Math.min(.1, t - ultimo); ultimo = t;
+          if (reduzido) return;
+          for (const m of moveis) {
+            m.s += m.vel * dt * (m.ida ? 1 : -1);
+            if (m.s > m.len) { m.s = m.len; m.ida = false; } else if (m.s < 0) { m.s = 0; m.ida = true; }
+            const [A, B] = m.seg, ux = (B[0] - A[0]) / m.len, uz = (B[1] - A[1]) / m.len, sentido = m.ida ? 1 : -1;
+            const x = A[0] + ux * m.s - uz * m.lateral * sentido, z = A[1] + uz * m.s + ux * m.lateral * sentido;
+            m.obj.position.set(x, altura(x, z) + .012 + (m.lateral > .2 ? Math.abs(Math.sin(t * 9 + m.fase)) * .01 : 0), z);
+            m.obj.rotation.y = Math.atan2(-uz * sentido, ux * sentido);
+          }
+          puffs.forEach(({ b, x, y, z, esc, i }) => {
+            const f = (t * .25 + i / 5) % 1;
+            b.position.set(x + f * .5 * esc, y + f * 1.2 * esc, z + f * .2); b.scale.setScalar(.6 + f * 1.8); b.material.opacity = .55 * (1 - f);
+          });
+          extras.guindastes.forEach(({ partes, fase }) => {
+            const px = -.4 + (Math.sin(t * .25 + fase) * .5 + .5) * 1.1, sobe = Math.max(0, Math.sin(t * .5 + fase)) * .5;
+            partes.forEach((p, k) => { p.position.x = px; if (k === 2) p.position.y = .36 + sobe; if (k === 1) { p.scale.y = 1 - sobe / 1.3; p.position.y = 1.5 - .9 * p.scale.y; } });
+          });
+          extras.barcos.forEach(o => {
+            const z = o.z0 + Math.sin(t * .05 + o.fase) * 2.5;
+            o.barco.position.set(o.xRio(z) + o.lado, -.12 + Math.sin(t * 1.5 + o.fase) * .012, z);
+            o.barco.rotation.y = Math.PI / 2 * (Math.cos(t * .05 + o.fase) > 0 ? -1 : 1);
+          });
+        });
+      }
       function montarCidadeVizinha(C) {
         const { v, d, u, s } = C;
         const ponto = (a, b) => [C.cx + u[0] * a + s[0] * b, C.cz + u[1] * a + s[1] * b];
@@ -3629,15 +3696,26 @@ const Cena = (() => {
         };
         const rua = (a0, b0, a1, b1, larg = .34, solto = false) => { // trecho reto de rua no chão (só dentro da cidade, salvo a ligação com a estrada)
           const n = Math.max(1, Math.round(Math.hypot(a1 - a0, b1 - b0) / .5));
+          let ini = null, ult = null;
+          const fecha = () => { if (ini && ult && Math.hypot(ini[0] - ult[0], ini[1] - ult[1]) > .9) ruas.push([ini, ult]); ini = ult = null; };
           for (let k = 0; k <= n; k++) {
             const a = a0 + (a1 - a0) * k / n, b = b0 + (b1 - b0) * k / n, [x, z] = ponto(a, b);
-            if (distCanal(x, z) < .5 || (!solto && Math.hypot(a, b) > R + (d.extra || 1.2) - .3)) continue;
+            if (distCanal(x, z) < .5 || (!solto && Math.hypot(a, b) > R + (d.extra || 1.2) - .3)) { fecha(); continue; }
             const m = caixa(.56, .02, larg, matRuaViz); m.position.set(x, altura(x, z) + .005, z); m.rotation.y = ang + (a1 - a0 === 0 ? Math.PI / 2 : 0); m.receiveShadow = true; scene.add(m);
+            if (!ini) ini = [a, b]; ult = [a, b];
+            if (k % 3 === 1) { // poste de luz na calçada (acende à noite)
+              const lado = k % 2 ? 1 : -1, [px, pz] = a1 - a0 === 0 ? ponto(a + .27 * lado, b) : ponto(a, b + .27 * lado);
+              if (distRua(px, pz) > .5) postesViz.push([px, altura(px, pz), pz]);
+            }
           }
+          fecha();
         };
+        const ruas = [];
+        const extras = { fumaca: [], guindastes: [], barcos: [] };
         const R = d.raio;
-        // ligação com a estrada
+        // ligação com a estrada e posto de gasolina na entrada da cidade
         rua(0, -d.lat + .6, 0, 0, .4, true);
+        postoDeGasolina(por, .95, -d.lat + 1.6);
         if (v.id === 'portoNovo') {
           const vidros = [['#5E8FB5', '#9FC3DD'], ['#4E7D73', '#8FC1B5'], ['#6C7A89', '#AFC0CF'], ['#3F5F7F', '#7FA9C4']];
           const mats = [...vidros.map(([c, vd]) => fachada(c, 3, 9, { parede: 'vidro', vidro: vd })), fachada('#E8E2D6', 3, 9), fachada('#C9B79C', 3, 9), fachada('#B5654A', 3, 8, { parede: 'tijolo' })];
@@ -3646,7 +3724,12 @@ const Cena = (() => {
           let maisAlto = null;
           for (let a = -R + 1.25; a < R; a += 2.5) for (let b = -R * .9 + 1.25; b < R * .9; b += 2.5) for (const [da, db] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
             const aa = a + da * 1.05, bb = b + db * 1.05, [x, z] = ponto(aa, bb), dc = Math.hypot(aa, bb) / R;
-            if (dc > 1 || !livreAqui(x, z) || rand() < .12) continue;
+            if (dc > 1 || !livreAqui(x, z) || rand() < .08 || (Math.abs(aa + 1.25) < 1.2 && Math.abs(bb - 3.75) < 1.2)) continue;
+            if (dc > .78) { // comércio de rua: lojas com toldo colorido
+              const cor = ['#FFE0B2', '#F8BBD0', '#C8E6C9', '#FFF9C4', '#D1C4E9'][Math.floor(rand() * 5)], toldo = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA'][Math.floor(rand() * 5)];
+              por(grupo(caixa(.85, .42, .8, fachada(cor, 3, 1)), caixa(.88, .03, .2, toldo, 0, .3, .48), caixa(.5, .1, .02, '#FFFFFF', 0, .45, .41)), aa, bb, Math.floor(rand() * 4) * Math.PI / 2, -.03);
+              continue;
+            }
             const h = .7 + 7.5 * Math.pow(Math.max(0, 1 - dc), 1.6) * (.55 + rand() * .7), w = .72 + rand() * .2, dd = .72 + rand() * .2;
             const torre = grupo(caixa(w, h, dd, mats[Math.floor(rand() * mats.length)]), caixa(w * .7, .18, dd * .7, '#8A8F94', 0, h));
             if (h > 4 && rand() < .5) torre.add(caixa(w * .55, h * .18, dd * .55, mats[0], 0, h)); // torre escalonada
@@ -3668,10 +3751,18 @@ const Cena = (() => {
             for (let andar = 0; andar < 1 + (k * 7) % 3; andar++) por(caixa(.58, .24, .26, coresCont[(k + andar) % 6]), a, b, 0, andar * .24);
           }
           for (const b of [-R * .5 - .5, -R * .5 + 1.3]) {
-            const gu = grupo(caixa(.08, 1.7, .08, '#F57C00', -.9, 0, 0), caixa(.08, 1.7, .08, '#F57C00', .9, 0, 0), caixa(2.4, .12, .14, '#F57C00', .2, 1.7, 0), caixa(.3, .25, .3, '#455A64', -.4, 1.5, 0));
+            const carro = caixa(.3, .25, .3, '#455A64', -.4, 1.5, 0), cabo = caixa(.02, .9, .02, '#263238', -.4, .6, 0), carga = caixa(.58, .24, .26, coresCont[Math.floor(rand() * 6)], -.4, .36, 0);
+            const gu = grupo(caixa(.08, 1.7, .08, '#F57C00', -.9, 0, 0), caixa(.08, 1.7, .08, '#F57C00', .9, 0, 0), caixa(2.4, .12, .14, '#F57C00', .2, 1.7, 0), carro, cabo, carga);
             por(gu, R + 2.9, b, Math.PI / 2);
+            extras.guindastes.push({ partes: [carro, cabo, carga], fase: rand() * 6 });
           }
-          [[R + 1, R * .6], [R + 1.8, R * .4]].forEach(([a, b]) => por(grupo(cilindro(.16, .22, 2.4, '#B0BEC5'), cilindro(.17, .17, .25, '#E53935', 0, 1.9), cilindro(.17, .17, .25, '#E53935', 0, 1.4)), a, b));
+          [[R + 1, R * .6], [R + 1.8, R * .4]].forEach(([a, b]) => { const ch = por(grupo(cilindro(.16, .22, 2.4, '#B0BEC5'), cilindro(.17, .17, .25, '#E53935', 0, 1.9), cilindro(.17, .17, .25, '#E53935', 0, 1.4)), a, b); extras.fumaca.push([ch.position.x, ch.position.y + 2.45, ch.position.z, 1.4]); });
+          // parque arborizado com lago num quarteirão perto do centro
+          por(caixa(2, .02, 2, '#7CB342'), -1.25, 3.75);
+          por(cilindro(.5, .5, .03, '#4FC3F7', 0, 0, 0, 20), -1.25, 3.75);
+          [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7], [0, -.8], [-.85, 0]].forEach(([x, z]) => por(arvore(0, .8), -1.25 + x, 3.75 + z));
+          // árvores nas calçadas
+          for (let a = -R + 1; a < R; a += 1.25) for (const b of [-R * .9 + 2.22, R * .9 - 2.28]) { const [x, z] = ponto(a, b); if (livreAqui(x, z, .4) && rand() < .7) por(arvore(0, .55), a, b); }
         } else if (v.id === 'serraAlta') {
           // praça com a igreja no alto, chalés de madeira em volta e araucárias
           por(caixa(1.8, .02, 1.8, '#BCAAA4'), 0, 0);
@@ -3682,7 +3773,8 @@ const Cena = (() => {
           for (let k = 0; k < 220 && n < 28; k++) {
             const ang2 = rand() * Math.PI * 2, r = 1.9 + rand() * (R - 1.6), a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
             if (!livreAqui(x, z) || Math.abs(Math.abs(b) - 1.6) < .5) continue;
-            por(casa(.62, .5, .42 + rand() * .15, madeiras[n % madeiras.length], '#4E342E'), a, b, Math.round(rand()) * Math.PI / 2); n++;
+            const ch = por(casa(.62, .5, .42 + rand() * .15, madeiras[n % madeiras.length], '#4E342E'), a, b, Math.round(rand()) * Math.PI / 2); n++;
+            if (n % 4 === 1) { ch.add(caixa(.08, .3, .08, '#8D6E63', .15, .45, .1)); extras.fumaca.push([ch.position.x, ch.position.y + .9, ch.position.z, .6]); } // fogão a lenha
           }
           for (let k = 0; k < 26; k++) {
             const ang2 = rand() * Math.PI * 2, r = R * .6 + rand() * R * .8, a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
@@ -3713,6 +3805,7 @@ const Cena = (() => {
             const z = C.cz + dz, x = xRio(z) + (k % 2 ? .35 : -.35);
             const barco = grupo(caixa(.55, .12, .2, ['#E53935', '#1E88E5', '#FFFFFF', '#FFB300'][k], 0, 0, 0), caixa(.18, .14, .14, '#ECEFF1', -.1, .12, 0));
             barco.position.set(x, -.12, z); barco.rotation.y = Math.PI / 2 + (rand() - .5) * .5; scene.add(barco);
+            extras.barcos.push({ barco, z0: z, fase: rand() * 6, lado: k % 2 ? .35 : -.35, xRio });
           });
         } else if (v.id === 'campoBelo') {
           // vilarejo pequeno com igreja, e em volta lavouras, silos, celeiro e casas de sítio
@@ -3742,6 +3835,14 @@ const Cena = (() => {
           });
           for (let k = 0; k < 10; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, 1) && Math.hypot(a, b) > 2.5) por(arvore(0, 1 + rand() * .4), a, b); }
         }
+        vidaNaCidade(C, ruas.map(([[a0, b0], [a1, b1]]) => [ponto(a0, b0), ponto(a1, b1)]), extras);
+      }
+      if (postesViz.length) {
+        const haste = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012, .016, .34, 5).translate(0, .17, 0), mat('#546E7A'), postesViz.length);
+        const luz = new THREE.InstancedMesh(new THREE.SphereGeometry(.03, 6, 5), matLampada, postesViz.length);
+        const o2 = new THREE.Object3D();
+        postesViz.forEach(([x, y, z], k) => { o2.position.set(x, y, z); o2.updateMatrix(); haste.setMatrixAt(k, o2.matrix); o2.position.y = y + .35; o2.updateMatrix(); luz.setMatrixAt(k, o2.matrix); });
+        scene.add(haste, luz);
       }
       // linha tracejada da divisa em volta do município
       const marcas = [];
