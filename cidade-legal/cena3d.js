@@ -545,7 +545,9 @@ const Cena = (() => {
       case 'industrial': return { parede: 'tijolo', v: 1, telha: '#6D4C41', muro: '#8D6E63' };                                                     // vila operária de tijolo
       case 'esperanca': return conta(s, 'reurb') ? { cor: ['#FFB74D', '#4FC3F7', '#AED581', '#F48FB1'][n % 4], varal: true }                      // depois da Reurb: reboco e cor
         : { parede: 'tijolo', v: 0, telha: '#9EA7AA', muro: '#9E9E9E', varal: true };                                                               // blocos aparentes e telha de fibrocimento
-      case 'sul': return { flores: true };                                                                                                          // jardins floridos
+      case 'sul': return { flores: true };
+      case 'varzea': return { cerca: true, pomar: n % 2 === 0, v: 0, cor: ['#FFF8E1', '#EFEBE9', '#F1F8E9'][n % 3], telha: '#A1542F' };                  // sítios com cerca
+      case 'distrito': return { cor: ['#FFFDE7', '#E1F5FE', '#FCE4EC', '#FFF3E0'][n % 4], telha: '#B4502F', flores: n % 2 === 1 };                    // casario colonial do distrito                                                                                                          // jardins floridos
       default: return {};
     }
   }
@@ -3469,6 +3471,7 @@ const Cena = (() => {
 
   /* ── Arredores: campo, morros, plantações, rios e estradas além do mapa ─── */
   // A cidade não fica mais numa ilha solta no céu: o chão continua até a névoa do horizonte.
+  const CENTROS_VIZINHOS = {}; // centro de cada cidade vizinha no mundo 3D, por lado
   function montarArredores(matAgua) {
     const R = 120, MX = LARGURA / 2, MZ = ALTURA / 2;
     const suave = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -3556,6 +3559,64 @@ const Cena = (() => {
     const matCultivo = texCultivo.map(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); });
     const ocupado = [[CAI.cx, CAI.cz, 2.3], [CAI.px, CAI.pz, 1.2], [(xRiacho + CAI.px) / 2, CAI.pz, 1.2]];
     const livre = (x, z, folga) => distMapa(x, z) > folga && distCanal(x, z) > folga && distRua(x, z) > folga && ocupado.every(([ox, oz, or]) => Math.hypot(x - ox, z - oz) > or + folga);
+
+    // Municípios vizinhos (regiao.js): placa de divisa onde cada avenida sai do mapa e, mais adiante, a cidade vizinha
+    if (typeof VIZINHOS !== 'undefined') {
+      const placa = (linhas, fundo, w, h) => {
+        const tex = canvasTex(512, Math.round(512 * h / w), (ctx, W, H) => {
+          ctx.fillStyle = fundo; ctx.fillRect(0, 0, W, H);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; ctx.strokeRect(12, 12, W - 24, H - 24);
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          linhas.forEach(([txt, tam, y]) => { do ctx.font = `bold ${tam--}px sans-serif`; while (ctx.measureText(txt).width > W - 48 && tam > 12); ctx.fillText(txt, W / 2, H * y); });
+        }, true);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+        sp.scale.set(w, h, 1); return sp;
+      };
+      const texJanelas = canvasTex(64, 64, ctx => {
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = '#7FA3BF';
+        for (let y = 6; y < 64; y += 16) for (let x = 6; x < 64; x += 16) ctx.fillRect(x, y, 9, 9);
+      });
+      texJanelas.wrapS = texJanelas.wrapT = THREE.RepeatWrapping; texJanelas.repeat.set(2, 3);
+      const CORES_VIZ = ['#ECEFF1', '#CFD8DC', '#FFE0B2', '#D7CCC8', '#F5F5F5'];
+      const geoPredio = new THREE.BoxGeometry(1, 1, 1); geoPredio.translate(0, .5, 0);
+      const matsViz = CORES_VIZ.map(c => new THREE.MeshStandardMaterial({ color: c, map: texJanelas, roughness: .9 }));
+      const matTeto = mat('#78756F'), matPoste = mat('#9E9E9E');
+      saidas.forEach(o => {
+        const lado = o.dz < 0 ? 'norte' : o.dx > 0 ? 'leste' : o.dz > 0 ? 'sul' : 'oeste', v = VIZINHOS.find(x => x.lado === lado);
+        if (!v) return;
+        const [qx, qz] = [o.dz, -o.dx]; // perpendicular à estrada
+        // placa verde de divisa na beira da estrada
+        const sx = o.x + o.dx * 1.6 + qx * 1.1, sz = o.z + o.dz * 1.6 + qz * 1.1, sy = altura(sx, sz);
+        const poste = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.1, 6), matPoste); poste.position.set(sx, sy + .55, sz); scene.add(poste);
+        const pl = placa([['DIVISA MUNICIPAL', 46, .3], [v.nome.toUpperCase(), 84, .66]], '#1B6E3A', 2.2, .75); pl.position.set(sx, sy + 1.45, sz); scene.add(pl);
+        ocupado.push([sx, sz, .8]);
+        // a cidade vizinha: um bairro de prédios ao lado da estrada, mais alto no centro
+        const dist = 6.5 + Math.sqrt(v.predios) * 1.15, lat = 2.6 + Math.sqrt(v.predios) * .45;
+        const cx = o.x + o.dx * dist - qx * lat, cz = o.z + o.dz * dist - qz * lat, raio = Math.sqrt(v.predios) * 1.05;
+        CENTROS_VIZINHOS[lado] = [cx, cz];
+        let n = 0;
+        for (let a = -raio; a <= raio && n < v.predios; a += 1.4) for (let b = -raio; b <= raio && n < v.predios; b += 1.4) {
+          const x = cx + a + (rand() - .5) * .3, z = cz + b + (rand() - .5) * .3, d = Math.hypot(a, b);
+          if (d > raio || distRua(x, z) < 1.1 || distCanal(x, z) < 1) continue;
+          const h = .5 + v.alto * (1 - d / raio * .65) * (.6 + rand() * .7), w = .8 + rand() * .35, y = altura(x, z) - .05;
+          const pr = new THREE.Mesh(geoPredio, matsViz[n % matsViz.length]); pr.scale.set(w, h, w * (.8 + rand() * .3)); pr.position.set(x, y, z);
+          pr.castShadow = true; pr.receiveShadow = true; scene.add(pr);
+          const teto = new THREE.Mesh(geoPredio, matTeto); teto.scale.set(w * 1.02, .06, pr.scale.z * 1.02); teto.position.set(x, y + h, z); scene.add(teto);
+          n++;
+        }
+        ocupado.push([cx, cz, raio + 1]);
+        const nome = placa([[`${v.icone} ${v.nome}`, 78, .42], [`município vizinho · ${v.habitantes} hab.`, 40, .8]], 'rgba(0,105,92,.88)', 3.4, 1);
+        nome.position.set(cx, altura(cx, cz) + v.alto * 1.25 + 1.6, cz); scene.add(nome);
+      });
+      // linha tracejada da divisa em volta do município
+      const marcas = [];
+      for (let x = -MX + .25; x < MX; x += 1) marcas.push([x, -MZ - .12, 0], [x, MZ + .12, 0]);
+      for (let z = -MZ + .25; z < MZ; z += 1) marcas.push([-MX - .12, z, 1], [MX + .12, z, 1]);
+      const tracos = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .04, .07), new THREE.MeshBasicMaterial({ color: '#FFD54F' }), marcas.length);
+      const ob = new THREE.Object3D();
+      marcas.forEach(([x, z, vert], k) => { ob.position.set(x + (vert ? 0 : .25), .01, z + (vert ? .25 : 0)); ob.rotation.set(0, vert ? Math.PI / 2 : 0, 0); ob.updateMatrix(); tracos.setMatrixAt(k, ob.matrix); });
+      scene.add(tracos);
+    }
     for (let n = 0, tent = 0; n < 22 && tent < 400; tent++) {
       const ang = rand() * Math.PI * 2, d = 2 + rand() * 6;
       const x = Math.round(Math.cos(ang) * (MX + d)), z = Math.round(Math.sin(ang) * (MZ + d)), w = 3 + Math.floor(rand() * 3), h = 2 + Math.floor(rand() * 3);
@@ -5727,8 +5788,9 @@ const Cena = (() => {
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.addEventListener('change', () => {
       if (passeioRua) return; // no passeio o alvo é quem está sendo seguido (carros saem um pouco do mapa)
-      controls.target.x = Math.max(-LARGURA / 2 - 4, Math.min(LARGURA / 2 + 4, controls.target.x));
-      controls.target.z = Math.max(-ALTURA / 2 - 4, Math.min(ALTURA / 2 + 4, controls.target.z));
+      // dá para ir um pouco além da divisa, até as cidades vizinhas
+      controls.target.x = Math.max(-LARGURA / 2 - 13, Math.min(LARGURA / 2 + 13, controls.target.x));
+      controls.target.z = Math.max(-ALTURA / 2 - 13, Math.min(ALTURA / 2 + 13, controls.target.z));
       controls.target.y = 0;
     });
     controls.addEventListener('start', () => { arrastando = true; });
@@ -5853,6 +5915,14 @@ const Cena = (() => {
       const dir = camera.position.clone().sub(controls.target);
       const dist = distancia || (perto ? 6.5 : Math.min(Math.max(dir.length(), 7), 11));
       const p1 = alvo.clone().add(dir.setLength(dist));
+      if (reduzido) { controls.target.copy(alvo); camera.position.copy(p1); return; }
+      voo = { ini: performance.now(), t0: controls.target.clone(), p0: camera.position.clone(), t1: alvo, p1 };
+    },
+    focarVizinho(lado) { // olha da divisa para a cidade vizinha
+      const c = CENTROS_VIZINHOS[lado]; if (!c || !pronto) return;
+      sairDoPasseio();
+      const u = new THREE.Vector3(c[0], 0, c[1]).normalize();
+      const alvo = new THREE.Vector3(c[0] - u.x * 3, 0, c[1] - u.z * 3), p1 = new THREE.Vector3(c[0] - u.x * 19, 13, c[1] - u.z * 19);
       if (reduzido) { controls.target.copy(alvo); camera.position.copy(p1); return; }
       voo = { ini: performance.now(), t0: controls.target.clone(), p0: camera.position.clone(), t1: alvo, p1 };
     },

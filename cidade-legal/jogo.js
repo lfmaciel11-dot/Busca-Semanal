@@ -4,14 +4,16 @@
    atender os cidadãos (balões ❗ no mapa) → ganhar conhecimento → novas áreas.
 ══════════════════════════════════════════════════════════════════════════ */
 
-const LARGURA = 32, ALTURA = 24;
+const LARGURA = 40, ALTURA = 30;
+// mapa anterior (32×24): os lotes ficam no mesmo lugar e a cidade ganha áreas novas a leste e ao sul
+const MAPA_32 = { largura: 32, altura: 24 };
 const CHAVE_SAVE = 'cidade-legal-v3';
 const LINHA_RUA = 11, COLUNA_RUA = 14;   // avenidas horizontal e vertical (trecho reto que cruza o centro)
 // Caminho de cada avenida, de borda a borda, por pontos de virada [linha, coluna]: nos bairros de fora
 // elas fazem curvas. Jogos antigos que já ocupavam esses lotes continuam com as avenidas retas.
 const AVENIDAS = {
-  curvas: { h: [[9, 0], [9, 4], [11, 4], [11, 27], [13, 27], [13, 31]], v: [[0, 12], [3, 12], [3, 14], [20, 14], [20, 16], [23, 16]] },
-  retas: { h: [[11, 0], [11, 31]], v: [[0, 14], [23, 14]] },
+  curvas: { h: [[9, 0], [9, 4], [11, 4], [11, 27], [13, 27], [13, 39]], v: [[0, 12], [3, 12], [3, 14], [20, 14], [20, 16], [29, 16]] },
+  retas: { h: [[11, 0], [11, 39]], v: [[0, 14], [29, 14]] },
 };
 function caminhoAvenida(eixo, modo) {
   const pontos = AVENIDAS[modo || (s && s.avenidas) || 'curvas'][eixo], lotes = [];
@@ -31,7 +33,7 @@ function trechoReto(eixo) {
   const ini = Math.min(...pos), fim = Math.max(...pos), ultimo = (eixo === 'h' ? LARGURA : ALTURA) - 1;
   return [ini > 0 ? ini + 1 : ini, fim < ultimo ? fim - 1 : fim]; // sem os lotes de curva
 }
-const CURSO_RIO = [22, 22, 21, 21, 21, 21, 21, 20, 20, 20, 21, 21, 22, 22, 21, 21, 20, 20, 20, 20, 19, 19, 20, 20]; // coluna do rio em cada linha
+const CURSO_RIO = [22, 22, 21, 21, 21, 21, 21, 20, 20, 20, 21, 21, 22, 22, 21, 21, 20, 20, 20, 20, 19, 19, 20, 20, 20, 21, 21, 22, 22, 22]; // coluna do rio em cada linha
 // córrego que sai da lagoa do Bairro Oeste e deságua no rio; represa da Serra Norte: [linha, coluna]
 const CORREGO = [[15, 7], [16, 7], [17, 7], [18, 7], [18, 8], [17, 8], [17, 9], [17, 10], [16, 10], [16, 11], [16, 12], [16, 13], [16, 14], [16, 15],
   [17, 15], [17, 16], [17, 17], [18, 17], [18, 18], [18, 19]];
@@ -45,8 +47,8 @@ const SERVICOS = { educacao: '🏫 Educação', saude: '🏥 Saúde', seguranca:
 const INFRA_BASICA = { agua: 150, esgoto: 150, energia: 140 };
 const MAX_PENDENTES = 3, PRAZO_CASO = 2;
 // zoneamento: atividades rurais e industriais rendem mais no bairro certo
-const ZONA_IDEAL = { lavoura: ['chacaras', 'serra'], pecuaria: ['chacaras', 'serra'], cooperativa: ['chacaras', 'serra'],
-  galpao: ['industrial'], industria: ['industrial'], porto: ['rio', 'industrial'] };
+const ZONA_IDEAL = { lavoura: ['chacaras', 'serra', 'varzea'], pecuaria: ['chacaras', 'serra', 'varzea'], cooperativa: ['chacaras', 'serra', 'varzea'],
+  galpao: ['industrial', 'logistico'], industria: ['industrial', 'logistico'], porto: ['rio', 'industrial'] };
 const BONUS_ZONA = 1.3;
 Object.entries(ZONA_IDEAL).forEach(([k, zonas]) => {
   const nomes = zonas.map(z => BAIRROS.find(b => b.id === z).nome).join(' ou ');
@@ -201,9 +203,9 @@ function adicionarAguas(mapa) {
   });
 }
 
-function novoMapa() {
+function novoMapa(modo = 'curvas') {
   const mapa = Array(LARGURA * ALTURA).fill(null);
-  ['h', 'v'].forEach(e => caminhoAvenida(e, 'curvas').forEach(i => { mapa[i] = { tipo: 'rua' }; }));
+  ['h', 'v'].forEach(e => caminhoAvenida(e, modo).forEach(i => { mapa[i] = { tipo: 'rua' }; }));
   const rio = (r, c) => { const i = r * LARGURA + c; mapa[i] = { tipo: mapa[i] ? 'ponte' : 'agua' }; };
   CURSO_RIO.forEach((c, r) => { rio(r, c); if (r && CURSO_RIO[r - 1] !== c) rio(r, CURSO_RIO[r - 1]); });
   return mapa;
@@ -420,6 +422,9 @@ function coberturaServicos(ocup, prep = prepararCobertura()) {
   for (const k in SERVICOS) {
     const { fontes, pares } = prep.servicos[k], resta = fontes.map(f => f.cap), falta = gente.slice();
     pares.forEach(([, n, m]) => { const x = Math.min(falta[n], resta[m]); falta[n] -= x; resta[m] -= x; });
+    // parcerias regionais (hospital do consórcio, creche da OSC) atendem quem sobrou (regiao.js)
+    let extra = typeof reforcoRegional === 'function' ? reforcoRegional(k) : 0;
+    for (let n = 0; extra > 0 && n < falta.length; n++) { const x = Math.min(falta[n], extra); falta[n] -= x; extra -= x; }
     const sem = falta.reduce((a, x) => a + x, 0);
     res[k] = { total, sem, atendidos: total - sem, unidades: fontes.length, raio: ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k],
       lotes: prep.demanda.map((d, n) => ({ i: d.i, gente: gente[n], falta: falta[n] })), fontes: fontes.map((f, m) => ({ i: f.i, raio: f.raio, sobra: resta[m], dist: f.dist })) };
@@ -499,6 +504,7 @@ function calcular() {
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
     penal -= gestao(popCap * ocup);
     penal += penalTransito + penalUsos;
+    if (typeof penalRegional === 'function') penal += penalRegional(cobertura); // rio sujo rio abaixo; parcerias alegram (regiao.js)
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -519,6 +525,7 @@ function calcular() {
   s.mapa.forEach((t, i) => { if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) renda += rendaDoLote(i); });
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
   if (typeof receitaGestao === 'function') renda += receitaGestao(); // IPTU progressivo do imóvel ocioso
+  if (typeof receitaRegional === 'function') { renda += receitaRegional(pop); manut += custoRegional(); } // parcerias com os vizinhos (regiao.js)
   // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
@@ -662,20 +669,21 @@ function renderConstruir(c) {
 }
 
 function renderBairros() {
-  let h = '<p class="intro-vade">Junte dinheiro no caixa para comprar novos bairros. Cada compra ensina uma regra de <b>Direito Urbanístico</b>.</p><ul class="lista-bairros">';
+  let h = '<p class="intro-vade">Junte dinheiro no caixa para comprar novos bairros. Cada compra ensina uma regra de <b>Direito Urbanístico</b>. As áreas novas a leste e ao sul só abrem quando a cidade cresce de porte.</p>' +
+    (typeof htmlBotaoRegiao === 'function' ? `<div class="botao-regiao">${htmlBotaoRegiao()}</div>` : '') + '<ul class="lista-bairros">';
   BAIRROS.forEach(b => {
-    const dono = s.bairros[b.id];
+    const dono = s.bairros[b.id], trava = typeof bairroTravado === 'function' && bairroTravado(b);
     const pct = dono ? 100 : Math.max(0, Math.min(100, s.dinheiro / b.preco * 100));
     const lotes = (b.r1 - b.r0 + 1) * (b.c1 - b.c0 + 1);
     h += `<li class="${dono ? 'comprado' : ''}">
       <span class="item-icone">${dono ? b.icone : '🔒'}</span>
       <div class="item-info"><b>${b.nome}</b>
         <small>${lotes} lotes${b.lei ? ' · ' + b.lei.titulo : ' · bairro inicial'}</small>
-        ${dono ? (typeof htmlProgressoBairro === 'function' ? htmlProgressoBairro(b) : '<small class="selo ok">✔ Faz parte da cidade</small>') : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
+        ${dono ? (typeof htmlProgressoBairro === 'function' ? htmlProgressoBairro(b) : '<small class="selo ok">✔ Faz parte da cidade</small>') : trava ? `<small class="falta-req">🔒 Abre quando a cidade for ${trava.icone} ${trava.nome}</small>` : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
       </div>
       <div class="acoes-bairro">
         ${Mapa && Mapa.focar ? `<button class="btn pequeno" data-ver-bairro="${b.id}" title="Ver ${esc(b.nome)} no mapa" aria-label="Ver ${esc(b.nome)} no mapa">📍</button>` : ''}
-        ${dono ? '' : `<button class="btn pequeno ${s.dinheiro >= b.preco ? 'primario' : ''}" data-bairro="${b.id}">${s.dinheiro >= b.preco ? 'Comprar' : 'Detalhes'}</button>`}
+        ${dono ? '' : `<button class="btn pequeno ${!trava && s.dinheiro >= b.preco ? 'primario' : ''}" data-bairro="${b.id}">${!trava && s.dinheiro >= b.preco ? 'Comprar' : 'Detalhes'}</button>`}
       </div>
     </li>`;
   });
@@ -702,12 +710,14 @@ function verBairro(b) {
 
 function abrirBairro(b) {
   if (s.bairros[b.id]) return;
-  const pode = s.dinheiro >= b.preco;
+  const trava = typeof bairroTravado === 'function' && bairroTravado(b);
+  const pode = !trava && s.dinheiro >= b.preco;
   const pct = Math.max(0, Math.min(100, s.dinheiro / b.preco * 100));
   som('clique');
   abrirModal(`<div class="cab-modal" style="--cor:#2E9E4F"><span class="icone-grande">${b.icone}</span>
       <div><small>Expansão urbana · ${b.lei.titulo}</small><h2>${b.nome}</h2></div></div>
-    <p class="resumo">Para incorporar este bairro, a prefeitura precisa de <b>💰 ${fmt(b.preco)}</b> em caixa.</p>
+    <p class="resumo">Para incorporar este bairro, a prefeitura precisa de <b>💰 ${fmt(b.preco)}</b> em caixa${b.porte ? ` e a cidade precisa ser pelo menos ${PORTES.find(p => p.id === b.porte).icone} <b>${PORTES.find(p => p.id === b.porte).nome}</b>` : ''}.</p>
+    ${trava ? `<p class="falta-req">🔒 Ainda não: cumpra as metas de porte no 🏛️ painel Gestão.</p>` : ''}
     <div class="barra-bairro grande"><div style="width:${pct}%"></div><span>${pode ? 'Valor disponível!' : `Faltam 💰 ${fmt(b.preco - s.dinheiro)}`}</span></div>
     <h3 class="titulo-lei">📜 ${b.lei.titulo}</h3>
     <ul class="pontos">${b.lei.pontos.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -1108,6 +1118,7 @@ function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
   if (typeof aoFecharMes === 'function') aoFecharMes(c, saldo); // jornal com as notícias do mês que termina
+  if (typeof mesRegional === 'function') mesRegional(c); // vizinhos cobram e propõem (regiao.js)
 
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
@@ -1726,7 +1737,7 @@ const codigoCidade = () => btoa(unescape(encodeURIComponent(JSON.stringify({ ...
 function lerCidade(texto) {
   texto = texto.trim();
   const obj = JSON.parse(texto.startsWith('{') ? texto : decodeURIComponent(escape(atob(texto.replace(/\s+/g, '')))));
-  if (!obj || !Array.isArray(obj.mapa) || ![LARGURA * ALTURA, MAPA_ANTIGO.largura * MAPA_ANTIGO.altura].includes(obj.mapa.length) || typeof obj.licencas !== 'object') throw new Error('arquivo inválido');
+  if (!obj || !Array.isArray(obj.mapa) || ![LARGURA * ALTURA, MAPA_32.largura * MAPA_32.altura, MAPA_ANTIGO.largura * MAPA_ANTIGO.altura].includes(obj.mapa.length) || typeof obj.licencas !== 'object') throw new Error('arquivo inválido');
   return obj;
 }
 function carregarCidade(obj) {
@@ -1808,16 +1819,18 @@ function boasVindas() {
 }
 
 // Atualiza jogos salvos em versões anteriores
-// Jogos salvos no mapa antigo (20×14): a cidade vai para o meio do mapa novo, cercada pelos bairros novos
-function ampliarMapa() {
-  const { largura, altura, dl, dc } = MAPA_ANTIGO;
+// Jogos salvos no mapa de 20×14: a cidade vai para o meio do mapa novo, cercada pelos bairros novos.
+// Jogos salvos no mapa de 32×24: os lotes ficam onde estavam; as avenidas e o rio seguem pelas áreas novas.
+function ampliarMapa(origem = MAPA_ANTIGO) {
+  const { largura, dl = 0, dc = 0 } = origem;
   const nova = i => (Math.floor(i / largura) + dl) * LARGURA + i % largura + dc;
-  const mapa = novoMapa();
+  const mapa = novoMapa(origem === MAPA_ANTIGO ? 'curvas' : s.avenidas || 'curvas');
   s.mapa.forEach((l, i) => { mapa[nova(i)] = l; });
   s.mapa = mapa;
   adicionarAguas(s.mapa);
   (s.pendentes || []).forEach(p => { p.tile = nova(p.tile); });
   (s.cidadaos || []).forEach(c => { if (c.casa >= 0) c.casa = nova(c.casa); });
+  if (origem !== MAPA_ANTIGO) return;
   s.aguasV2 = true;
   s.avenidas = 'curvas';
 }
@@ -1836,6 +1849,7 @@ function curvarAvenidas() {
 
 function migrarEstado() {
   if (s.mapa.length === MAPA_ANTIGO.largura * MAPA_ANTIGO.altura) ampliarMapa();
+  if (s.mapa.length === MAPA_32.largura * MAPA_32.altura) ampliarMapa(MAPA_32);
   if (!s.aguasV2) { adicionarAguas(s.mapa); s.aguasV2 = true; }
   if (!s.avenidas) curvarAvenidas();
   if (!s.bairros) { // jogos salvos antes dos bairros: libera o Centro e onde já houver prédios
@@ -1843,6 +1857,7 @@ function migrarEstado() {
     s.mapa.forEach((l, i) => { if (l && PREDIOS[l.tipo]) s.bairros[bairroDe(i).id] = true; });
   }
   if (typeof migrarGestao === 'function') migrarGestao(); // servidores e planos (gestao.js)
+  if (typeof migrarRegiao === 'function') migrarRegiao(); // parcerias com os vizinhos (regiao.js)
   s.selecionado = null;
 }
 

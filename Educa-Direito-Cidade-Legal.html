@@ -873,6 +873,12 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
 .item-predio .falta-req { color: #B7410E; font-weight: 600; }
 .metas-porte { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .15rem; font-size: .82rem; }
 
+/* Região: parcerias com os vizinhos (regiao.js) */
+.chip.primario { background: #00897B; color: #fff; border-color: #00796B; }
+.chip:disabled { opacity: .5; cursor: not-allowed; }
+.nec-lista li.parceria-ativa { border-left: 4px solid #00897B; }
+.botao-regiao { margin: 0 0 10px; }
+
 </style>
 </head>
 <body class="tela-jogo">
@@ -7515,6 +7521,47 @@ const BAIRROS = [
       ],
       base: 'Lei 13.465/2017',
     } },
+  // Áreas novas do mapa maior: só abrem quando a cidade alcança o porte pedido (crescimento.js)
+  { id: 'logistico', nome: 'Polo Logístico', icone: '🚚', preco: 8000, porte: 'pequena', r0: 0, r1: 14, c0: 32, c1: 39,
+    lei: {
+      titulo: 'Estudo de Impacto de Vizinhança (EIV)',
+      pontos: [
+        'Galpões, centros de distribuição e outros empreendimentos grandes mudam o bairro: trazem caminhões, barulho e empregos.',
+        'A lei municipal define quais obras dependem de um Estudo de Impacto de Vizinhança antes da licença (Estatuto da Cidade, Lei 10.257/2001, art. 36).',
+        'O EIV analisa adensamento, equipamentos públicos, trânsito, ventilação, paisagem e patrimônio, e fica disponível para qualquer interessado consultar (arts. 37 e 38).',
+      ],
+      base: 'Lei 10.257/2001, arts. 36 a 38',
+    } },
+  { id: 'horizonte', nome: 'Novo Horizonte', icone: '🏙️', preco: 9500, porte: 'media', r0: 15, r1: 23, c0: 32, c1: 39,
+    lei: {
+      titulo: 'Outorga onerosa do direito de construir',
+      pontos: [
+        'O Plano Diretor fixa quanto se pode construir em cada terreno (o coeficiente de aproveitamento).',
+        'Onde a lei permitir, quem quiser construir acima desse limite paga uma contrapartida à prefeitura: é a outorga onerosa (Estatuto da Cidade, art. 28).',
+        'O dinheiro arrecadado só pode ir para regularização fundiária, moradia social, áreas verdes, equipamentos públicos e patrimônio (art. 31, combinado com o art. 26).',
+      ],
+      base: 'Lei 10.257/2001, arts. 28 a 31',
+    } },
+  { id: 'varzea', nome: 'Várzea do Sul', icone: '🌾', preco: 6500, porte: 'pequena', r0: 24, r1: 29, c0: 0, c1: 15,
+    lei: {
+      titulo: 'Imóvel rural, Reserva Legal e ITR',
+      pontos: [
+        'Todo imóvel rural deve manter uma Reserva Legal com vegetação nativa: fora da Amazônia Legal, 20% da área (Código Florestal, Lei 12.651/2012, art. 12).',
+        'O imóvel rural é registrado no Cadastro Ambiental Rural (CAR), que é obrigatório (Lei 12.651/2012, art. 29).',
+        'O ITR é um imposto federal; o município fica com metade do que é arrecadado no seu território, ou com tudo se assumir a fiscalização por convênio (CF, arts. 153, VI, e 158, II).',
+      ],
+      base: 'Lei 12.651/2012, arts. 12 e 29; CF, arts. 153, VI, e 158, II',
+    } },
+  { id: 'distrito', nome: 'Distrito de Santa Luzia', icone: '⛪', preco: 11000, porte: 'media', r0: 24, r1: 29, c0: 16, c1: 39,
+    lei: {
+      titulo: 'Distritos do município',
+      pontos: [
+        'Um município pode ter vários distritos: povoados afastados da sede, com nome e limites próprios.',
+        'Cabe ao Município criar, organizar e suprimir distritos, por lei municipal, observada a legislação estadual (CF, art. 30, IV).',
+        'O distrito continua sendo parte do mesmo município: tem a mesma prefeitura, a mesma Câmara e as mesmas leis municipais.',
+      ],
+      base: 'CF, art. 30, IV',
+    } },
 ];
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -7529,7 +7576,8 @@ const ZONAS = {
   zeis: { nome: 'Zona Especial de Interesse Social (ZEIS)', sigla: 'ZEIS', cor: '#E84393', usos: 'moradia popular, regularização fundiária, comércio e serviços de bairro' },
 };
 const ZONA_DO_BAIRRO = { centro: 'central', oeste: 'residencial', norte: 'residencial', sul: 'residencial', rio: 'mista',
-  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis' };
+  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis',
+  logistico: 'industrial', horizonte: 'mista', varzea: 'rural', distrito: 'mista' };
 const zonaDe = i => ZONA_DO_BAIRRO[bairroDe(i).id] || bairroDe(i).zona || 'residencial';
 
 function bairroDe(i) {
@@ -7982,7 +8030,7 @@ const PORTES = [
   ] },
   { id: 'metropole', nome: 'Metrópole regional', icone: '🌃', pop: 900, metas: [
     ['🎓 Universidade', () => temAlgum('universidade')],
-    ['♻️ Central de reciclagem e aterro sanitário', () => temAlgum('reciclagem') && temAlgum('aterro')],
+    ['♻️ Central de reciclagem e aterro sanitário (próprio ou do consórcio regional)', () => temAlgum('reciclagem') && (temAlgum('aterro') || (typeof parceriaAtiva === 'function' && parceriaAtiva('consorcioResiduos')))],
     ['🤝 Parceria com município vizinho', () => typeof temParceriaRegional === 'function' && temParceriaRegional()],
   ] },
 ];
@@ -8019,6 +8067,13 @@ function htmlPorte(c) {
   return `<li><div class="nec-topo"><span>${P.icone} Porte da cidade: <b>${P.nome}</b></span></div>
     ${prox ? `<small>Próximo: ${prox.icone} <b>${prox.nome}</b> (a partir de ${fmt(prox.pop)} habitantes no jogo).${prox.travada ? ' <b>⚠️ A população parou de crescer</b> até cumprir as metas:' : ' Metas:'}</small>
     <ul class="metas-porte">${prox.lista.map(m => `<li>${m.ok ? '✅' : '⬜'} ${m.txt}</li>`).join('') || '<li>✅ Só crescer</li>'}</ul>` : '<small>A cidade chegou ao maior porte. 👏</small>'}</li>`;
+}
+
+// Bairros das áreas novas só podem ser incorporados quando a cidade chega ao porte pedido
+function bairroTravado(b) {
+  if (!b.porte || s.bairros[b.id]) return null;
+  const k = PORTES.findIndex(p => p.id === b.porte);
+  return porteAtual(ULTIMO_CALCULO || {}) >= k ? null : PORTES[k];
 }
 
 /* ── Requisitos das obras ─────────────────────────────────────────────────── */
@@ -9184,7 +9239,9 @@ const Cena = (() => {
       case 'industrial': return { parede: 'tijolo', v: 1, telha: '#6D4C41', muro: '#8D6E63' };                                                     // vila operária de tijolo
       case 'esperanca': return conta(s, 'reurb') ? { cor: ['#FFB74D', '#4FC3F7', '#AED581', '#F48FB1'][n % 4], varal: true }                      // depois da Reurb: reboco e cor
         : { parede: 'tijolo', v: 0, telha: '#9EA7AA', muro: '#9E9E9E', varal: true };                                                               // blocos aparentes e telha de fibrocimento
-      case 'sul': return { flores: true };                                                                                                          // jardins floridos
+      case 'sul': return { flores: true };
+      case 'varzea': return { cerca: true, pomar: n % 2 === 0, v: 0, cor: ['#FFF8E1', '#EFEBE9', '#F1F8E9'][n % 3], telha: '#A1542F' };                  // sítios com cerca
+      case 'distrito': return { cor: ['#FFFDE7', '#E1F5FE', '#FCE4EC', '#FFF3E0'][n % 4], telha: '#B4502F', flores: n % 2 === 1 };                    // casario colonial do distrito                                                                                                          // jardins floridos
       default: return {};
     }
   }
@@ -12108,6 +12165,7 @@ const Cena = (() => {
 
   /* ── Arredores: campo, morros, plantações, rios e estradas além do mapa ─── */
   // A cidade não fica mais numa ilha solta no céu: o chão continua até a névoa do horizonte.
+  const CENTROS_VIZINHOS = {}; // centro de cada cidade vizinha no mundo 3D, por lado
   function montarArredores(matAgua) {
     const R = 120, MX = LARGURA / 2, MZ = ALTURA / 2;
     const suave = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -12195,6 +12253,64 @@ const Cena = (() => {
     const matCultivo = texCultivo.map(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); });
     const ocupado = [[CAI.cx, CAI.cz, 2.3], [CAI.px, CAI.pz, 1.2], [(xRiacho + CAI.px) / 2, CAI.pz, 1.2]];
     const livre = (x, z, folga) => distMapa(x, z) > folga && distCanal(x, z) > folga && distRua(x, z) > folga && ocupado.every(([ox, oz, or]) => Math.hypot(x - ox, z - oz) > or + folga);
+
+    // Municípios vizinhos (regiao.js): placa de divisa onde cada avenida sai do mapa e, mais adiante, a cidade vizinha
+    if (typeof VIZINHOS !== 'undefined') {
+      const placa = (linhas, fundo, w, h) => {
+        const tex = canvasTex(512, Math.round(512 * h / w), (ctx, W, H) => {
+          ctx.fillStyle = fundo; ctx.fillRect(0, 0, W, H);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; ctx.strokeRect(12, 12, W - 24, H - 24);
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          linhas.forEach(([txt, tam, y]) => { do ctx.font = `bold ${tam--}px sans-serif`; while (ctx.measureText(txt).width > W - 48 && tam > 12); ctx.fillText(txt, W / 2, H * y); });
+        }, true);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+        sp.scale.set(w, h, 1); return sp;
+      };
+      const texJanelas = canvasTex(64, 64, ctx => {
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = '#7FA3BF';
+        for (let y = 6; y < 64; y += 16) for (let x = 6; x < 64; x += 16) ctx.fillRect(x, y, 9, 9);
+      });
+      texJanelas.wrapS = texJanelas.wrapT = THREE.RepeatWrapping; texJanelas.repeat.set(2, 3);
+      const CORES_VIZ = ['#ECEFF1', '#CFD8DC', '#FFE0B2', '#D7CCC8', '#F5F5F5'];
+      const geoPredio = new THREE.BoxGeometry(1, 1, 1); geoPredio.translate(0, .5, 0);
+      const matsViz = CORES_VIZ.map(c => new THREE.MeshStandardMaterial({ color: c, map: texJanelas, roughness: .9 }));
+      const matTeto = mat('#78756F'), matPoste = mat('#9E9E9E');
+      saidas.forEach(o => {
+        const lado = o.dz < 0 ? 'norte' : o.dx > 0 ? 'leste' : o.dz > 0 ? 'sul' : 'oeste', v = VIZINHOS.find(x => x.lado === lado);
+        if (!v) return;
+        const [qx, qz] = [o.dz, -o.dx]; // perpendicular à estrada
+        // placa verde de divisa na beira da estrada
+        const sx = o.x + o.dx * 1.6 + qx * 1.1, sz = o.z + o.dz * 1.6 + qz * 1.1, sy = altura(sx, sz);
+        const poste = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.1, 6), matPoste); poste.position.set(sx, sy + .55, sz); scene.add(poste);
+        const pl = placa([['DIVISA MUNICIPAL', 46, .3], [v.nome.toUpperCase(), 84, .66]], '#1B6E3A', 2.2, .75); pl.position.set(sx, sy + 1.45, sz); scene.add(pl);
+        ocupado.push([sx, sz, .8]);
+        // a cidade vizinha: um bairro de prédios ao lado da estrada, mais alto no centro
+        const dist = 6.5 + Math.sqrt(v.predios) * 1.15, lat = 2.6 + Math.sqrt(v.predios) * .45;
+        const cx = o.x + o.dx * dist - qx * lat, cz = o.z + o.dz * dist - qz * lat, raio = Math.sqrt(v.predios) * 1.05;
+        CENTROS_VIZINHOS[lado] = [cx, cz];
+        let n = 0;
+        for (let a = -raio; a <= raio && n < v.predios; a += 1.4) for (let b = -raio; b <= raio && n < v.predios; b += 1.4) {
+          const x = cx + a + (rand() - .5) * .3, z = cz + b + (rand() - .5) * .3, d = Math.hypot(a, b);
+          if (d > raio || distRua(x, z) < 1.1 || distCanal(x, z) < 1) continue;
+          const h = .5 + v.alto * (1 - d / raio * .65) * (.6 + rand() * .7), w = .8 + rand() * .35, y = altura(x, z) - .05;
+          const pr = new THREE.Mesh(geoPredio, matsViz[n % matsViz.length]); pr.scale.set(w, h, w * (.8 + rand() * .3)); pr.position.set(x, y, z);
+          pr.castShadow = true; pr.receiveShadow = true; scene.add(pr);
+          const teto = new THREE.Mesh(geoPredio, matTeto); teto.scale.set(w * 1.02, .06, pr.scale.z * 1.02); teto.position.set(x, y + h, z); scene.add(teto);
+          n++;
+        }
+        ocupado.push([cx, cz, raio + 1]);
+        const nome = placa([[`${v.icone} ${v.nome}`, 78, .42], [`município vizinho · ${v.habitantes} hab.`, 40, .8]], 'rgba(0,105,92,.88)', 3.4, 1);
+        nome.position.set(cx, altura(cx, cz) + v.alto * 1.25 + 1.6, cz); scene.add(nome);
+      });
+      // linha tracejada da divisa em volta do município
+      const marcas = [];
+      for (let x = -MX + .25; x < MX; x += 1) marcas.push([x, -MZ - .12, 0], [x, MZ + .12, 0]);
+      for (let z = -MZ + .25; z < MZ; z += 1) marcas.push([-MX - .12, z, 1], [MX + .12, z, 1]);
+      const tracos = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .04, .07), new THREE.MeshBasicMaterial({ color: '#FFD54F' }), marcas.length);
+      const ob = new THREE.Object3D();
+      marcas.forEach(([x, z, vert], k) => { ob.position.set(x + (vert ? 0 : .25), .01, z + (vert ? .25 : 0)); ob.rotation.set(0, vert ? Math.PI / 2 : 0, 0); ob.updateMatrix(); tracos.setMatrixAt(k, ob.matrix); });
+      scene.add(tracos);
+    }
     for (let n = 0, tent = 0; n < 22 && tent < 400; tent++) {
       const ang = rand() * Math.PI * 2, d = 2 + rand() * 6;
       const x = Math.round(Math.cos(ang) * (MX + d)), z = Math.round(Math.sin(ang) * (MZ + d)), w = 3 + Math.floor(rand() * 3), h = 2 + Math.floor(rand() * 3);
@@ -14366,8 +14482,9 @@ const Cena = (() => {
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     controls.addEventListener('change', () => {
       if (passeioRua) return; // no passeio o alvo é quem está sendo seguido (carros saem um pouco do mapa)
-      controls.target.x = Math.max(-LARGURA / 2 - 4, Math.min(LARGURA / 2 + 4, controls.target.x));
-      controls.target.z = Math.max(-ALTURA / 2 - 4, Math.min(ALTURA / 2 + 4, controls.target.z));
+      // dá para ir um pouco além da divisa, até as cidades vizinhas
+      controls.target.x = Math.max(-LARGURA / 2 - 13, Math.min(LARGURA / 2 + 13, controls.target.x));
+      controls.target.z = Math.max(-ALTURA / 2 - 13, Math.min(ALTURA / 2 + 13, controls.target.z));
       controls.target.y = 0;
     });
     controls.addEventListener('start', () => { arrastando = true; });
@@ -14495,6 +14612,14 @@ const Cena = (() => {
       if (reduzido) { controls.target.copy(alvo); camera.position.copy(p1); return; }
       voo = { ini: performance.now(), t0: controls.target.clone(), p0: camera.position.clone(), t1: alvo, p1 };
     },
+    focarVizinho(lado) { // olha da divisa para a cidade vizinha
+      const c = CENTROS_VIZINHOS[lado]; if (!c || !pronto) return;
+      sairDoPasseio();
+      const u = new THREE.Vector3(c[0], 0, c[1]).normalize();
+      const alvo = new THREE.Vector3(c[0] - u.x * 3, 0, c[1] - u.z * 3), p1 = new THREE.Vector3(c[0] - u.x * 19, 13, c[1] - u.z * 19);
+      if (reduzido) { controls.target.copy(alvo); camera.position.copy(p1); return; }
+      voo = { ini: performance.now(), t0: controls.target.clone(), p0: camera.position.clone(), t1: alvo, p1 };
+    },
     focarPonto(x, z, distancia = 8) { // ponto do mundo (para mostrar a cachoeira e outros arredores)
       if (!pronto) return;
       sairDoPasseio();
@@ -14593,14 +14718,16 @@ const Cena = (() => {
    atender os cidadãos (balões ❗ no mapa) → ganhar conhecimento → novas áreas.
 ══════════════════════════════════════════════════════════════════════════ */
 
-const LARGURA = 32, ALTURA = 24;
+const LARGURA = 40, ALTURA = 30;
+// mapa anterior (32×24): os lotes ficam no mesmo lugar e a cidade ganha áreas novas a leste e ao sul
+const MAPA_32 = { largura: 32, altura: 24 };
 const CHAVE_SAVE = 'cidade-legal-v3';
 const LINHA_RUA = 11, COLUNA_RUA = 14;   // avenidas horizontal e vertical (trecho reto que cruza o centro)
 // Caminho de cada avenida, de borda a borda, por pontos de virada [linha, coluna]: nos bairros de fora
 // elas fazem curvas. Jogos antigos que já ocupavam esses lotes continuam com as avenidas retas.
 const AVENIDAS = {
-  curvas: { h: [[9, 0], [9, 4], [11, 4], [11, 27], [13, 27], [13, 31]], v: [[0, 12], [3, 12], [3, 14], [20, 14], [20, 16], [23, 16]] },
-  retas: { h: [[11, 0], [11, 31]], v: [[0, 14], [23, 14]] },
+  curvas: { h: [[9, 0], [9, 4], [11, 4], [11, 27], [13, 27], [13, 39]], v: [[0, 12], [3, 12], [3, 14], [20, 14], [20, 16], [29, 16]] },
+  retas: { h: [[11, 0], [11, 39]], v: [[0, 14], [29, 14]] },
 };
 function caminhoAvenida(eixo, modo) {
   const pontos = AVENIDAS[modo || (s && s.avenidas) || 'curvas'][eixo], lotes = [];
@@ -14620,7 +14747,7 @@ function trechoReto(eixo) {
   const ini = Math.min(...pos), fim = Math.max(...pos), ultimo = (eixo === 'h' ? LARGURA : ALTURA) - 1;
   return [ini > 0 ? ini + 1 : ini, fim < ultimo ? fim - 1 : fim]; // sem os lotes de curva
 }
-const CURSO_RIO = [22, 22, 21, 21, 21, 21, 21, 20, 20, 20, 21, 21, 22, 22, 21, 21, 20, 20, 20, 20, 19, 19, 20, 20]; // coluna do rio em cada linha
+const CURSO_RIO = [22, 22, 21, 21, 21, 21, 21, 20, 20, 20, 21, 21, 22, 22, 21, 21, 20, 20, 20, 20, 19, 19, 20, 20, 20, 21, 21, 22, 22, 22]; // coluna do rio em cada linha
 // córrego que sai da lagoa do Bairro Oeste e deságua no rio; represa da Serra Norte: [linha, coluna]
 const CORREGO = [[15, 7], [16, 7], [17, 7], [18, 7], [18, 8], [17, 8], [17, 9], [17, 10], [16, 10], [16, 11], [16, 12], [16, 13], [16, 14], [16, 15],
   [17, 15], [17, 16], [17, 17], [18, 17], [18, 18], [18, 19]];
@@ -14634,8 +14761,8 @@ const SERVICOS = { educacao: '🏫 Educação', saude: '🏥 Saúde', seguranca:
 const INFRA_BASICA = { agua: 150, esgoto: 150, energia: 140 };
 const MAX_PENDENTES = 3, PRAZO_CASO = 2;
 // zoneamento: atividades rurais e industriais rendem mais no bairro certo
-const ZONA_IDEAL = { lavoura: ['chacaras', 'serra'], pecuaria: ['chacaras', 'serra'], cooperativa: ['chacaras', 'serra'],
-  galpao: ['industrial'], industria: ['industrial'], porto: ['rio', 'industrial'] };
+const ZONA_IDEAL = { lavoura: ['chacaras', 'serra', 'varzea'], pecuaria: ['chacaras', 'serra', 'varzea'], cooperativa: ['chacaras', 'serra', 'varzea'],
+  galpao: ['industrial', 'logistico'], industria: ['industrial', 'logistico'], porto: ['rio', 'industrial'] };
 const BONUS_ZONA = 1.3;
 Object.entries(ZONA_IDEAL).forEach(([k, zonas]) => {
   const nomes = zonas.map(z => BAIRROS.find(b => b.id === z).nome).join(' ou ');
@@ -14790,9 +14917,9 @@ function adicionarAguas(mapa) {
   });
 }
 
-function novoMapa() {
+function novoMapa(modo = 'curvas') {
   const mapa = Array(LARGURA * ALTURA).fill(null);
-  ['h', 'v'].forEach(e => caminhoAvenida(e, 'curvas').forEach(i => { mapa[i] = { tipo: 'rua' }; }));
+  ['h', 'v'].forEach(e => caminhoAvenida(e, modo).forEach(i => { mapa[i] = { tipo: 'rua' }; }));
   const rio = (r, c) => { const i = r * LARGURA + c; mapa[i] = { tipo: mapa[i] ? 'ponte' : 'agua' }; };
   CURSO_RIO.forEach((c, r) => { rio(r, c); if (r && CURSO_RIO[r - 1] !== c) rio(r, CURSO_RIO[r - 1]); });
   return mapa;
@@ -15009,6 +15136,9 @@ function coberturaServicos(ocup, prep = prepararCobertura()) {
   for (const k in SERVICOS) {
     const { fontes, pares } = prep.servicos[k], resta = fontes.map(f => f.cap), falta = gente.slice();
     pares.forEach(([, n, m]) => { const x = Math.min(falta[n], resta[m]); falta[n] -= x; resta[m] -= x; });
+    // parcerias regionais (hospital do consórcio, creche da OSC) atendem quem sobrou (regiao.js)
+    let extra = typeof reforcoRegional === 'function' ? reforcoRegional(k) : 0;
+    for (let n = 0; extra > 0 && n < falta.length; n++) { const x = Math.min(falta[n], extra); falta[n] -= x; extra -= x; }
     const sem = falta.reduce((a, x) => a + x, 0);
     res[k] = { total, sem, atendidos: total - sem, unidades: fontes.length, raio: ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k],
       lotes: prep.demanda.map((d, n) => ({ i: d.i, gente: gente[n], falta: falta[n] })), fontes: fontes.map((f, m) => ({ i: f.i, raio: f.raio, sobra: resta[m], dist: f.dist })) };
@@ -15088,6 +15218,7 @@ function calcular() {
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
     penal -= gestao(popCap * ocup);
     penal += penalTransito + penalUsos;
+    if (typeof penalRegional === 'function') penal += penalRegional(cobertura); // rio sujo rio abaixo; parcerias alegram (regiao.js)
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -15108,6 +15239,7 @@ function calcular() {
   s.mapa.forEach((t, i) => { if (t && PREDIOS[t.tipo] && PREDIOS[t.tipo].efeito.renda) renda += rendaDoLote(i); });
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
   if (typeof receitaGestao === 'function') renda += receitaGestao(); // IPTU progressivo do imóvel ocioso
+  if (typeof receitaRegional === 'function') { renda += receitaRegional(pop); manut += custoRegional(); } // parcerias com os vizinhos (regiao.js)
   // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
@@ -15251,20 +15383,21 @@ function renderConstruir(c) {
 }
 
 function renderBairros() {
-  let h = '<p class="intro-vade">Junte dinheiro no caixa para comprar novos bairros. Cada compra ensina uma regra de <b>Direito Urbanístico</b>.</p><ul class="lista-bairros">';
+  let h = '<p class="intro-vade">Junte dinheiro no caixa para comprar novos bairros. Cada compra ensina uma regra de <b>Direito Urbanístico</b>. As áreas novas a leste e ao sul só abrem quando a cidade cresce de porte.</p>' +
+    (typeof htmlBotaoRegiao === 'function' ? `<div class="botao-regiao">${htmlBotaoRegiao()}</div>` : '') + '<ul class="lista-bairros">';
   BAIRROS.forEach(b => {
-    const dono = s.bairros[b.id];
+    const dono = s.bairros[b.id], trava = typeof bairroTravado === 'function' && bairroTravado(b);
     const pct = dono ? 100 : Math.max(0, Math.min(100, s.dinheiro / b.preco * 100));
     const lotes = (b.r1 - b.r0 + 1) * (b.c1 - b.c0 + 1);
     h += `<li class="${dono ? 'comprado' : ''}">
       <span class="item-icone">${dono ? b.icone : '🔒'}</span>
       <div class="item-info"><b>${b.nome}</b>
         <small>${lotes} lotes${b.lei ? ' · ' + b.lei.titulo : ' · bairro inicial'}</small>
-        ${dono ? (typeof htmlProgressoBairro === 'function' ? htmlProgressoBairro(b) : '<small class="selo ok">✔ Faz parte da cidade</small>') : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
+        ${dono ? (typeof htmlProgressoBairro === 'function' ? htmlProgressoBairro(b) : '<small class="selo ok">✔ Faz parte da cidade</small>') : trava ? `<small class="falta-req">🔒 Abre quando a cidade for ${trava.icone} ${trava.nome}</small>` : `<div class="barra-bairro"><div style="width:${pct}%"></div><span>💰 ${fmt(Math.max(0, s.dinheiro))} / ${fmt(b.preco)}</span></div>`}
       </div>
       <div class="acoes-bairro">
         ${Mapa && Mapa.focar ? `<button class="btn pequeno" data-ver-bairro="${b.id}" title="Ver ${esc(b.nome)} no mapa" aria-label="Ver ${esc(b.nome)} no mapa">📍</button>` : ''}
-        ${dono ? '' : `<button class="btn pequeno ${s.dinheiro >= b.preco ? 'primario' : ''}" data-bairro="${b.id}">${s.dinheiro >= b.preco ? 'Comprar' : 'Detalhes'}</button>`}
+        ${dono ? '' : `<button class="btn pequeno ${!trava && s.dinheiro >= b.preco ? 'primario' : ''}" data-bairro="${b.id}">${!trava && s.dinheiro >= b.preco ? 'Comprar' : 'Detalhes'}</button>`}
       </div>
     </li>`;
   });
@@ -15291,12 +15424,14 @@ function verBairro(b) {
 
 function abrirBairro(b) {
   if (s.bairros[b.id]) return;
-  const pode = s.dinheiro >= b.preco;
+  const trava = typeof bairroTravado === 'function' && bairroTravado(b);
+  const pode = !trava && s.dinheiro >= b.preco;
   const pct = Math.max(0, Math.min(100, s.dinheiro / b.preco * 100));
   som('clique');
   abrirModal(`<div class="cab-modal" style="--cor:#2E9E4F"><span class="icone-grande">${b.icone}</span>
       <div><small>Expansão urbana · ${b.lei.titulo}</small><h2>${b.nome}</h2></div></div>
-    <p class="resumo">Para incorporar este bairro, a prefeitura precisa de <b>💰 ${fmt(b.preco)}</b> em caixa.</p>
+    <p class="resumo">Para incorporar este bairro, a prefeitura precisa de <b>💰 ${fmt(b.preco)}</b> em caixa${b.porte ? ` e a cidade precisa ser pelo menos ${PORTES.find(p => p.id === b.porte).icone} <b>${PORTES.find(p => p.id === b.porte).nome}</b>` : ''}.</p>
+    ${trava ? `<p class="falta-req">🔒 Ainda não: cumpra as metas de porte no 🏛️ painel Gestão.</p>` : ''}
     <div class="barra-bairro grande"><div style="width:${pct}%"></div><span>${pode ? 'Valor disponível!' : `Faltam 💰 ${fmt(b.preco - s.dinheiro)}`}</span></div>
     <h3 class="titulo-lei">📜 ${b.lei.titulo}</h3>
     <ul class="pontos">${b.lei.pontos.map(x => `<li>${x}</li>`).join('')}</ul>
@@ -15697,6 +15832,7 @@ function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
   if (typeof aoFecharMes === 'function') aoFecharMes(c, saldo); // jornal com as notícias do mês que termina
+  if (typeof mesRegional === 'function') mesRegional(c); // vizinhos cobram e propõem (regiao.js)
 
   // dinheiro sobe de cada prédio que rende
   s.mapa.forEach((t, k) => {
@@ -16315,7 +16451,7 @@ const codigoCidade = () => btoa(unescape(encodeURIComponent(JSON.stringify({ ...
 function lerCidade(texto) {
   texto = texto.trim();
   const obj = JSON.parse(texto.startsWith('{') ? texto : decodeURIComponent(escape(atob(texto.replace(/\s+/g, '')))));
-  if (!obj || !Array.isArray(obj.mapa) || ![LARGURA * ALTURA, MAPA_ANTIGO.largura * MAPA_ANTIGO.altura].includes(obj.mapa.length) || typeof obj.licencas !== 'object') throw new Error('arquivo inválido');
+  if (!obj || !Array.isArray(obj.mapa) || ![LARGURA * ALTURA, MAPA_32.largura * MAPA_32.altura, MAPA_ANTIGO.largura * MAPA_ANTIGO.altura].includes(obj.mapa.length) || typeof obj.licencas !== 'object') throw new Error('arquivo inválido');
   return obj;
 }
 function carregarCidade(obj) {
@@ -16397,16 +16533,18 @@ function boasVindas() {
 }
 
 // Atualiza jogos salvos em versões anteriores
-// Jogos salvos no mapa antigo (20×14): a cidade vai para o meio do mapa novo, cercada pelos bairros novos
-function ampliarMapa() {
-  const { largura, altura, dl, dc } = MAPA_ANTIGO;
+// Jogos salvos no mapa de 20×14: a cidade vai para o meio do mapa novo, cercada pelos bairros novos.
+// Jogos salvos no mapa de 32×24: os lotes ficam onde estavam; as avenidas e o rio seguem pelas áreas novas.
+function ampliarMapa(origem = MAPA_ANTIGO) {
+  const { largura, dl = 0, dc = 0 } = origem;
   const nova = i => (Math.floor(i / largura) + dl) * LARGURA + i % largura + dc;
-  const mapa = novoMapa();
+  const mapa = novoMapa(origem === MAPA_ANTIGO ? 'curvas' : s.avenidas || 'curvas');
   s.mapa.forEach((l, i) => { mapa[nova(i)] = l; });
   s.mapa = mapa;
   adicionarAguas(s.mapa);
   (s.pendentes || []).forEach(p => { p.tile = nova(p.tile); });
   (s.cidadaos || []).forEach(c => { if (c.casa >= 0) c.casa = nova(c.casa); });
+  if (origem !== MAPA_ANTIGO) return;
   s.aguasV2 = true;
   s.avenidas = 'curvas';
 }
@@ -16425,6 +16563,7 @@ function curvarAvenidas() {
 
 function migrarEstado() {
   if (s.mapa.length === MAPA_ANTIGO.largura * MAPA_ANTIGO.altura) ampliarMapa();
+  if (s.mapa.length === MAPA_32.largura * MAPA_32.altura) ampliarMapa(MAPA_32);
   if (!s.aguasV2) { adicionarAguas(s.mapa); s.aguasV2 = true; }
   if (!s.avenidas) curvarAvenidas();
   if (!s.bairros) { // jogos salvos antes dos bairros: libera o Centro e onde já houver prédios
@@ -16432,6 +16571,7 @@ function migrarEstado() {
     s.mapa.forEach((l, i) => { if (l && PREDIOS[l.tipo]) s.bairros[bairroDe(i).id] = true; });
   }
   if (typeof migrarGestao === 'function') migrarGestao(); // servidores e planos (gestao.js)
+  if (typeof migrarRegiao === 'function') migrarRegiao(); // parcerias com os vizinhos (regiao.js)
   s.selecionado = null;
 }
 
@@ -17833,7 +17973,7 @@ function abrirLicencaAmbiental(tipo, continuar) {
 function residuos(pop) {
   const somaDe = (tipo, cap) => s.mapa.reduce((t, l) => t + (l && l.tipo === tipo ? cap * multNivel(l) : 0), 0);
   const lixo = Math.round(pop), reciclado = Math.min(Math.round(lixo * .35), Math.round(somaDe('ecoponto', 80)));
-  const capAterro = Math.round(somaDe('aterro', 400)), aterrado = Math.min(lixo - reciclado, capAterro);
+  const capAterro = Math.round(somaDe('aterro', 400) + (typeof capAterroRegional === 'function' ? capAterroRegional() : 0)), aterrado = Math.min(lixo - reciclado, capAterro);
   const semDestino = Math.max(0, lixo - reciclado - aterrado);
   return { lixo, reciclado, aterrado, capAterro, semDestino, ok: lixo ? 1 - semDestino / lixo : 1 };
 }
@@ -18359,7 +18499,7 @@ function blocosNecessidadesGestao(c) {
   return partes.join('');
 }
 function falasGestao(c, por, casas) {
-  if (c.pop >= 80 && !conta(s, 'aterro'))
+  if (c.pop >= 80 && !conta(s, 'aterro') && !(typeof parceriaAtiva === 'function' && parceriaAtiva('consorcioResiduos')))
     por(casas, 1, { tipo: 'lixo', emoji: '🗑️', texto: 'O lixo do bairro vai parar num lixão a céu aberto. Que cheiro!', lei: 'Lixão é proibido: o lixo vai para reciclagem ou aterro sanitário (Lei 12.305/2010, art. 47, II).', solucao: 'aterro' });
   const beira = lotesEmAPP().filter(i => RESIDENCIAIS.includes(s.mapa[i].tipo));
   if (beira.length && s.chuva)
@@ -18407,6 +18547,7 @@ function abrirGestao(aba) {
     <ul class="nec-lista">
       ${cenario}
       ${typeof htmlPorte === 'function' ? htmlPorte(c) : ''}
+      ${typeof htmlBotaoRegiao === 'function' ? bloco('🗺️ Região', `<small>Parcerias com os municípios vizinhos: consórcios, convênios e região metropolitana.</small><div class="nec-acoes">${htmlBotaoRegiao()}</div>`) : ''}
       ${bloco('🧾 Contas e mínimos constitucionais', `
         <small>📚 Educação: <b>${pct(m.edu)}</b> da receita de impostos (mínimo 25%, CF art. 212)</small>${barraNecessidade(Math.min(1, m.edu / .25))}
         <small>🏥 Saúde: <b>${pct(m.sau)}</b> (mínimo 15%, CF art. 198, §2º, III; LC 141/2012)</small>${barraNecessidade(Math.min(1, m.sau / .15))}
@@ -18577,6 +18718,237 @@ function lotesDaVisaoZonas() {
     return { i, cor: conflito.has(i) || fora ? '#E74C3C' : ZONAS[z].cor, problema: conflito.has(i) || fora };
   }).filter(Boolean);
 }
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   CIDADE LEGAL — Região: municípios vizinhos e parcerias
+   A cidade não vive sozinha: divide rio, estradas, lixo e hospital com os vizinhos.
+   Consórcios públicos (Lei 11.107/2005), convênios, termo de colaboração com OSC
+   (Lei 13.019/2014), comitê de bacia (Lei 9.433/1997) e região metropolitana
+   (CF, art. 25, §3º; Estatuto da Metrópole, Lei 13.089/2015).
+══════════════════════════════════════════════════════════════════════════ */
+
+// Os vizinhos ficam além das bordas do mapa, onde as avenidas saem da cidade
+const VIZINHOS = [
+  { id: 'serraAlta', nome: 'Serra Alta', lado: 'norte', icone: '⛰️', habitantes: '18 mil', perfil: 'Cidade serrana, rio acima: a água que chega aqui passa primeiro por lá.', cor: '#8D6E63', predios: 12, alto: 1.2 },
+  { id: 'portoNovo', nome: 'Porto Novo', lado: 'leste', icone: '🏙️', habitantes: '420 mil', perfil: 'Polo regional, com porto, universidade e muitas empresas. Disputa investimentos com a sua cidade.', cor: '#78909C', predios: 26, alto: 3.4 },
+  { id: 'ribeirao', nome: 'Ribeirão do Sul', lado: 'sul', icone: '🎣', habitantes: '35 mil', perfil: 'Cidade ribeirinha, rio abaixo: recebe a água que sai da sua cidade.', cor: '#4FC3F7', predios: 14, alto: 1.5 },
+  { id: 'campoBelo', nome: 'Campo Belo', lado: 'oeste', icone: '🌾', habitantes: '9 mil', perfil: 'Município agrícola, de sítios e cooperativas.', cor: '#AED581', predios: 9, alto: .9 },
+];
+const vizinho = id => VIZINHOS.find(v => v.id === id);
+
+const temCobertura = (k, minimo) => {
+  const cob = ULTIMO_CALCULO && ULTIMO_CALCULO.cobertura && ULTIMO_CALCULO.cobertura[k];
+  return !!cob && cob.total > 0 && cob.atendidos / cob.total >= minimo;
+};
+
+// Parcerias: cada uma tem requisitos, custo de adesão, custo mensal, efeito e a lei que a permite.
+// Para assinar, o prefeito responde uma pergunta sobre essa lei.
+const PARCERIAS = {
+  consorcioSaude: {
+    nome: 'Consórcio Intermunicipal de Saúde', icone: '🏥', com: ['serraAlta', 'ribeirao', 'campoBelo'], adesao: 500, mensal: 25,
+    efeito: 'Hospital regional: atende mais 60 moradores em 🏥 saúde.', reforco: { saude: 60 },
+    requisitos: [['🏥 Um posto de saúde na cidade', () => temAlgum('saude', 'upa')]],
+    lei: 'Municípios podem se unir num consórcio público para prestar serviços juntos, como um hospital regional. O consórcio é criado por contrato, ratificado por lei em cada município (Lei 11.107/2005, arts. 1º e 5º). No SUS, os municípios podem formar consórcios para desenvolver juntos as ações de saúde (Lei 8.080/1990, art. 10).',
+    pergunta: { q: 'Qual lei permite que municípios criem um consórcio público para dividir um hospital?', ops: ['A Lei 11.107/2005, dos consórcios públicos', 'O Código de Defesa do Consumidor', 'Não é permitido: cada cidade deve ter o seu hospital'], c: 0 },
+  },
+  consorcioResiduos: {
+    nome: 'Consórcio de Resíduos Sólidos', icone: '♻️', com: ['portoNovo', 'campoBelo'], adesao: 700, mensal: 30,
+    efeito: 'Aterro sanitário regional: recebe até 400 de lixo por mês da cidade.', aterro: 400,
+    requisitos: [['👥 80 habitantes no jogo', () => (s.pop || 0) >= 80]],
+    lei: 'Um aterro regional divide o custo entre as cidades. A Política Nacional de Resíduos Sólidos dá prioridade, nos recursos da União, aos municípios que se consorciam para cuidar do lixo (Lei 12.305/2010, arts. 18, §1º, I, e 45). O consórcio segue a Lei 11.107/2005.',
+    pergunta: { q: 'Por que vale a pena entrar num consórcio de resíduos?', ops: ['Porque assim a cidade pode manter um lixão', 'Porque o custo do aterro é dividido e a lei dá prioridade aos consórcios nos recursos da União', 'Porque o lixo deixa de ser responsabilidade do município'], c: 1 },
+  },
+  comiteBacia: {
+    nome: 'Comitê da Bacia do Rio', icone: '🌊', com: ['serraAlta', 'ribeirao'], adesao: 200, mensal: 10,
+    efeito: 'Cobrança pelo uso da água volta em obras na bacia (+💰 25 por mês) e o rio mais cuidado alegra a cidade.', receita: 25, felicidade: 2,
+    requisitos: [['🚽 Estação de esgoto na cidade', () => temAlgum('esgoto')], ['🚽 Esgoto tratado para 60% dos moradores', () => temCobertura('esgoto', .6)]],
+    lei: 'A água é um bem de domínio público, e a bacia hidrográfica é a unidade de planejamento (Lei 9.433/1997, art. 1º, I e V). Os comitês de bacia reúnem União, Estados, municípios, usuários e sociedade civil (art. 39). O dinheiro da cobrança pelo uso da água é aplicado de preferência na própria bacia (art. 22).',
+    pergunta: { q: 'Quem decide sobre o uso do rio que passa por várias cidades?', ops: ['Só a cidade que fica mais acima no rio', 'O comitê da bacia, com poder público, usuários e sociedade civil', 'O dono do terreno na margem'], c: 1 },
+  },
+  transporte: {
+    nome: 'Linha intermunicipal de ônibus', icone: '🚍', com: ['portoNovo'], adesao: 300, mensal: 15,
+    efeito: 'Gente de Porto Novo vem trabalhar e comprar na cidade (+💰 por morador) e quem mora aqui alcança mais empregos.', rendaPorMorador: .12, felicidade: 1,
+    requisitos: [['🚍 Rodoviária', () => temAlgum('rodoviaria')]],
+    lei: 'O ônibus dentro da cidade é serviço municipal (CF, art. 30, V). A linha entre duas cidades é do Estado, que a concede (CF, art. 25, §1º). Para integrar as linhas, Estado e municípios assinam um convênio de cooperação (CF, art. 241).',
+    pergunta: { q: 'Quem organiza o ônibus que liga duas cidades do mesmo Estado?', ops: ['O Estado; o Município cuida do transporte dentro do seu território', 'A cidade maior das duas', 'A empresa de ônibus, sem regra nenhuma'], c: 0 },
+  },
+  osc: {
+    nome: 'Termo de colaboração com OSC', icone: '🤲', com: [], adesao: 0, mensal: 20,
+    efeito: 'Uma organização da sociedade civil abre creche comunitária e contraturno: atende mais 40 em 🏫 educação.', reforco: { educacao: 40 },
+    requisitos: [['🤝 CRAS na cidade', () => temAlgum('cras')]],
+    lei: 'A prefeitura pode fazer parcerias com organizações da sociedade civil (associações, fundações, entidades religiosas) por termo de colaboração ou de fomento (Lei 13.019/2014, art. 2º). A escolha da organização é feita por chamamento público, com regras claras (art. 24), e a OSC presta contas do dinheiro recebido (art. 63).',
+    pergunta: { q: 'Como a prefeitura escolhe a organização da sociedade civil parceira?', ops: ['Escolhe a do amigo do prefeito', 'Por chamamento público, com regras e critérios iguais para todos', 'Por sorteio entre os vereadores'], c: 1 },
+  },
+  metropolitana: {
+    nome: 'Região Metropolitana', icone: '🌐', com: ['serraAlta', 'portoNovo', 'ribeirao', 'campoBelo'], adesao: 0, mensal: 0,
+    efeito: 'Planejamento integrado com os vizinhos: mais investimentos (+💰 por morador) e +2 de felicidade.', rendaPorMorador: .15, felicidade: 2,
+    requisitos: [['🏙️ Cidade grande', () => typeof porteAtual === 'function' && porteAtual(ULTIMO_CALCULO || {}) >= PORTES.findIndex(p => p.id === 'grande')], ['🤝 Duas outras parcerias regionais', () => parceriasAtivas().filter(k => k !== 'metropolitana').length >= 2]],
+    lei: 'Uma região metropolitana não nasce de contrato entre prefeitos: é criada pelo Estado, por lei complementar, para integrar o planejamento e as funções públicas de interesse comum (CF, art. 25, §3º). O Estatuto da Metrópole exige governança interfederativa e um plano de desenvolvimento urbano integrado (Lei 13.089/2015, arts. 7º-A e 10).',
+    pergunta: { q: 'Quem cria uma região metropolitana?', ops: ['Os prefeitos, num acordo entre eles', 'O Estado, por lei complementar', 'O Presidente da República, por decreto'], c: 1 },
+  },
+};
+
+const LEI_DIVISA = 'Os limites entre municípios só mudam por lei estadual, depois de estudo de viabilidade e de plebiscito com a população dos municípios envolvidos, dentro do período fixado por lei complementar federal (CF, art. 18, §4º). Como essa lei complementar federal ainda não foi editada, hoje essas mudanças estão travadas: para crescer, a cidade usa bem o próprio território e faz parcerias.';
+const LEI_ISS = 'O ISS não pode ter alíquota abaixo de 2%, nem por desconto ou benefício disfarçado. A lei municipal que desrespeitar esse mínimo é nula (LC 116/2003, art. 8º-A, caput e §2º). A regra existe para acabar com a "guerra fiscal" entre cidades.';
+
+function migrarRegiao() {
+  s.regiao = s.regiao || {};
+  s.regiao.parcerias = s.regiao.parcerias || {};
+  s.regiao.tentativas = s.regiao.tentativas || {};
+}
+const parceriasAtivas = () => Object.keys((s && s.regiao && s.regiao.parcerias) || {}).filter(k => PARCERIAS[k]);
+const parceriaAtiva = id => parceriasAtivas().includes(id);
+const temParceriaRegional = () => parceriasAtivas().length > 0;
+
+// Efeitos usados pelo motor do jogo (jogo.js e gestao.js)
+const custoRegional = () => parceriasAtivas().reduce((t, k) => t + PARCERIAS[k].mensal, 0);
+const reforcoRegional = k => parceriasAtivas().reduce((t, id) => t + ((PARCERIAS[id].reforco || {})[k] || 0), 0);
+const capAterroRegional = () => parceriasAtivas().reduce((t, id) => t + (PARCERIAS[id].aterro || 0), 0);
+const receitaRegional = pop => Math.round(parceriasAtivas().reduce((t, id) => t + (PARCERIAS[id].receita || 0) + pop * (PARCERIAS[id].rendaPorMorador || 0), 0));
+// rio sujo: com mais de 40% do esgoto sem tratamento, a cidade vizinha rio abaixo reclama e a cidade fica triste
+function rioPoluido(cob) {
+  const e = cob && cob.esgoto;
+  return !!e && e.total >= 100 && e.sem / e.total > .4;
+}
+const penalRegional = cob => (rioPoluido(cob) ? 2 : 0) - parceriasAtivas().reduce((t, id) => t + (PARCERIAS[id].felicidade || 0), 0);
+
+function faltasParceria(id) {
+  return PARCERIAS[id].requisitos.filter(([, ok]) => !ok()).map(([txt]) => txt);
+}
+
+// Fim do mês: o vizinho rio abaixo cobra; Porto Novo propõe guerra fiscal
+function mesRegional(c) {
+  migrarRegiao();
+  const R = s.regiao;
+  if (rioPoluido(c.cobertura)) {
+    R.mesesPoluido = (R.mesesPoluido || 0) + 1;
+    if (R.mesesPoluido % 3 === 1) {
+      registrar(`🎣 <b>Ribeirão do Sul</b> reclama: o esgoto sem tratamento da cidade desce pelo rio e chega lá. Lançar esgoto que cause poluição é crime ambiental (Lei 9.605/1998, art. 54), e o esgotamento sanitário é dever do município (Lei 11.445/2007). Trate o esgoto para acabar com a queixa.`);
+      toast('🎣 Ribeirão do Sul reclama do esgoto no rio', true);
+    }
+  } else R.mesesPoluido = 0;
+  if (!R.iss && c.pop >= 120) {
+    R.iss = 'proposta';
+    registrar('🏙️ <b>Porto Novo</b> anunciou ISS de 1% para atrair empresas. Os empresários pedem que a sua cidade faça o mesmo. Decida no painel 🗺️ Região.');
+    toast('🏙️ Porto Novo baixou o ISS. Veja o painel Região', true);
+  }
+}
+
+/* ── Painel da Região ─────────────────────────────────────────────────────── */
+function abrirRegiao() {
+  migrarRegiao();
+  som('clique');
+  const R = s.regiao, ativas = parceriasAtivas();
+  const vizinhos = VIZINHOS.map(v => `<li><div class="nec-topo"><span>${v.icone} <b>${v.nome}</b> · ao ${v.lado} · ${v.habitantes} habitantes</span></div>
+      <small>${v.perfil}</small>
+      <small>${Object.entries(PARCERIAS).filter(([k, p]) => p.com.includes(v.id) && ativas.includes(k)).map(([, p]) => `${p.icone} ${p.nome}`).join(' · ') || 'Nenhuma parceria ainda.'}</small>
+      <div class="nec-acoes"><button class="chip" data-divisa="${v.id}">📏 Pedir terras de ${v.nome}</button>${Mapa && Mapa.focarVizinho ? `<button class="chip" data-ver-vizinho="${v.id}">📍 Ver no mapa</button>` : ''}</div></li>`).join('');
+  const parcerias = Object.entries(PARCERIAS).map(([k, p]) => {
+    const ativa = ativas.includes(k), faltas = ativa ? [] : faltasParceria(k), esperar = !ativa && R.tentativas[k] === s.mes;
+    const com = p.com.length ? `com ${p.com.map(id => vizinho(id).nome).join(', ')}` : 'com uma organização da cidade';
+    return `<li class="${ativa ? 'parceria-ativa' : ''}"><div class="nec-topo"><span>${p.icone} <b>${p.nome}</b></span><small>${ativa ? '✅ Ativa' : faltas.length ? '🔒' : ''}</small></div>
+      <small>${com}. ${p.efeito}</small>
+      <small>💰 Adesão ${fmt(p.adesao)} · ${fmt(p.mensal)} por mês</small>
+      ${faltas.length ? `<small class="falta-req">📋 Falta: ${faltas.join(' · ')}</small>` : ''}
+      <small class="lei">⚖️ ${p.lei}</small>
+      <div class="nec-acoes">${ativa ? `<button class="chip" data-sair="${k}">🚪 Sair da parceria</button>`
+        : esperar ? '<small>Tente de novo no mês que vem.</small>'
+        : !faltas.length ? `<button class="chip primario" data-assinar="${k}" ${s.dinheiro < p.adesao ? 'disabled' : ''}>✍️ Assinar${p.adesao ? ` (💰 ${fmt(p.adesao)})` : ''}</button>` : ''}</div></li>`;
+  }).join('');
+  const iss = R.iss === 'proposta' ? `<li><div class="nec-topo"><span>🏙️ <b>Guerra fiscal</b>: Porto Novo baixou o ISS para 1%</span></div>
+      <small>As empresas pedem que a cidade faça o mesmo para não perder investimentos. O que a prefeitura faz?</small>
+      <div class="nec-acoes"><button class="chip" data-iss="baixar">📉 Baixar o ISS para 1%</button><button class="chip" data-iss="manter">🏗️ Manter 2% e atrair empresas com infraestrutura</button></div></li>`
+    : R.iss ? `<li><div class="nec-topo"><span>🏙️ Guerra fiscal</span></div><small>${R.iss === 'manteve' ? '✅ A cidade manteve o ISS dentro da lei.' : '⚖️ A lei de 1% foi barrada: seria nula.'}</small><small class="lei">⚖️ ${LEI_ISS}</small></li>` : '';
+  abrirModal(`<div class="cab-modal" style="--cor:#00897B"><span class="icone-grande">🗺️</span>
+      <div><small>${esc(s.nome)} e seus vizinhos</small><h2>Região</h2></div></div>
+    <p class="resumo">Rio, estradas, lixo e hospital não param na divisa. Com parcerias, a cidade faz junto o que sozinha custaria caro. ${ativas.length ? `Parcerias ativas: <b>${ativas.length}</b>, custando 💰 ${fmt(custoRegional())} por mês.` : 'Nenhuma parceria ativa ainda.'}</p>
+    <h3>🤝 Parcerias</h3><ul class="nec-lista">${parcerias}</ul>
+    ${iss ? `<h3>⚖️ Disputas</h3><ul class="nec-lista">${iss}</ul>` : ''}
+    <h3>🏘️ Municípios vizinhos</h3><ul class="nec-lista">${vizinhos}</ul>
+    <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
+    cx.querySelector('#m-fechar').onclick = fecharModal;
+    cx.querySelectorAll('[data-assinar]').forEach(b => b.onclick = () => perguntaParceria(b.dataset.assinar));
+    cx.querySelectorAll('[data-sair]').forEach(b => b.onclick = () => sairParceria(b.dataset.sair));
+    cx.querySelectorAll('[data-divisa]').forEach(b => b.onclick = () => pedirDivisa(b.dataset.divisa));
+    cx.querySelectorAll('[data-iss]').forEach(b => b.onclick = () => decidirIss(b.dataset.iss));
+    cx.querySelectorAll('[data-ver-vizinho]').forEach(b => b.onclick = () => { fecharModal(); Mapa.focarVizinho(vizinho(b.dataset.verVizinho).lado); });
+  });
+}
+
+function perguntaParceria(id) {
+  const p = PARCERIAS[id], ordem = embaralhar(p.pergunta.ops.map((t, k) => ({ t, k })));
+  som('clique');
+  abrirModal(`<div class="cab-modal" style="--cor:#00897B"><span class="icone-grande">${p.icone}</span>
+      <div><small>Antes de assinar</small><h2>${p.nome}</h2></div></div>
+    <p class="resumo">${p.pergunta.q}</p>
+    <div class="opcoes">${ordem.map((o, n) => `<button class="opcao" data-op="${o.k}"><span class="letra">${'ABC'[n]}</span><span>${esc(o.t)}</span></button>`).join('')}</div>
+    <div class="botoes"><button class="btn" id="m-voltar">Voltar</button></div>`, cx => {
+    cx.querySelector('#m-voltar').onclick = abrirRegiao;
+    cx.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+      const certo = +b.dataset.op === p.pergunta.c;
+      if (certo) assinarParceria(id);
+      else {
+        s.regiao.tentativas[id] = s.mes;
+        som('erro');
+        abrirModal(`<div class="cab-modal" style="--cor:#E53935"><span class="icone-grande">📜</span><div><small>Ainda não</small><h2>Resposta errada</h2></div></div>
+          <p class="resumo">A resposta certa é: <b>${p.pergunta.ops[p.pergunta.c]}</b>.</p><p class="nota">⚖️ ${p.lei}</p>
+          <p>Estude a lei e tente de novo no mês que vem.</p><div class="botoes"><button class="btn primario" id="m-ok">Entendi</button></div>`,
+        c2 => { c2.querySelector('#m-ok').onclick = abrirRegiao; });
+      }
+    });
+  });
+}
+
+function assinarParceria(id) {
+  const p = PARCERIAS[id];
+  if (s.dinheiro < p.adesao || faltasParceria(id).length) return abrirRegiao();
+  s.dinheiro -= p.adesao;
+  s.regiao.parcerias[id] = { desde: s.mes };
+  ganharXp(25);
+  registrar(`🤝 ${p.icone} <b>${p.nome}</b> assinado(a)${p.com.length ? ` com ${p.com.map(v => vizinho(v).nome).join(', ')}` : ''}. ${p.efeito}`);
+  confete(70); som('nivel'); toast(`🤝 Nova parceria: ${p.nome}!`, true);
+  if (typeof verificarMissoes === 'function') verificarMissoes();
+  render(); abrirRegiao();
+}
+
+function sairParceria(id) {
+  const p = PARCERIAS[id];
+  delete s.regiao.parcerias[id];
+  registrar(`🚪 A cidade saiu de ${p.icone} ${p.nome}. Quem sai de um consórcio continua responsável pelo que deve até a saída (Lei 11.107/2005, art. 11).`);
+  render(); abrirRegiao();
+}
+
+function pedirDivisa(id) {
+  const v = vizinho(id);
+  som('clique');
+  if (!s.regiao.divisaVista) { s.regiao.divisaVista = true; ganharXp(5); }
+  abrirModal(`<div class="cab-modal" style="--cor:#6D4C41"><span class="icone-grande">📏</span><div><small>Divisa com ${v.nome}</small><h2>Dá para aumentar o território?</h2></div></div>
+    <p class="resumo">A prefeitura não pode simplesmente avançar sobre as terras de ${v.nome}, nem comprar parte do município vizinho.</p>
+    <p class="nota">⚖️ ${LEI_DIVISA}</p>
+    <div class="botoes"><button class="btn primario" id="m-ok">Entendi</button></div>`, cx => { cx.querySelector('#m-ok').onclick = abrirRegiao; });
+}
+
+function decidirIss(escolha) {
+  if (escolha === 'baixar') {
+    s.regiao.iss = 'barrado';
+    som('erro');
+    registrar(`⚖️ A lei do ISS de 1% foi barrada: seria nula. ${LEI_ISS}`);
+    abrirModal(`<div class="cab-modal" style="--cor:#E53935"><span class="icone-grande">⚖️</span><div><small>Guerra fiscal</small><h2>Não pode!</h2></div></div>
+      <p class="resumo">A procuradoria do município avisou a tempo: a lei seria nula, e as empresas que pagassem 1% teriam que pagar a diferença depois.</p>
+      <p class="nota">⚖️ ${LEI_ISS}</p><div class="botoes"><button class="btn primario" id="m-ok">Entendi</button></div>`, cx => { cx.querySelector('#m-ok').onclick = abrirRegiao; });
+  } else {
+    s.regiao.iss = 'manteve';
+    ganharXp(15);
+    registrar(`🏗️ A cidade manteve o ISS em 2% e aposta em boas ruas, escolas e no 🚚 Polo Logístico para atrair empresas. ${LEI_ISS}`);
+    toast('✅ Decisão dentro da lei!', true); abrirRegiao();
+  }
+}
+
+// Botão para o painel (usado na aba Bairros e no painel Gestão)
+const htmlBotaoRegiao = () => `<button class="btn pequeno primario" data-abrir-regiao>🗺️ Região: vizinhos e parcerias${parceriasAtivas().length ? ` (${parceriasAtivas().length} ativa${parceriasAtivas().length > 1 ? 's' : ''})` : ''}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-abrir-regiao]'); if (b) abrirRegiao(); });
 
 </script>
 <script>

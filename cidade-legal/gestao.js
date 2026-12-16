@@ -93,7 +93,7 @@ function abrirLicencaAmbiental(tipo, continuar) {
 function residuos(pop) {
   const somaDe = (tipo, cap) => s.mapa.reduce((t, l) => t + (l && l.tipo === tipo ? cap * multNivel(l) : 0), 0);
   const lixo = Math.round(pop), reciclado = Math.min(Math.round(lixo * .35), Math.round(somaDe('ecoponto', 80)));
-  const capAterro = Math.round(somaDe('aterro', 400)), aterrado = Math.min(lixo - reciclado, capAterro);
+  const capAterro = Math.round(somaDe('aterro', 400) + (typeof capAterroRegional === 'function' ? capAterroRegional() : 0)), aterrado = Math.min(lixo - reciclado, capAterro);
   const semDestino = Math.max(0, lixo - reciclado - aterrado);
   return { lixo, reciclado, aterrado, capAterro, semDestino, ok: lixo ? 1 - semDestino / lixo : 1 };
 }
@@ -619,7 +619,7 @@ function blocosNecessidadesGestao(c) {
   return partes.join('');
 }
 function falasGestao(c, por, casas) {
-  if (c.pop >= 80 && !conta(s, 'aterro'))
+  if (c.pop >= 80 && !conta(s, 'aterro') && !(typeof parceriaAtiva === 'function' && parceriaAtiva('consorcioResiduos')))
     por(casas, 1, { tipo: 'lixo', emoji: '🗑️', texto: 'O lixo do bairro vai parar num lixão a céu aberto. Que cheiro!', lei: 'Lixão é proibido: o lixo vai para reciclagem ou aterro sanitário (Lei 12.305/2010, art. 47, II).', solucao: 'aterro' });
   const beira = lotesEmAPP().filter(i => RESIDENCIAIS.includes(s.mapa[i].tipo));
   if (beira.length && s.chuva)
@@ -667,6 +667,7 @@ function abrirGestao(aba) {
     <ul class="nec-lista">
       ${cenario}
       ${typeof htmlPorte === 'function' ? htmlPorte(c) : ''}
+      ${typeof htmlBotaoRegiao === 'function' ? bloco('🗺️ Região', `<small>Parcerias com os municípios vizinhos: consórcios, convênios e região metropolitana.</small><div class="nec-acoes">${htmlBotaoRegiao()}</div>`) : ''}
       ${bloco('🧾 Contas e mínimos constitucionais', `
         <small>📚 Educação: <b>${pct(m.edu)}</b> da receita de impostos (mínimo 25%, CF art. 212)</small>${barraNecessidade(Math.min(1, m.edu / .25))}
         <small>🏥 Saúde: <b>${pct(m.sau)}</b> (mínimo 15%, CF art. 198, §2º, III; LC 141/2012)</small>${barraNecessidade(Math.min(1, m.sau / .15))}

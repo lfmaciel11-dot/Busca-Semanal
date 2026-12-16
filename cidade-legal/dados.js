@@ -2771,6 +2771,47 @@ const BAIRROS = [
       ],
       base: 'Lei 13.465/2017',
     } },
+  // Áreas novas do mapa maior: só abrem quando a cidade alcança o porte pedido (crescimento.js)
+  { id: 'logistico', nome: 'Polo Logístico', icone: '🚚', preco: 8000, porte: 'pequena', r0: 0, r1: 14, c0: 32, c1: 39,
+    lei: {
+      titulo: 'Estudo de Impacto de Vizinhança (EIV)',
+      pontos: [
+        'Galpões, centros de distribuição e outros empreendimentos grandes mudam o bairro: trazem caminhões, barulho e empregos.',
+        'A lei municipal define quais obras dependem de um Estudo de Impacto de Vizinhança antes da licença (Estatuto da Cidade, Lei 10.257/2001, art. 36).',
+        'O EIV analisa adensamento, equipamentos públicos, trânsito, ventilação, paisagem e patrimônio, e fica disponível para qualquer interessado consultar (arts. 37 e 38).',
+      ],
+      base: 'Lei 10.257/2001, arts. 36 a 38',
+    } },
+  { id: 'horizonte', nome: 'Novo Horizonte', icone: '🏙️', preco: 9500, porte: 'media', r0: 15, r1: 23, c0: 32, c1: 39,
+    lei: {
+      titulo: 'Outorga onerosa do direito de construir',
+      pontos: [
+        'O Plano Diretor fixa quanto se pode construir em cada terreno (o coeficiente de aproveitamento).',
+        'Onde a lei permitir, quem quiser construir acima desse limite paga uma contrapartida à prefeitura: é a outorga onerosa (Estatuto da Cidade, art. 28).',
+        'O dinheiro arrecadado só pode ir para regularização fundiária, moradia social, áreas verdes, equipamentos públicos e patrimônio (art. 31, combinado com o art. 26).',
+      ],
+      base: 'Lei 10.257/2001, arts. 28 a 31',
+    } },
+  { id: 'varzea', nome: 'Várzea do Sul', icone: '🌾', preco: 6500, porte: 'pequena', r0: 24, r1: 29, c0: 0, c1: 15,
+    lei: {
+      titulo: 'Imóvel rural, Reserva Legal e ITR',
+      pontos: [
+        'Todo imóvel rural deve manter uma Reserva Legal com vegetação nativa: fora da Amazônia Legal, 20% da área (Código Florestal, Lei 12.651/2012, art. 12).',
+        'O imóvel rural é registrado no Cadastro Ambiental Rural (CAR), que é obrigatório (Lei 12.651/2012, art. 29).',
+        'O ITR é um imposto federal; o município fica com metade do que é arrecadado no seu território, ou com tudo se assumir a fiscalização por convênio (CF, arts. 153, VI, e 158, II).',
+      ],
+      base: 'Lei 12.651/2012, arts. 12 e 29; CF, arts. 153, VI, e 158, II',
+    } },
+  { id: 'distrito', nome: 'Distrito de Santa Luzia', icone: '⛪', preco: 11000, porte: 'media', r0: 24, r1: 29, c0: 16, c1: 39,
+    lei: {
+      titulo: 'Distritos do município',
+      pontos: [
+        'Um município pode ter vários distritos: povoados afastados da sede, com nome e limites próprios.',
+        'Cabe ao Município criar, organizar e suprimir distritos, por lei municipal, observada a legislação estadual (CF, art. 30, IV).',
+        'O distrito continua sendo parte do mesmo município: tem a mesma prefeitura, a mesma Câmara e as mesmas leis municipais.',
+      ],
+      base: 'CF, art. 30, IV',
+    } },
 ];
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -2785,7 +2826,8 @@ const ZONAS = {
   zeis: { nome: 'Zona Especial de Interesse Social (ZEIS)', sigla: 'ZEIS', cor: '#E84393', usos: 'moradia popular, regularização fundiária, comércio e serviços de bairro' },
 };
 const ZONA_DO_BAIRRO = { centro: 'central', oeste: 'residencial', norte: 'residencial', sul: 'residencial', rio: 'mista',
-  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis' };
+  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis',
+  logistico: 'industrial', horizonte: 'mista', varzea: 'rural', distrito: 'mista' };
 const zonaDe = i => ZONA_DO_BAIRRO[bairroDe(i).id] || bairroDe(i).zona || 'residencial';
 
 function bairroDe(i) {

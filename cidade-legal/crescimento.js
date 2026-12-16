@@ -307,7 +307,7 @@ const PORTES = [
   ] },
   { id: 'metropole', nome: 'Metrópole regional', icone: '🌃', pop: 900, metas: [
     ['🎓 Universidade', () => temAlgum('universidade')],
-    ['♻️ Central de reciclagem e aterro sanitário', () => temAlgum('reciclagem') && temAlgum('aterro')],
+    ['♻️ Central de reciclagem e aterro sanitário (próprio ou do consórcio regional)', () => temAlgum('reciclagem') && (temAlgum('aterro') || (typeof parceriaAtiva === 'function' && parceriaAtiva('consorcioResiduos')))],
     ['🤝 Parceria com município vizinho', () => typeof temParceriaRegional === 'function' && temParceriaRegional()],
   ] },
 ];
@@ -344,6 +344,13 @@ function htmlPorte(c) {
   return `<li><div class="nec-topo"><span>${P.icone} Porte da cidade: <b>${P.nome}</b></span></div>
     ${prox ? `<small>Próximo: ${prox.icone} <b>${prox.nome}</b> (a partir de ${fmt(prox.pop)} habitantes no jogo).${prox.travada ? ' <b>⚠️ A população parou de crescer</b> até cumprir as metas:' : ' Metas:'}</small>
     <ul class="metas-porte">${prox.lista.map(m => `<li>${m.ok ? '✅' : '⬜'} ${m.txt}</li>`).join('') || '<li>✅ Só crescer</li>'}</ul>` : '<small>A cidade chegou ao maior porte. 👏</small>'}</li>`;
+}
+
+// Bairros das áreas novas só podem ser incorporados quando a cidade chega ao porte pedido
+function bairroTravado(b) {
+  if (!b.porte || s.bairros[b.id]) return null;
+  const k = PORTES.findIndex(p => p.id === b.porte);
+  return porteAtual(ULTIMO_CALCULO || {}) >= k ? null : PORTES[k];
 }
 
 /* ── Requisitos das obras ─────────────────────────────────────────────────── */

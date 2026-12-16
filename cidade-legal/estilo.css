@@ -859,3 +859,9 @@ html.sem-animacao .guia-holofote, html.sem-animacao .guia-balao { transition: no
 /* Crescimento: requisitos que faltam no cartão do prédio e metas do porte da cidade */
 .item-predio .falta-req { color: #B7410E; font-weight: 600; }
 .metas-porte { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .15rem; font-size: .82rem; }
+
+/* Região: parcerias com os vizinhos (regiao.js) */
+.chip.primario { background: #00897B; color: #fff; border-color: #00796B; }
+.chip:disabled { opacity: .5; cursor: not-allowed; }
+.nec-lista li.parceria-ativa { border-left: 4px solid #00897B; }
+.botao-regiao { margin: 0 0 10px; }
