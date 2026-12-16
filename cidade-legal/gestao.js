@@ -52,7 +52,7 @@ function enchente() {
 /* ── 3. Licenciamento ambiental ───────────────────────────────────────────── */
 // Obras de impacto pedem licença prévia, de instalação e de operação (Res. CONAMA 237/1997, art. 8º);
 // as de impacto significativo, EIA/RIMA com audiência pública (CF, art. 225, §1º, IV; Res. CONAMA 1/1986, art. 2º).
-const LICENCA_AMBIENTAL = { aterro: 'EIA/RIMA', porto: 'EIA/RIMA', aeroporto: 'EIA/RIMA', industria: 'EIA/RIMA', estacaoTrem: 'EIA/RIMA', esgoto: 'licenciamento simplificado' };
+const LICENCA_AMBIENTAL = { aterro: 'EIA/RIMA', porto: 'EIA/RIMA', aeroporto: 'EIA/RIMA', industria: 'EIA/RIMA', estacaoTrem: 'EIA/RIMA', esgoto: 'licenciamento simplificado', cemiterio: 'licenciamento simplificado', agroindustria: 'licenciamento simplificado' };
 const precisaLicencaAmbiental = tipo => !!LICENCA_AMBIENTAL[tipo] && !(s.licAmb || {})[tipo];
 function abrirLicencaAmbiental(tipo, continuar) {
   const p = PREDIOS[tipo], taxa = Math.round(p.custo * .1), multa = Math.round(p.custo * .5), estudo = LICENCA_AMBIENTAL[tipo];
@@ -666,6 +666,7 @@ function abrirGestao(aba) {
     <p class="nota">Contas em dia, mínimos de educação e saúde, rio respeitado, lixo no lugar certo, planos obrigatórios e decisões dentro da lei. O índice entra no 📊 painel da cidade e no ranking da turma.</p>
     <ul class="nec-lista">
       ${cenario}
+      ${typeof htmlPorte === 'function' ? htmlPorte(c) : ''}
       ${bloco('🧾 Contas e mínimos constitucionais', `
         <small>📚 Educação: <b>${pct(m.edu)}</b> da receita de impostos (mínimo 25%, CF art. 212)</small>${barraNecessidade(Math.min(1, m.edu / .25))}
         <small>🏥 Saúde: <b>${pct(m.sau)}</b> (mínimo 15%, CF art. 198, §2º, III; LC 141/2012)</small>${barraNecessidade(Math.min(1, m.sau / .15))}

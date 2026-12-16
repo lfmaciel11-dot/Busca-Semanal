@@ -17,11 +17,13 @@ const USO_PERMITIDO = {
   aterro: ['rural', 'industrial'], aeroporto: ['rural', 'industrial'],
   casa: ['central', 'residencial', 'mista', 'rural', 'zeis'], reurb: ['central', 'residencial', 'mista', 'zeis'],
   aluguel: ['central', 'residencial', 'mista', 'zeis'], condominio: ['central', 'residencial', 'mista', 'zeis'],
+  edificio: ['central', 'mista'], habitacaoPopular: ['zeis', 'residencial', 'mista', 'central'],
+  agroindustria: ['rural', 'industrial'], silo: ['rural', 'industrial'], poloTecnologico: ['industrial', 'mista', 'central'],
 };
-const LOTEAMENTO_URBANO = ['aluguel', 'condominio', 'reurb']; // na zona rural, nem antes do Plano Diretor
+const LOTEAMENTO_URBANO = ['aluguel', 'condominio', 'reurb', 'edificio', 'habitacaoPopular']; // na zona rural, nem antes do Plano Diretor
 // Usos que incomodam as moradias por perto (raio em lotes, contando a diagonal)
 const INCOMODO = { industria: 2, galpao: 2, aterro: 2, porto: 1, pecuaria: 1, fabrica: 1, esgoto: 1 };
-const MORADIAS = () => RESIDENCIAIS.concat(['reurb']);
+const MORADIAS = () => RESIDENCIAIS.concat(['reurb', 'edificio', 'habitacaoPopular']);
 const ehMoradiaTipo = tipo => MORADIAS().includes(tipo);
 const tipoEm = j => s.mapa[j] && s.mapa[j].tipo;
 const temPerto = (i, raio, teste) => vizinhos(i, raio).some(j => teste(tipoEm(j), j));
@@ -36,6 +38,8 @@ function motivoSaneamento(i, tipo) {
     if (temPerto(i, 2, (t, j) => ehAguaOuLagoa(j))) return '🗑️ Aterro sanitário precisa ficar a pelo menos 3 lotes do rio ou da lagoa: o chorume contaminaria a água (Lei 12.305/2010, art. 3º, VIII; norma ABNT NBR 13896).';
     if (temPerto(i, 2, t => t === 'estacaoAgua')) return '💧 Perto demais da estação de água: lixo e captação de água potável não podem ser vizinhos (Lei 11.445/2007, art. 3º, I, "a").';
   }
+  if (tipo === 'cemiterio' && temPerto(i, 2, (t, j) => ehAguaOuLagoa(j)))
+    return '🪦 O cemitério precisa ficar a pelo menos 3 lotes do rio ou da lagoa, para não contaminar o lençol freático (Resolução CONAMA 335/2003).';
   if (tipo === 'esgoto' && temPerto(i, 1, t => ehMoradiaTipo(t)))
     return '🚽 A estação de tratamento de esgoto precisa de pelo menos 1 lote livre entre ela e as moradias, por causa do cheiro. ' + LEI_USOS;
   if (tipo === 'estacaoAgua' && temPerto(i, 2, t => ['esgoto', 'aterro'].includes(t)))

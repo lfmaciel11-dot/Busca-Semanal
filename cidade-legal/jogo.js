@@ -393,7 +393,7 @@ const lotesSemAcesso = () => s.mapa.map((t, i) => (t && exigeAcesso(t.tipo) && !
 // Alcance dos serviços de bairro, em quadras andando por terra (o rio só se cruza pela ponte); +1 por nível do prédio.
 // Água, esgoto e energia chegam pela rede, e o fórum/defensoria atende a comarca inteira: sem limite de distância, só de capacidade.
 const ALCANCE_SERVICO = { educacao: 5, saude: 5, seguranca: 6, lazer: 5 };
-const alcanceDe = (k, l) => ALCANCE_SERVICO[k] === undefined ? Infinity : ALCANCE_SERVICO[k] + ((l && l.nivel) || 1);
+const alcanceDe = (k, l) => ALCANCE_SERVICO[k] === undefined ? Infinity : ((l && PREDIOS[l.tipo] && PREDIOS[l.tipo].alcance) || ALCANCE_SERVICO[k]) + ((l && l.nivel) || 1);
 const capacidadeServico = k => INFRA_BASICA[k] || 60; // pessoas por unidade (nível maior atende mais)
 // ocupação: parte das moradias que está de fato ocupada (a população real), pela felicidade
 const ocupacao = fel => Math.min(1, 0.55 + fel / 100);
@@ -406,7 +406,7 @@ function prepararCobertura() {
   const servicos = {};
   for (const k in SERVICOS) {
     const fontes = [];
-    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k && funciona(i)) fontes.push({ i, raio: alcanceDe(k, t), cap: capacidadeServico(k) * multNivel(t) * quadro }); });
+    s.mapa.forEach((t, i) => { const p = t && PREDIOS[t.tipo]; if (p && p.servico === k && funciona(i)) fontes.push({ i, raio: alcanceDe(k, t), cap: capacidadeServico(k) * (p.fatorCap || 1) * multNivel(t) * quadro }); });
     // quem mora mais perto (andando por terra) de um prédio é atendido primeiro, até acabarem as vagas dele
     const pares = [];
     fontes.forEach((f, m) => { const d = distanciaPorTerra([f.i], f.raio); f.dist = d; demanda.forEach((x, n) => { if (d[x.i] < Infinity && d[x.i] <= f.raio) pares.push([d[x.i], n, m]); }); });
@@ -508,7 +508,8 @@ function calcular() {
   while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (avaliar(m).fel >= m) lo = m; else hi = m - 1; }
   const { ocup, cobertura, faltas, descoberto, emprego } = avaliar(lo), fel = lo;
   s.fatorMaoDeObra = emprego.fator;
-  const pop = Math.round(popCap * Math.min(1, 0.55 + fel / 100));
+  let pop = Math.round(popCap * Math.min(1, 0.55 + fel / 100));
+  if (typeof tetoPorte === 'function') pop = Math.min(pop, tetoPorte({ cobertura, pop })); // sem as metas do próximo porte, a cidade não passa dele (crescimento.js)
   s.felicidade = fel; s.pop = pop;
   // o comércio fatura até onde há clientes
   let potVarejo = 0;
@@ -525,15 +526,17 @@ function calcular() {
   const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
   s.turismo = { turistas: turismo.turistas };
   const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso, conflitos,
+  const resultado = { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso, conflitos,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
+  if (typeof anotarPorte === 'function') { ULTIMO_CALCULO = resultado; anotarPorte(resultado); }
+  return resultado;
 }
 
 /* ── Renderização ─────────────────────────────────────────────────────────── */
 function render() {
   const c = calcular();
   $('nome-cidade').textContent = s.nome;
-  $('mes').textContent = `${nomeMes(s.mes)} · Ano ${anoDe(s.mes)}`;
+  $('mes').textContent = `${nomeMes(s.mes)} · Ano ${anoDe(s.mes)}${typeof PORTES !== 'undefined' && s.porte !== undefined ? ` · ${PORTES[s.porte].icone} ${PORTES[s.porte].nome}` : ''}`;
   $('titulo').textContent = NIVEIS[nivelAtual()].titulo;
   animarNumero($('s-din'), s.dinheiro);
   $('s-din').parentElement.classList.toggle('negativo', s.dinheiro < 0);
@@ -626,6 +629,7 @@ function renderConstruir(c) {
     const bloqueado = p.nivel > n;
     const jaUnico = p.unico && conta(s, k) > 0;
     const temLicenca = !p.aula || !!s.licencas[k];
+    const falta = !bloqueado && typeof requisitosFaltando === 'function' ? requisitosFaltando(k) : [];
     const efeitos = [
       p.efeito.renda ? `<i class="ef pos">💰+${p.efeito.renda}</i>` : '',
       p.efeito.manutencao ? `<i class="ef neg">🔧−${p.efeito.manutencao}</i>` : '',
@@ -636,10 +640,11 @@ function renderConstruir(c) {
     if (bloqueado) acao = `<span class="selo">🔒 ${NIVEIS[p.nivel].titulo}</span>`;
     else if (jaUnico) acao = `<span class="selo ok">✔ Feito</span>`;
     else if (!temLicenca) acao = `<button class="btn pequeno licenca" data-licenca="${k}">📝 Licença</button>`;
+    else if (falta.length) acao = `<span class="selo" title="Falta: ${falta.join(', ')}">📋 Requisitos</span>`;
     else acao = `<button class="btn pequeno primario" data-construir="${k}" ${s.dinheiro < p.custo ? 'disabled' : ''}>💰 ${p.custo}</button>`;
     h += `<li class="item-predio ${bloqueado ? 'bloqueado' : ''} ${s.selecionado === k ? 'sel' : ''}" style="--cor:${p.cor}">
       ${Mapa.miniatura && Mapa.miniatura(k) ? `<img class="miniatura" src="${Mapa.miniatura(k)}" alt="" loading="lazy">` : `<span class="item-icone">${p.icone}</span>`}
-      <div class="item-info"><b>${p.nome}</b><small>${p.area}</small><span class="efeitos">${efeitos}</span>${p.bonus ? `<small>${p.bonus}</small>` : ''}</div>
+      <div class="item-info"><b>${p.nome}</b><small>${p.area}</small><span class="efeitos">${efeitos}</span>${p.bonus ? `<small>${p.bonus}</small>` : ''}${falta.length ? `<small class="falta-req">📋 Falta: ${falta.join(', ')}</small>` : ''}</div>
       ${acao}</li>`;
   }
   h += '</ul>';
@@ -891,6 +896,8 @@ function construirEm(i, custoFinal) {
   if (!tipo) { toast('Escolha primeiro um prédio no painel "Construir".'); return; }
   const p = PREDIOS[tipo];
   if (!liberado(i)) { abrirBairro(bairroDe(i)); return; }
+  const falta = typeof requisitosFaltando === 'function' ? requisitosFaltando(tipo) : [];
+  if (falta.length) { toast(`📋 Para construir ${p.icone} ${p.nome}, a cidade ainda precisa de: ${falta.join(', ')}.`); return; }
   const bloqueio = typeof motivoBloqueio === 'function' ? motivoBloqueio(i, tipo, true) : '';
   if (bloqueio) { toast(bloqueio); return; } // sem rua até o terreno, ou margem de rio (APP)
   const naAgua = s.mapa[i] && s.mapa[i].tipo === 'agua';

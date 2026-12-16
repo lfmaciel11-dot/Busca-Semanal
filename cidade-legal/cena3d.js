@@ -3797,6 +3797,166 @@ const Cena = (() => {
     return g;
   }
   // Rede de proteção, justiça e cidadania digital
+  /* ── Prédios do crescimento da cidade (crescimento.js) ──────────────────── */
+  Object.assign(MODELOS, {
+    upa(g) {
+      calcada(g);
+      g.add(caixa(.84, .42, .56, fachada('#FFFFFF', 4, 1, { vidro: '#A9DDF2' }), 0, .03, -.14));
+      g.add(caixa(.86, .05, .58, '#E53935', 0, .45, -.14));                 // faixa vermelha no alto
+      g.add(caixa(.4, .03, .26, '#ECEFF1', .18, .36, .26));                  // marquise da ambulância
+      [[.0, .37], [.36, .37]].forEach(([x, z]) => g.add(cilindro(.012, .012, .33, '#B0BEC5', x, .03, z, 6)));
+      const amb = new THREE.Group(); amb.add(caixa(.22, .09, .1, '#FFFFFF', 0, .02, 0)); amb.add(caixa(.08, .06, .1, '#FFFFFF', .14, .02, 0));
+      amb.add(caixa(.2, .012, .102, '#E53935', 0, .07, 0)); amb.add(caixa(.03, .015, .04, mat('#FF1744', { emissive: '#B00020' }), -.02, .115, 0));
+      amb.position.set(.18, .03, .26); g.add(amb);
+      plaquinhaEmoji(g, '🚑', '#FFFFFF', -.2, .3, .145, .12);
+      porta(g, .28, '#C62828', .03, -.2);
+      g.userData.altura = .6;
+    },
+    escolaTecnica(g) {
+      calcada(g);
+      g.add(caixa(.84, .5, .44, fachada('#B2DFDB', 4, 2, { parede: 'concreto' }), 0, .03, -.2));
+      g.add(caixa(.86, .04, .46, '#00796B', 0, .53, -.2));
+      // oficina com telhado em dente de serra
+      g.add(caixa(.5, .2, .26, '#CFD8DC', -.12, .03, .26));
+      for (let k = 0; k < 3; k++) { const d = duasAguas(.17, .07, .26, '#00897B', .23); d.rotation.y = Math.PI / 2; d.position.set(-.3 + k * .17, 0, .26 + .13); g.add(d); }
+      plaquinhaEmoji(g, '🛠️', '#E0F2F1', .25, .38, .025, .12);
+      porta(g, .04, '#004D40', .03, .25);
+      g.userData.altura = .7;
+    },
+    universidade(g) {
+      g.add(caixa(.96, .03, .96, IMG.grama_cor ? pbr('grama', 1, 1, { color: '#DDF5C8' }) : mat('#58B04F')));
+      g.add(caixa(.2, .035, .5, '#E8D8A8', 0, 0, .23));                     // caminho até a entrada
+      [-1, 1].forEach(l => g.add(caixa(.26, .5, .62, fachada('#ECEFF1', 2, 3, { parede: 'tijolo' }), l * .33, .03, -.1)));
+      g.add(caixa(.4, .56, .4, fachada('#FFF8E1', 3, 3, { parede: 'concreto' }), 0, .03, -.18));
+      for (let k = 0; k < 5; k++) g.add(cilindro(.018, .018, .44, '#FAFAFA', -.16 + k * .08, .03, .04, 10)); // colunata
+      g.add(caixa(.42, .05, .1, '#FAFAFA', 0, .47, .04));
+      const front = duasAguas(.42, .1, .1, '#FAFAFA', .52); front.position.z = -.01; g.add(front);
+      g.add(malha(new THREE.SphereGeometry(.13, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#5C6BC0', { metalness: .3, roughness: .4 }), 0, .59, -.2)); // cúpula
+      plaquinhaEmoji(g, '🎓', '#E8EAF6', 0, .36, .095, .1);
+      [[-.36, .36], [.36, .36]].forEach(([x, z]) => { const a = arvore(0, .75); a.position.set(x, .03, z); g.add(a); });
+      g.userData.altura = .9;
+    },
+    creas(g) {
+      calcada(g);
+      g.add(caixa(.74, .42, .52, fachada('#EDE7F6', 4, 1, { parede: 'reboco' }), 0, .03, -.12));
+      g.add(caixa(.78, .05, .56, '#6A1B9A', 0, .45, -.12));
+      porta(g, .28, '#4A148C');
+      g.add(caixa(.5, .02, .2, '#6A1B9A', 0, .3, .25));
+      [-.23, .23].forEach(x => g.add(cilindro(.01, .01, .27, '#9E9E9E', x, .03, .34, 6)));
+      plaquinhaEmoji(g, '🛡️', '#EDE7F6', .24, .16, .145, .09);
+      g.userData.altura = .65;
+    },
+    cemiterio(g) {
+      g.add(caixa(.96, .03, .96, IMG.grama_cor ? pbr('grama', 1, 1, { color: '#CFE8BC' }) : mat('#6DAA5F')));
+      const partes = [];
+      [[0, -.46, .96, .04], [-.46, 0, .04, .96], [.46, 0, .04, .96]].forEach(([x, z, w, d]) => partes.push([new THREE.BoxGeometry(w, .1, d), '#ECEFF1', Mx(x, .08, z)]));
+      [-.46, .46].forEach(x => partes.push([new THREE.BoxGeometry(.32, .1, .04), '#ECEFF1', Mx(x * .7, .08, .46)])); // muro com o portão no meio
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+        const x = -.32 + c * .16, z = -.3 + r * .17;
+        partes.push([new THREE.BoxGeometry(.08, .025, .11), '#B0BEC5', Mx(x, .045, z)]);
+        partes.push([new THREE.BoxGeometry(.06, .08, .015), '#CFD8DC', Mx(x, .09, z - .05)]);
+        if ((r + c) % 3 === 0) { partes.push([new THREE.BoxGeometry(.012, .07, .012), '#9E9E9E', Mx(x, .16, z - .05)]); partes.push([new THREE.BoxGeometry(.04, .012, .012), '#9E9E9E', Mx(x, .17, z - .05)]); }
+      }
+      partes.push([new THREE.BoxGeometry(.16, .16, .14), '#FFF8E1', Mx(.33, .11, .3)]);          // capela
+      g.add(malha(juntar(partes), matVC(.9)));
+      const tel = duasAguas(.2, .08, .16, '#8D6E63', .19); tel.position.set(.33, 0, .3 - .08); g.add(tel);
+      [[-.42, .4], [.42, -.4], [-.42, -.4]].forEach(([x, z]) => { const a = arvore(1, .7); a.position.set(x, .03, z); g.add(a); });
+      g.userData.altura = .45;
+    },
+    subestacao(g) {
+      g.add(caixa(.96, .03, .96, '#9E9E8E'));
+      const partes = [];
+      for (let k = 0; k < 4; k++) {                                          // cerca de tela
+        const [x, z, w, d] = [[0, -.46, .94, .01], [0, .46, .94, .01], [-.46, 0, .01, .94], [.46, 0, .01, .94]][k];
+        partes.push([new THREE.BoxGeometry(w, .16, d), '#90A4AE', Mx(x, .11, z)]);
+      }
+      [[-.2, -.15], [.15, -.15], [-.2, .18], [.15, .18]].forEach(([x, z]) => {  // transformadores
+        partes.push([new THREE.BoxGeometry(.16, .16, .14), '#78909C', Mx(x, .11, z)]);
+        for (let k = -1; k <= 1; k++) partes.push([new THREE.CylinderGeometry(.012, .016, .1, 6), '#ECEFF1', Mx(x + k * .045, .24, z)]);
+        for (let k = 0; k < 4; k++) partes.push([new THREE.BoxGeometry(.005, .12, .16), '#607D8B', Mx(x - .08, .1, z, 0, 0, 0)]);
+      });
+      [[-.36, 0], [.36, 0]].forEach(([x, z]) => {                            // pórticos das linhas
+        partes.push([new THREE.BoxGeometry(.03, .6, .03), '#B0BEC5', Mx(x, .33, z - .3)], [new THREE.BoxGeometry(.03, .6, .03), '#B0BEC5', Mx(x, .33, z + .3)]);
+        partes.push([new THREE.BoxGeometry(.03, .03, .64), '#B0BEC5', Mx(x, .62, z)]);
+      });
+      g.add(malha(juntar(partes), matVC(.6, .4)));
+      plaquinhaEmoji(g, '⚡', '#FFF59D', .3, .14, .465, .1);
+      g.userData.altura = .7;
+    },
+    reciclagem(g) {
+      calcada(g);
+      g.add(caixa(.84, .32, .46, fachada('#E8F5E9', 3, 1, { parede: 'concreto' }), 0, .03, -.2));
+      const tel = duasAguas(.9, .12, .5, '#43A047', .35); tel.position.z = -.45; g.add(tel);
+      [['#1E88E5', -.3], ['#E53935', -.1], ['#43A047', .1], ['#FDD835', .3]].forEach(([cor, x]) => {   // lixeiras da coleta seletiva
+        g.add(caixa(.12, .14, .1, cor, x, .03, .3)); g.add(caixa(.13, .015, .11, tom(cor, -.2), x, .17, .3));
+      });
+      [[-.32, .14], [-.18, .14]].forEach(([x, z]) => g.add(caixa(.12, .1, .1, '#BCAAA4', x, .03, z))); // fardos prensados
+      plaquinhaEmoji(g, '♻️', '#E8F5E9', .26, .2, .035, .12);
+      g.userData.altura = .5;
+    },
+    agroindustria(g) {
+      g.add(caixa(.96, .03, .96, '#C8B88A'));
+      g.add(caixa(.56, .3, .44, fachada('#FFF3E0', 3, 1, { parede: 'tijolo' }), -.14, .03, -.16));
+      const tel = duasAguas(.62, .16, .5, '#8D6E63', .33); tel.position.set(-.14, 0, -.41); g.add(tel);
+      g.add(cilindro(.1, .1, .42, '#ECEFF1', .3, .03, -.18, 16));                // tanque de leite
+      g.add(malha(new THREE.SphereGeometry(.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ECEFF1'), .3, .45, -.18));
+      g.add(caixa(.2, .1, .12, '#8D6E63', .2, .03, .3)); g.add(caixa(.22, .015, .14, '#5D4037', .2, .13, .3)); // carroça de entrega
+      plaquinhaEmoji(g, '🧀', '#FFF3E0', -.14, .2, .065, .11);
+      g.userData.altura = .55;
+    },
+    silo(g) {
+      g.add(caixa(.96, .03, .96, '#C8B88A'));
+      [[-.2, -.2], [.2, -.2]].forEach(([x, z]) => {
+        g.add(cilindro(.15, .15, .6, mat('#CFD8DC', { metalness: .5, roughness: .4 }), x, .03, z, 20));
+        for (let k = 1; k < 5; k++) g.add(cilindro(.152, .152, .008, '#90A4AE', x, .03 + k * .12, z, 20));
+        g.add(malha(new THREE.ConeGeometry(.16, .12, 20), mat('#B0BEC5', { metalness: .5 }), x, .69, z));
+      });
+      g.add(caixa(.6, .22, .3, fachada('#D7CCC8', 3, 1, { parede: 'concreto' }), 0, .03, .25));
+      const tel = duasAguas(.64, .1, .34, '#A1887F', .25); tel.position.set(0, 0, .08); g.add(tel);
+      const esteira = cilindro(.012, .012, .4, '#78909C', 0, 0, 0, 6); esteira.rotation.z = Math.PI / 2; esteira.position.set(0, .56, -.2); g.add(esteira); // esteira entre os silos
+      g.userData.altura = .85;
+    },
+    feiraProdutor(g) {
+      g.add(caixa(.96, .03, .96, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')));
+      const partes = [];
+      [[-.24, -.22, 0, '#43A047'], [.24, -.22, 0, '#FB8C00'], [-.24, .22, Math.PI, '#E53935'], [.24, .22, Math.PI, '#1E88E5']].forEach(([x, z, r, cor], k) => barraca(partes, x, z, r, cor, k));
+      g.add(malha(juntar(partes), matVC(.85)));
+      const placa = new THREE.Group(); placa.add(caixa(.01, .3, .01, '#6D4C41', 0, .03, 0)); placa.position.set(.42, 0, 0); g.add(placa);
+      plaquinhaEmoji(g, '🥕', '#FFF8E1', .42, .36, .01, .1);
+      g.userData.altura = .45;
+    },
+    poloTecnologico(g) {
+      calcada(g);
+      g.add(caixa(.36, 1.05, .36, fachada('#B3E5FC', 3, 6, { parede: 'vidro', vidro: '#4FC3F7' }), -.2, .03, -.18));
+      g.add(caixa(.34, .7, .4, fachada('#E1F5FE', 3, 4, { parede: 'vidro', vidro: '#81D4FA' }), .22, .03, .02));
+      g.add(caixa(.1, .05, .2, '#90A4AE', .0, .45, -.06));                     // passarela entre os prédios
+      g.add(cilindro(.006, .006, .3, '#B0BEC5', -.2, 1.08, -.18, 6));
+      const luz = new THREE.MeshStandardMaterial({ color: '#40C4FF', emissive: '#0091EA', emissiveIntensity: 1 });
+      g.add(malha(new THREE.SphereGeometry(.02, 8, 6), luz, -.2, 1.39, -.18));
+      plaquinhaEmoji(g, '🔬', '#E1F5FE', .22, .3, .225, .11);
+      g.userData.altura = 1.45;
+    },
+    habitacaoPopular(g) {
+      calcada(g);
+      [[-.22, '#F8BBD0'], [.22, '#FFE0B2']].forEach(([x, cor]) => {
+        g.add(caixa(.36, .62, .7, fachada(cor, 2, 4, { parede: 'reboco' }), x, .03, -.04));
+        g.add(caixa(.38, .03, .72, tom(cor, -.35), x, .65, -.04));
+        g.add(caixa(.1, .12, .1, '#CFD8DC', x, .68, -.2));                       // caixa d'água
+      });
+      g.add(caixa(.06, .4, .5, '#B0BEC5', 0, .03, -.04));                        // escada entre os blocos
+      porta(g, .66, '#AD1457', .03, -.22); porta(g, .66, '#E65100', .03, .22);
+      g.userData.altura = .85;
+    },
+    edificio(g) {
+      calcada(g);
+      g.add(caixa(.6, 1.9, .6, fachada('#ECEFF1', 3, 10, { parede: 'concreto', vidro: '#90A4AE' }), 0, .03, -.06));
+      g.add(caixa(.64, .04, .64, '#546E7A', 0, 1.93, -.06));
+      g.add(caixa(.2, .14, .16, '#B0BEC5', .1, 1.97, -.1));                      // casa de máquinas do elevador
+      for (let k = 1; k < 10; k += 2) g.add(caixa(.62, .012, .03, '#B0BEC5', 0, .03 + k * .19, .25)); // sacadas
+      porta(g, .48, '#37474F');
+      g.userData.altura = 2.15;
+    },
+  });
   function plaquinhaEmoji(g, emoji, fundo, x, y, z, tam = .1) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), new THREE.MeshStandardMaterial({ map: texEmoji(emoji, fundo) }));
     p.position.set(x, y, z); g.add(p);

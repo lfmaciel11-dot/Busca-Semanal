@@ -2649,7 +2649,7 @@ const IMPOSTOS = {
   iss: { nome: 'ISS', descricao: 'Imposto sobre serviços — incide sobre comércio, empresas e demais atividades.',
     min: 2, max: 5, padrao: 3, passo: .5 },
 };
-const RESIDENCIAIS = ['casa', 'aluguel', 'condominio'];
+const RESIDENCIAIS = ['casa', 'aluguel', 'condominio', 'edificio', 'habitacaoPopular'];
 
 /* Moradores: nomes e profissões para os cidadãos da cidade */
 const NOMES_F = ['Maria', 'Ana', 'Francisca', 'Juliana', 'Patrícia', 'Aline', 'Camila', 'Fernanda', 'Beatriz', 'Larissa', 'Rosa', 'Cida', 'Luana', 'Tereza', 'Débora', 'Sônia', 'Valentina', 'Helena'];
