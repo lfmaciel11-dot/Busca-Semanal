@@ -3499,9 +3499,29 @@ const Cena = (() => {
       const t = (x - o.x) * o.dx + (z - o.z) * o.dz;
       return t < 0 ? Infinity : Math.abs((x - o.x) * o.dz - (z - o.z) * o.dx);
     }));
+    // Cidades vizinhas (regiao.js), longe da divisa, cada uma com seu jeito: o chão é aplainado debaixo delas
+    const DESENHO_VIZ = {
+      portoNovo: { dist: 25, lat: 8.5, raio: 7.5, nivel: 0, extra: 5.5 },     // metrópole: arranha-céus, estádio e porto
+      serraAlta: { dist: 21, lat: 6.5, raio: 5, nivel: 1.1 },  // serrana: chalés, igreja e araucárias num platô
+      ribeirao: { dist: 21, lat: 6, raio: 5.5, nivel: 0 },     // ribeirinha: casario colorido dos dois lados do rio
+      campoBelo: { dist: 20, lat: 6.5, raio: 6.5, nivel: 0 },  // agrícola: sítios, silos, celeiro e lavouras
+    };
+    const LADO_SAIDA = o => o.dz < 0 ? 'norte' : o.dx > 0 ? 'leste' : o.dz > 0 ? 'sul' : 'oeste';
+    const cidadesViz = typeof VIZINHOS === 'undefined' ? [] : saidas.map(o => {
+      const v = VIZINHOS.find(x => x.lado === LADO_SAIDA(o)), d = v && DESENHO_VIZ[v.id];
+      if (!d) return null;
+      const u = [o.dx, o.dz], q = [o.dz, -o.dx];
+      let lado = 1;
+      if (v.id === 'ribeirao') { // do lado do rio que sai ao sul
+        const xr = posX(CURSO_RIO[ALTURA - 1]) + 3; lado = Math.sign((xr - o.x) * q[0] + 1e-6);
+      } else if (v.id === 'serraAlta') lado = -1; // longe da cachoeira
+      const s = [q[0] * lado, q[1] * lado];
+      return { v, d, o, u, s, cx: o.x + u[0] * d.dist + s[0] * d.lat, cz: o.z + u[1] * d.dist + s[1] * d.lat };
+    }).filter(Boolean);
     const altura = (x, z) => {
       const morro = Math.max(0, 1.1 + Math.sin(x * .11 + 1.3) * Math.cos(z * .09 - .7) * 1.7 + Math.sin(x * .23 + z * .17) * .6);
       let h = -.004 + suave(6, 30, distMapa(x, z)) * morro * (1 + distMapa(x, z) * .03);
+      for (const c of cidadesViz) { const e = c.d.raio + (c.d.extra || 1.2), w = suave(e + 3.5, e, Math.hypot(x - c.cx, z - c.cz)); h = h * (1 - w) + c.d.nivel * w; }
       h = -.004 + (h + .004) * suave(1.2, 5, distRua(x, z));
       h += penhasco(x, z);
       return -.22 + (h + .22) * suave(.5, 1.2, distCanal(x, z));
@@ -3572,15 +3592,7 @@ const Cena = (() => {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
         sp.scale.set(w, h, 1); return sp;
       };
-      const texJanelas = canvasTex(64, 64, ctx => {
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = '#7FA3BF';
-        for (let y = 6; y < 64; y += 16) for (let x = 6; x < 64; x += 16) ctx.fillRect(x, y, 9, 9);
-      });
-      texJanelas.wrapS = texJanelas.wrapT = THREE.RepeatWrapping; texJanelas.repeat.set(2, 3);
-      const CORES_VIZ = ['#ECEFF1', '#CFD8DC', '#FFE0B2', '#D7CCC8', '#F5F5F5'];
-      const geoPredio = new THREE.BoxGeometry(1, 1, 1); geoPredio.translate(0, .5, 0);
-      const matsViz = CORES_VIZ.map(c => new THREE.MeshStandardMaterial({ color: c, map: texJanelas, roughness: .9 }));
-      const matTeto = mat('#78756F'), matPoste = mat('#9E9E9E');
+      const matPoste = mat('#9E9E9E'), matRuaViz = mat('#77787A');
       saidas.forEach(o => {
         const lado = o.dz < 0 ? 'norte' : o.dx > 0 ? 'leste' : o.dz > 0 ? 'sul' : 'oeste', v = VIZINHOS.find(x => x.lado === lado);
         if (!v) return;
@@ -3590,24 +3602,147 @@ const Cena = (() => {
         const poste = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.1, 6), matPoste); poste.position.set(sx, sy + .55, sz); scene.add(poste);
         const pl = placa([['DIVISA MUNICIPAL', 46, .3], [v.nome.toUpperCase(), 84, .66]], '#1B6E3A', 2.2, .75); pl.position.set(sx, sy + 1.45, sz); scene.add(pl);
         ocupado.push([sx, sz, .8]);
-        // a cidade vizinha: um bairro de prédios ao lado da estrada, mais alto no centro
-        const dist = 6.5 + Math.sqrt(v.predios) * 1.15, lat = 2.6 + Math.sqrt(v.predios) * .45;
-        const cx = o.x + o.dx * dist - qx * lat, cz = o.z + o.dz * dist - qz * lat, raio = Math.sqrt(v.predios) * 1.05;
-        CENTROS_VIZINHOS[lado] = [cx, cz];
-        let n = 0;
-        for (let a = -raio; a <= raio && n < v.predios; a += 1.4) for (let b = -raio; b <= raio && n < v.predios; b += 1.4) {
-          const x = cx + a + (rand() - .5) * .3, z = cz + b + (rand() - .5) * .3, d = Math.hypot(a, b);
-          if (d > raio || distRua(x, z) < 1.1 || distCanal(x, z) < 1) continue;
-          const h = .5 + v.alto * (1 - d / raio * .65) * (.6 + rand() * .7), w = .8 + rand() * .35, y = altura(x, z) - .05;
-          const pr = new THREE.Mesh(geoPredio, matsViz[n % matsViz.length]); pr.scale.set(w, h, w * (.8 + rand() * .3)); pr.position.set(x, y, z);
-          pr.castShadow = true; pr.receiveShadow = true; scene.add(pr);
-          const teto = new THREE.Mesh(geoPredio, matTeto); teto.scale.set(w * 1.02, .06, pr.scale.z * 1.02); teto.position.set(x, y + h, z); scene.add(teto);
-          n++;
-        }
-        ocupado.push([cx, cz, raio + 1]);
+        const C = cidadesViz.find(c => c.v === v);
+        if (!C) return;
+        CENTROS_VIZINHOS[lado] = [C.cx, C.cz];
+        montarCidadeVizinha(C);
+        ocupado.push([C.cx, C.cz, C.d.raio + 1.5]);
+        const [cx, cz] = [C.cx, C.cz];
         const nome = placa([[`${v.icone} ${v.nome}`, 78, .42], [`município vizinho · ${v.habitantes} hab.`, 40, .8]], 'rgba(0,105,92,.88)', 3.4, 1);
-        nome.position.set(cx, altura(cx, cz) + v.alto * 1.25 + 1.6, cz); scene.add(nome);
+        nome.position.set(cx, altura(cx, cz) + v.alto * 2 + 2.4, cz); scene.add(nome);
       });
+      function montarCidadeVizinha(C) {
+        const { v, d, u, s } = C;
+        const ponto = (a, b) => [C.cx + u[0] * a + s[0] * b, C.cz + u[1] * a + s[1] * b];
+        const ang = Math.atan2(-u[1], u[0]); // gira os objetos para acompanhar a estrada
+        const livreAqui = (x, z, f = .7) => distRua(x, z) > f + .4 && distCanal(x, z) > f;
+        const por = (obj, a, b, rot = 0, dy = 0) => {
+          const [x, z] = ponto(a, b);
+          obj.position.set(x, altura(x, z) + dy, z); obj.rotation.y = ang + rot; scene.add(obj); return obj;
+        };
+        const grupo = (...partes) => { const g = new THREE.Group(); partes.forEach(p => g.add(p)); g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return g; };
+        const casa = (w, dd, h, parede, telha, cols = 2) => grupo(caixa(w, h, dd, fachada(parede, cols, 1)), duasAguas(w * 1.12, h * .55, dd * 1.1, telha, h));
+        const igreja = (parede, enfeite) => {
+          const g = grupo(caixa(.9, .75, 1.5, fachada(parede, 2, 1)), duasAguas(1, .45, 1.55, enfeite, .75),
+            caixa(.42, 1.7, .42, mat(parede), 0, 0, .7), cilindro(0, .3, .55, enfeite, 0, 1.7, .7, 4), caixa(.03, .3, .03, '#ECEFF1', 0, 2.25, .7), caixa(.16, .03, .03, '#ECEFF1', 0, 2.38, .7));
+          return g;
+        };
+        const rua = (a0, b0, a1, b1, larg = .34, solto = false) => { // trecho reto de rua no chão (só dentro da cidade, salvo a ligação com a estrada)
+          const n = Math.max(1, Math.round(Math.hypot(a1 - a0, b1 - b0) / .5));
+          for (let k = 0; k <= n; k++) {
+            const a = a0 + (a1 - a0) * k / n, b = b0 + (b1 - b0) * k / n, [x, z] = ponto(a, b);
+            if (distCanal(x, z) < .5 || (!solto && Math.hypot(a, b) > R + (d.extra || 1.2) - .3)) continue;
+            const m = caixa(.56, .02, larg, matRuaViz); m.position.set(x, altura(x, z) + .005, z); m.rotation.y = ang + (a1 - a0 === 0 ? Math.PI / 2 : 0); m.receiveShadow = true; scene.add(m);
+          }
+        };
+        const R = d.raio;
+        // ligação com a estrada
+        rua(0, -d.lat + .6, 0, 0, .4, true);
+        if (v.id === 'portoNovo') {
+          const vidros = [['#5E8FB5', '#9FC3DD'], ['#4E7D73', '#8FC1B5'], ['#6C7A89', '#AFC0CF'], ['#3F5F7F', '#7FA9C4']];
+          const mats = [...vidros.map(([c, vd]) => fachada(c, 3, 9, { parede: 'vidro', vidro: vd })), fachada('#E8E2D6', 3, 9), fachada('#C9B79C', 3, 9), fachada('#B5654A', 3, 8, { parede: 'tijolo' })];
+          for (let a = -R; a <= R; a += 2.5) rua(a, -R * .9, a, R * .9);
+          for (let b = -R * .9; b <= R * .9; b += 2.5) rua(-R, b, R, b);
+          let maisAlto = null;
+          for (let a = -R + 1.25; a < R; a += 2.5) for (let b = -R * .9 + 1.25; b < R * .9; b += 2.5) for (const [da, db] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]]) {
+            const aa = a + da * 1.05, bb = b + db * 1.05, [x, z] = ponto(aa, bb), dc = Math.hypot(aa, bb) / R;
+            if (dc > 1 || !livreAqui(x, z) || rand() < .12) continue;
+            const h = .7 + 7.5 * Math.pow(Math.max(0, 1 - dc), 1.6) * (.55 + rand() * .7), w = .72 + rand() * .2, dd = .72 + rand() * .2;
+            const torre = grupo(caixa(w, h, dd, mats[Math.floor(rand() * mats.length)]), caixa(w * .7, .18, dd * .7, '#8A8F94', 0, h));
+            if (h > 4 && rand() < .5) torre.add(caixa(w * .55, h * .18, dd * .55, mats[0], 0, h)); // torre escalonada
+            por(torre, aa, bb, 0, -.03);
+            if (!maisAlto || h > maisAlto.h) maisAlto = { torre, h };
+          }
+          if (maisAlto) { // antena com luz vermelha no prédio mais alto
+            maisAlto.torre.add(cilindro(.02, .03, 1.4, '#B0BEC5', 0, maisAlto.h + .18));
+            maisAlto.torre.add(malha(new THREE.SphereGeometry(.06, 8, 6), new THREE.MeshBasicMaterial({ color: '#FF3D00' }), 0, maisAlto.h + 1.6, 0));
+          }
+          // estádio, porto de contêineres com guindastes e chaminés da zona industrial
+          const [ex, ez] = ponto(-R * .2, R + 2.2);
+          if (livreAqui(ex, ez, 2)) {
+            por(grupo(cilindro(1.9, 2.1, .55, '#ECEFF1', 0, 0, 0, 28), cilindro(1.45, 1.45, .57, '#4CAF50', 0, 0, 0, 28), caixa(1.4, .58, .9, '#66BB6A')), -R * .2, R + 2.2);
+          }
+          const coresCont = ['#E53935', '#1E88E5', '#FB8C00', '#43A047', '#8E24AA', '#FDD835'];
+          for (let k = 0; k < 18; k++) {
+            const a = R + 1.4 + (k % 6) * .62, b = -R * .5 + Math.floor(k / 6) * .34;
+            for (let andar = 0; andar < 1 + (k * 7) % 3; andar++) por(caixa(.58, .24, .26, coresCont[(k + andar) % 6]), a, b, 0, andar * .24);
+          }
+          for (const b of [-R * .5 - .5, -R * .5 + 1.3]) {
+            const gu = grupo(caixa(.08, 1.7, .08, '#F57C00', -.9, 0, 0), caixa(.08, 1.7, .08, '#F57C00', .9, 0, 0), caixa(2.4, .12, .14, '#F57C00', .2, 1.7, 0), caixa(.3, .25, .3, '#455A64', -.4, 1.5, 0));
+            por(gu, R + 2.9, b, Math.PI / 2);
+          }
+          [[R + 1, R * .6], [R + 1.8, R * .4]].forEach(([a, b]) => por(grupo(cilindro(.16, .22, 2.4, '#B0BEC5'), cilindro(.17, .17, .25, '#E53935', 0, 1.9), cilindro(.17, .17, .25, '#E53935', 0, 1.4)), a, b));
+        } else if (v.id === 'serraAlta') {
+          // praça com a igreja no alto, chalés de madeira em volta e araucárias
+          por(caixa(1.8, .02, 1.8, '#BCAAA4'), 0, 0);
+          por(igreja('#F5F0E6', '#5D4037'), 0, -.2, Math.PI);
+          const madeiras = ['#8D6E63', '#A1887F', '#795548', '#BCAAA4', '#FFF3E0'];
+          rua(-R, 1.6, R, 1.6); rua(-R, -1.6, R, -1.6);
+          let n = 0;
+          for (let k = 0; k < 220 && n < 28; k++) {
+            const ang2 = rand() * Math.PI * 2, r = 1.9 + rand() * (R - 1.6), a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
+            if (!livreAqui(x, z) || Math.abs(Math.abs(b) - 1.6) < .5) continue;
+            por(casa(.62, .5, .42 + rand() * .15, madeiras[n % madeiras.length], '#4E342E'), a, b, Math.round(rand()) * Math.PI / 2); n++;
+          }
+          for (let k = 0; k < 26; k++) {
+            const ang2 = rand() * Math.PI * 2, r = R * .6 + rand() * R * .8, a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
+            if (livreAqui(x, z, 1)) por(arvore(4, 1.1 + rand() * .5), a, b);
+          }
+          por(grupo(caixa(.12, 2.4, .12, '#ECEFF1'), caixa(.5, .08, .08, '#ECEFF1', 0, 2.1)), -R * .9, R * .5); // torre de rádio no alto da serra
+        } else if (v.id === 'ribeirao') {
+          // casario colorido dos dois lados do rio, igreja na praça, caixa-d'água, ponte e barcos de pesca
+          const cores = ['#FF7043', '#29B6F6', '#FFCA28', '#AB47BC', '#66BB6A', '#EC407A', '#FFFFFF', '#26A69A'];
+          por(caixa(2, .02, 1.6, '#D7CCC8'), -1.4, 0);
+          por(igreja('#FFFFFF', '#1976D2'), -1.4, .1, Math.PI / 2);
+          for (let a = -R; a <= R; a += 2.2) rua(a, -R, a, R);
+          let n = 0;
+          for (let a = -R + .5; a <= R; a += .72) for (const b of [-R + .6, -R / 2 + .4, .9, 2.1, R / 2 + 1, R - .4]) {
+            const aa = a + (rand() - .5) * .12, bb = b + (rand() - .5) * .2, [x, z] = ponto(aa, bb), resto = (aa + R) % 2.2;
+            if (!livreAqui(x, z, .75) || resto < .4 || resto > 1.8 || (Math.abs(aa + 1.4) < 1.2 && Math.abs(bb) < 1.1) || rand() < .15) continue;
+            por(casa(.5, .5, .36 + rand() * .14, cores[n++ % cores.length], ['#C8643C', '#B4502F', '#9A5B3C'][n % 3]), aa, bb, (resto < 1.1 ? 0 : Math.PI) + Math.PI / 2);
+          }
+          for (let k = 0; k < 14; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, .6) && distCanal(x, z) < 1.6) por(arvore(3, .9), a, b); } // coqueiros na beira do rio
+          por(grupo(...[[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].map(([x, z]) => caixa(.05, 1.3, .05, '#90A4AE', x, 0, z)), cilindro(.42, .42, .55, '#E0E0E0', 0, 1.3, 0, 18), cilindro(0, .44, .18, '#B0BEC5', 0, 1.85, 0, 18)), R * .7, -R * .6);
+          // rio que sai da cidade para o sul: ponte e barcos
+          const z0 = MZ, x0 = posX(CURSO_RIO[ALTURA - 1]), meandro = t => 3 + 3 * Math.sin(t * .06 + .5);
+          const xRio = z => x0 + suave(0, 10, z - z0) * meandro(z - z0);
+          const xp = xRio(C.cz);
+          const ponte = grupo(caixa(2.6, .1, .55, '#9E9E9E'), caixa(2.6, .12, .04, '#ECEFF1', 0, .1, .26), caixa(2.6, .12, .04, '#ECEFF1', 0, .1, -.26));
+          ponte.position.set(xp, .02, C.cz); scene.add(ponte);
+          [-3.2, -1.6, 1.8, 3.4].forEach((dz, k) => {
+            const z = C.cz + dz, x = xRio(z) + (k % 2 ? .35 : -.35);
+            const barco = grupo(caixa(.55, .12, .2, ['#E53935', '#1E88E5', '#FFFFFF', '#FFB300'][k], 0, 0, 0), caixa(.18, .14, .14, '#ECEFF1', -.1, .12, 0));
+            barco.position.set(x, -.12, z); barco.rotation.y = Math.PI / 2 + (rand() - .5) * .5; scene.add(barco);
+          });
+        } else if (v.id === 'campoBelo') {
+          // vilarejo pequeno com igreja, e em volta lavouras, silos, celeiro e casas de sítio
+          por(caixa(1.4, .02, 1.4, '#D7CCC8'), 0, 0);
+          por(igreja('#FFF8E1', '#8D6E63'), 0, .1, Math.PI);
+          rua(-R, -1.2, R, -1.2);
+          [[-1.4, 1.4], [-.6, 1.5], [.6, 1.4], [1.4, 1.5], [-1.4, -2.2], [.2, -2.3], [1.4, -2.2]].forEach(([a, b], k) => por(casa(.55, .48, .4, ['#FFF3E0', '#E8F5E9', '#FFFDE7', '#F1E3C8'][k % 4], '#B4502F'), a, b));
+          // silos e armazém de grãos
+          for (let k = 0; k < 4; k++) por(grupo(cilindro(.34, .34, 1.5, '#CFD8DC'), cilindro(0, .36, .35, '#B0BEC5', 0, 1.5)), R * .6 + (k % 2) * .8, -R * .6 + Math.floor(k / 2) * .8);
+          por(grupo(caixa(.3, 2.3, .3, '#B0BEC5'), caixa(.5, .3, .5, '#90A4AE', 0, 2.3)), R * .6 + 1.7, -R * .6 + .4);
+          // celeiro vermelho e casa da fazenda
+          por(grupo(caixa(1.1, .7, 1.5, fachada('#B23A2E', 2, 1)), duasAguas(1.2, .55, 1.55, '#6D4C41', .7), caixa(.5, .45, .02, '#FFFFFF', 0, .05, .76)), -R * .6, R * .55);
+          // gado no pasto, cercado
+          for (let k = 0; k < 7; k++) {
+            const a = -R * .6 + (rand() - .5) * 2.6, b = R * .55 - 1.8 - rand() * 1.4, [x, z] = ponto(a, b);
+            if (livreAqui(x, z, .5)) por(grupo(caixa(.24, .13, .11, k % 3 ? '#FAFAFA' : '#6D4C41', 0, .07), caixa(.08, .09, .08, '#4E342E', .15, .14), ...[[-.08, -.04], [-.08, .04], [.08, -.04], [.08, .04]].map(([px, pz]) => caixa(.025, .07, .025, '#3E2723', px, 0, pz))), a, b, rand() * 6.3);
+          }
+          for (let k = -6; k <= 6; k++) [[-R * .6 + k * .25, R * .55 - 3.4], [-R * .6 + k * .25, R * .55 - .9]].forEach(([a, b]) => { const [x, z] = ponto(a, b); if (livreAqui(x, z, .3)) por(grupo(caixa(.03, .16, .03, '#8D6E63'), caixa(.26, .02, .02, '#A1887F', 0, .12)), a, b); });
+          por(casa(.8, .6, .45, '#FFFFFF', '#B4502F'), -R * .6 + 1.6, R * .55);
+          // lavouras em faixas
+          [[R * .55, R * .55, 2.6, 2], [-R * .55, -R * .55, 2.4, 2.2], [0, R * .9 + .4, 3, 1.4], [R * .9, 0, 1.6, 2.4]].forEach(([a, b, w, h], k) => {
+            const [x, z] = ponto(a, b);
+            if (!livreAqui(x, z, 1)) return;
+            const g = new THREE.PlaneGeometry(w, h), uvs = g.attributes.uv;
+            for (let n = 0; n < uvs.count; n++) uvs.setXY(n, uvs.getX(n) * w / 2, uvs.getY(n) * h / 2);
+            const m = new THREE.Mesh(g, matCultivo[k % matCultivo.length]); m.rotation.set(-Math.PI / 2, 0, ang); m.position.set(x, altura(x, z) + .004, z); m.receiveShadow = true; scene.add(m);
+          });
+          for (let k = 0; k < 10; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, 1) && Math.hypot(a, b) > 2.5) por(arvore(0, 1 + rand() * .4), a, b); }
+        }
+      }
       // linha tracejada da divisa em volta do município
       const marcas = [];
       for (let x = -MX + .25; x < MX; x += 1) marcas.push([x, -MZ - .12, 0], [x, MZ + .12, 0]);
@@ -5789,8 +5924,8 @@ const Cena = (() => {
     controls.addEventListener('change', () => {
       if (passeioRua) return; // no passeio o alvo é quem está sendo seguido (carros saem um pouco do mapa)
       // dá para ir um pouco além da divisa, até as cidades vizinhas
-      controls.target.x = Math.max(-LARGURA / 2 - 13, Math.min(LARGURA / 2 + 13, controls.target.x));
-      controls.target.z = Math.max(-ALTURA / 2 - 13, Math.min(ALTURA / 2 + 13, controls.target.z));
+      controls.target.x = Math.max(-LARGURA / 2 - 30, Math.min(LARGURA / 2 + 30, controls.target.x));
+      controls.target.z = Math.max(-ALTURA / 2 - 30, Math.min(ALTURA / 2 + 30, controls.target.z));
       controls.target.y = 0;
     });
     controls.addEventListener('start', () => { arrastando = true; });
