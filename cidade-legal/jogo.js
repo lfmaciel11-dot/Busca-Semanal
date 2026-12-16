@@ -481,6 +481,7 @@ function calcular() {
   const gestao = typeof ajusteFelicidadeGestao === 'function' ? ajusteFelicidadeGestao : () => 0; // lixo, planos, patrimônio (gestao.js)
   if (typeof calcularTransito === 'function') TRANSITO = calcularTransito(); // ruas congestionadas no rush (transito.js)
   const penalTransito = typeof TRANSITO !== 'undefined' && TRANSITO ? TRANSITO.penal : 0;
+  const conflitos = typeof conflitosDeUso === 'function' ? conflitosDeUso() : [], penalUsos = conflitos.length ? penalConflitos(conflitos.length) : 0; // usos incômodos perto de casas (zoneamento.js)
   const avaliar = felSuposta => {
     const ocup = ocupacao(felSuposta), cobertura = coberturaServicos(ocup, prep);
     const faltas = [], descoberto = {};
@@ -497,7 +498,7 @@ function calcular() {
     const emprego = empregos(popCap * ocup);
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
     penal -= gestao(popCap * ocup);
-    penal += penalTransito;
+    penal += penalTransito + penalUsos;
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -524,7 +525,7 @@ function calcular() {
   const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
   s.turismo = { turistas: turismo.turistas };
   const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso,
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso, conflitos,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
@@ -919,6 +920,8 @@ function construirEm(i, custoFinal) {
   verificarMissoes();
   render();
   flutuar(i, `−${custo} 💰`, 'neg');
+  const aviso = typeof avisoZoneamento === 'function' && avisoZoneamento(i, tipo); // fora da zona, antes do Plano Diretor
+  if (aviso) toast(`🗺️ ${aviso}`);
 }
 
 function abrirPredio(i) {
@@ -1906,7 +1909,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-fechar-celular').onclick = () => abrirCelular(false);
   if (Mapa.visao) {
     const VISOES = [['', 'Nenhuma', '🏙️'], ['agua', 'Água', '💧'], ['esgoto', 'Esgoto', '🚽'], ['energia', 'Energia', '⚡'], ['educacao', 'Educação', '🏫'],
-      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿'], ['transito', 'Trânsito', '🚗']];
+      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿'], ['transito', 'Trânsito', '🚗'], ['zonas', 'Zoneamento', '🗺️']];
     let visaoAtual = '';
     // liga uma visão (também chamada pelo painel de Necessidades); a legenda vem da mesma conta que a felicidade usa
     window.escolherVisao = k => {
@@ -1920,6 +1923,12 @@ document.addEventListener('DOMContentLoaded', () => {
           Lotes vizinhos da água são Área de Preservação Permanente (Código Florestal, art. 4º): só rua, ponte, porto, saneamento, parque, árvore e mata ciliar.
           <div class="cores"><span><i style="background:#26A69A"></i>APP livre</span><span><i style="background:#2E7D32"></i>vegetação ou obra permitida</span><span><i style="background:#E74C3C"></i>prédio na margem (alaga)</span></div>
           ${leg.pessoas ? `<small>${leg.pessoas} prédio(s) ocupando a margem.</small>` : '<small>A margem está respeitada. 👏</small>'}`;
+      } else if (visaoAtual === 'zonas') {
+        const plano = typeof planoAprovado === 'function' && planoAprovado('diretor');
+        $('legenda-visao').innerHTML = `<b>🗺️ Zoneamento</b>
+          ${plano ? 'O Plano Diretor aprovado tornou o zoneamento lei: cada uso só pode ser construído na sua zona.' : 'Zonas propostas. Enquanto o Plano Diretor não for aprovado, dá para construir fora delas, mas os vizinhos reclamam.'}
+          <div class="cores">${Object.values(ZONAS).map(z => `<span title="${z.usos}"><i style="background:${z.cor}"></i>${z.sigla}</span>`).join('')}<span><i style="background:#E74C3C"></i>fora da zona ou incomodando</span></div>
+          ${leg.pessoas ? `<small>${leg.pessoas} lote(s) com problema de uso do solo. Estatuto da Cidade, art. 2º, VI, "b".</small>` : '<small>Cada uso está no seu lugar. 👏</small>'}`;
       } else if (visaoAtual === 'transito') {
         $('legenda-visao').innerHTML = `<b>🚗 Trânsito no rush</b>
           Viagens de quem mora e trabalha em cada prédio, pelas ruas locais até a avenida, comparadas com a capacidade de cada trecho. Clique numa rua para duplicá-la.

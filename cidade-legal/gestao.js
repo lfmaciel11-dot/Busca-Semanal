@@ -31,6 +31,7 @@ function motivoBloqueio(i, tipo, fresco) {
     return '🚧 Sem acesso por rua: este terreno fica longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte). Construa uma 🛣️ rua local (e uma ponte, se precisar) até ele. Lei 6.766/1979, art. 2º, §5º.';
   if (emAPP(i) && !PERMITIDOS_APP.includes(tipo))
     return '🌿 Margem do rio é Área de Preservação Permanente: aqui só rua, ponte, porto, saneamento, parque, árvore ou 🌿 mata ciliar (Código Florestal, art. 4º e art. 8º).';
+  if (typeof motivoZoneamento === 'function') return motivoZoneamento(i, tipo); // zoneamento e saneamento (zoneamento.js)
   return '';
 }
 const podeConstruirEm = (i, tipo) => !s.mapa[i] && !motivoBloqueio(i, tipo, true);
@@ -118,7 +119,7 @@ function tombar(i) {
 const PORTE_PLANO = 250;
 const PLANOS = {
   diretor: { nome: 'Plano Diretor', icone: '🗺️', custo: 120,
-    lei: 'O Plano Diretor, aprovado por lei da Câmara, é obrigatório para cidades com mais de 20 mil habitantes e é o instrumento básico da política urbana (CF, art. 182, §1º; Estatuto da Cidade, arts. 40 e 41). Deve ser feito com audiências públicas (art. 40, §4º, I) e revisto a cada 10 anos (art. 40, §3º).',
+    lei: 'O Plano Diretor, aprovado por lei da Câmara, é obrigatório para cidades com mais de 20 mil habitantes e é o instrumento básico da política urbana (CF, art. 182, §1º; Estatuto da Cidade, arts. 40 e 41). Deve ser feito com audiências públicas (art. 40, §4º, I) e revisto a cada 10 anos (art. 40, §3º). Com ele, o zoneamento vira lei: indústria, curral, aterro e moradia passam a ter zona certa (veja a visão 🗺️ Zoneamento).',
     obrigatorio: c => c.pop >= PORTE_PLANO || (s.turismo && s.turismo.turistas >= 40) || lotesEmAPP().length >= 4,
     motivo: c => c.pop >= PORTE_PLANO ? 'a cidade passou do porte de 20 mil habitantes' : (s.turismo && s.turismo.turistas >= 40) ? 'a cidade é turística (art. 41, IV)' : 'há ocupação em área de risco (art. 41, VI)' },
   mobilidade: { nome: 'Plano de Mobilidade Urbana', icone: '🚲', custo: 80,

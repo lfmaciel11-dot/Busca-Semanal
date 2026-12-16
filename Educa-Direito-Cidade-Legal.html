@@ -7515,6 +7515,19 @@ const BAIRROS = [
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
+/* Zoneamento (Lei de Uso e Ocupação do Solo, parte do Plano Diretor): cada bairro fica numa zona */
+const ZONAS = {
+  central: { nome: 'Zona Central (ZC)', sigla: 'ZC', cor: '#8E44AD', usos: 'comércio, serviços, governo, moradia e pequenas fábricas' },
+  residencial: { nome: 'Zona Residencial (ZR)', sigla: 'ZR', cor: '#F4C430', usos: 'moradia, comércio e serviços de bairro' },
+  mista: { nome: 'Zona Mista (ZM)', sigla: 'ZM', cor: '#E67E22', usos: 'moradia, comércio, serviços, porto, pequenas fábricas e hortas' },
+  industrial: { nome: 'Zona Industrial (ZI)', sigla: 'ZI', cor: '#7F8C8D', usos: 'indústrias, galpões, porto, aterro e serviços; sem moradia' },
+  rural: { nome: 'Macrozona Rural', sigla: 'MR', cor: '#2E9E4F', usos: 'lavoura, criação, cooperativas, sítios e aterro; sem loteamento urbano' },
+  zeis: { nome: 'Zona Especial de Interesse Social (ZEIS)', sigla: 'ZEIS', cor: '#E84393', usos: 'moradia popular, regularização fundiária, comércio e serviços de bairro' },
+};
+const ZONA_DO_BAIRRO = { centro: 'central', oeste: 'residencial', norte: 'residencial', sul: 'residencial', rio: 'mista',
+  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis' };
+const zonaDe = i => ZONA_DO_BAIRRO[bairroDe(i).id] || bairroDe(i).zona || 'residencial';
+
 function bairroDe(i) {
   const r = Math.floor(i / LARGURA), c = i % LARGURA;
   return BAIRROS.find(b => r >= b.r0 && r <= b.r1 && c >= b.c0 && c <= b.c1) || BAIRROS[0];
@@ -11440,6 +11453,12 @@ const Cena = (() => {
   function corGrama(x, z) {
     const v = .92 + .08 * Math.sin(x * .42 + 1.3) * Math.cos(z * .37 - .4) + .05 * Math.sin(x * 1.6 + z * 1.2) * Math.sin(z * 1.9 - x * .8);
     const seco = Math.max(0, 1 - v) * 1.6;
+    // Macrozona Rural (Chácaras e Serra): pasto mais claro e dourado, com faixas de roça, marcando o fim da área urbana
+    const c = Math.floor(x + LARGURA / 2), r = Math.floor(z + ALTURA / 2);
+    if (typeof zonaDe === 'function' && c >= 0 && r >= 0 && c < LARGURA && r < ALTURA && zonaDe(r * LARGURA + c) === 'rural') {
+      const roca = .5 + .5 * Math.sin(z * 9 + Math.sin(x * .7) * 2), f = .06 * roca;
+      return [v * (1.1 + seco * .5 + f), v * (1.02 + f * .4), v * (.78 - seco * .4)];
+    }
     return [v * (1 + seco * .5), v, v * (1 - seco * .6)];
   }
   /* ── Margens do rio: praia de areia e seixos, espuma na beira, pedras e juncos ── */
@@ -13276,6 +13295,7 @@ const Cena = (() => {
     if (!visaoAtiva) return { raio: 0, semAtendimento: 0, pessoas: 0 };
     if (visaoAtiva === 'app') return desenharVisaoAPP();
     if (visaoAtiva === 'transito') return desenharVisaoTransito();
+    if (visaoAtiva === 'zonas') return desenharVisaoZonas();
     // a mesma conta que a felicidade usa (jogo.js): alcance de cada prédio e vagas que ainda sobram nele
     const cob = calcular().cobertura[visaoAtiva];
     const falta = {}; cob.lotes.forEach(l => { falta[l.i] = l; });
@@ -13302,6 +13322,22 @@ const Cena = (() => {
     });
     malhaVisao.renderOrder = 3; scene.add(malhaVisao);
     return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas), pintados: lotes.length };
+  }
+
+  // Zoneamento (zoneamento.js): a cor de cada zona; vermelho onde um uso está fora da zona ou incomoda as casas
+  function desenharVisaoZonas() {
+    const lotes = typeof lotesDaVisaoZonas === 'function' ? lotesDaVisaoZonas() : [];
+    const geo = new THREE.PlaneGeometry(.94, .94); geo.rotateX(-Math.PI / 2);
+    malhaVisao = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false, toneMapped: false }), Math.max(1, lotes.length));
+    malhaVisao.count = lotes.length;
+    const m = new THREE.Object3D(), c = new THREE.Color();
+    let problemas = 0;
+    lotes.forEach((x, n) => {
+      if (x.problema) problemas++;
+      m.position.set(posX(x.i % LARGURA), .05, posZ(Math.floor(x.i / LARGURA))); m.updateMatrix(); malhaVisao.setMatrixAt(n, m.matrix); malhaVisao.setColorAt(n, c.set(x.cor));
+    });
+    malhaVisao.renderOrder = 3; scene.add(malhaVisao);
+    return { raio: 0, semAtendimento: problemas, pessoas: problemas, pintados: lotes.length };
   }
 
   // Margens do rio (APP, Código Florestal art. 4º): livre, com vegetação/obra permitida, ou ocupada por prédio
@@ -14496,6 +14532,7 @@ function calcular() {
   const gestao = typeof ajusteFelicidadeGestao === 'function' ? ajusteFelicidadeGestao : () => 0; // lixo, planos, patrimônio (gestao.js)
   if (typeof calcularTransito === 'function') TRANSITO = calcularTransito(); // ruas congestionadas no rush (transito.js)
   const penalTransito = typeof TRANSITO !== 'undefined' && TRANSITO ? TRANSITO.penal : 0;
+  const conflitos = typeof conflitosDeUso === 'function' ? conflitosDeUso() : [], penalUsos = conflitos.length ? penalConflitos(conflitos.length) : 0; // usos incômodos perto de casas (zoneamento.js)
   const avaliar = felSuposta => {
     const ocup = ocupacao(felSuposta), cobertura = coberturaServicos(ocup, prep);
     const faltas = [], descoberto = {};
@@ -14512,7 +14549,7 @@ function calcular() {
     const emprego = empregos(popCap * ocup);
     if (popCap * ocup >= 40 && emprego.taxa > .1) penal += Math.min(5, (emprego.taxa - .1) * 20);
     penal -= gestao(popCap * ocup);
-    penal += penalTransito;
+    penal += penalTransito + penalUsos;
     const fel = Math.round(Math.max(0, Math.min(100, 45 + felBonus + s.reputacao - penal)));
     return { ocup, cobertura, faltas, descoberto, emprego, fel };
   };
@@ -14539,7 +14576,7 @@ function calcular() {
   const turismo = typeof calcularTurismo === 'function' ? calcularTurismo(fel, pop) : { turistas: 0, receita: 0 };
   s.turismo = { turistas: turismo.turistas };
   const receita = Math.round(renda) + repasses.fpm + repasses.sus + repasses.fundeb + turismo.receita;
-  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso,
+  return { renda: Math.round(renda), manut: Math.round(manut), pop, fel, faltas, descoberto, repasses, parcela, receita, turismo, cobertura, emprego, ocup, semAcesso, conflitos,
     saldo: receita - Math.round(manut) - parcela, demanda: s.demandaComercio };
 }
 
@@ -14934,6 +14971,8 @@ function construirEm(i, custoFinal) {
   verificarMissoes();
   render();
   flutuar(i, `−${custo} 💰`, 'neg');
+  const aviso = typeof avisoZoneamento === 'function' && avisoZoneamento(i, tipo); // fora da zona, antes do Plano Diretor
+  if (aviso) toast(`🗺️ ${aviso}`);
 }
 
 function abrirPredio(i) {
@@ -15921,7 +15960,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-fechar-celular').onclick = () => abrirCelular(false);
   if (Mapa.visao) {
     const VISOES = [['', 'Nenhuma', '🏙️'], ['agua', 'Água', '💧'], ['esgoto', 'Esgoto', '🚽'], ['energia', 'Energia', '⚡'], ['educacao', 'Educação', '🏫'],
-      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿'], ['transito', 'Trânsito', '🚗']];
+      ['saude', 'Saúde', '🏥'], ['seguranca', 'Segurança', '🚓'], ['lazer', 'Lazer', '🌳'], ['justica', 'Justiça', '⚖️'], ['app', 'Margens (APP)', '🌿'], ['transito', 'Trânsito', '🚗'], ['zonas', 'Zoneamento', '🗺️']];
     let visaoAtual = '';
     // liga uma visão (também chamada pelo painel de Necessidades); a legenda vem da mesma conta que a felicidade usa
     window.escolherVisao = k => {
@@ -15935,6 +15974,12 @@ document.addEventListener('DOMContentLoaded', () => {
           Lotes vizinhos da água são Área de Preservação Permanente (Código Florestal, art. 4º): só rua, ponte, porto, saneamento, parque, árvore e mata ciliar.
           <div class="cores"><span><i style="background:#26A69A"></i>APP livre</span><span><i style="background:#2E7D32"></i>vegetação ou obra permitida</span><span><i style="background:#E74C3C"></i>prédio na margem (alaga)</span></div>
           ${leg.pessoas ? `<small>${leg.pessoas} prédio(s) ocupando a margem.</small>` : '<small>A margem está respeitada. 👏</small>'}`;
+      } else if (visaoAtual === 'zonas') {
+        const plano = typeof planoAprovado === 'function' && planoAprovado('diretor');
+        $('legenda-visao').innerHTML = `<b>🗺️ Zoneamento</b>
+          ${plano ? 'O Plano Diretor aprovado tornou o zoneamento lei: cada uso só pode ser construído na sua zona.' : 'Zonas propostas. Enquanto o Plano Diretor não for aprovado, dá para construir fora delas, mas os vizinhos reclamam.'}
+          <div class="cores">${Object.values(ZONAS).map(z => `<span title="${z.usos}"><i style="background:${z.cor}"></i>${z.sigla}</span>`).join('')}<span><i style="background:#E74C3C"></i>fora da zona ou incomodando</span></div>
+          ${leg.pessoas ? `<small>${leg.pessoas} lote(s) com problema de uso do solo. Estatuto da Cidade, art. 2º, VI, "b".</small>` : '<small>Cada uso está no seu lugar. 👏</small>'}`;
       } else if (visaoAtual === 'transito') {
         $('legenda-visao').innerHTML = `<b>🚗 Trânsito no rush</b>
           Viagens de quem mora e trabalha em cada prédio, pelas ruas locais até a avenida, comparadas com a capacidade de cada trecho. Clique numa rua para duplicá-la.
@@ -16869,6 +16914,7 @@ function falasDosMoradores() {
     por(s.mapa.map((t, i) => (t && precisaMaoDeObra(t.tipo) ? i : -1)).filter(i => i >= 0), 1,
       { tipo: 'maoDeObra', emoji: '📋', texto: 'Tenho vaga aberta e não encontro quem trabalhe aqui!', lei: 'A cidade cumpre sua função social quando une moradia e trabalho (CF, art. 182; Estatuto da Cidade, art. 2º, I). Mais moradias trazem trabalhadores.', solucao: 'casa' });
   if (typeof falasGestao === 'function') falasGestao(c, por, casas); // lixão e casas que alagam na margem do rio
+  if (typeof falasZoneamento === 'function') falasZoneamento(por); // vizinho incômodo: fábrica, curral, aterro, esgoto
   // 2) ônibus
   if ((s.pop || 0) >= 60 && !conta(s, 'pontoOnibus') && !conta(s, 'terminal'))
     por(casas, 1, { tipo: 'onibus', emoji: '🚌', texto: 'Não passa ônibus aqui, gasto tudo com transporte!', lei: 'O transporte é direito social (CF, art. 6º, incluído pela EC 90/2015), e o transporte coletivo local é serviço público essencial do município (CF, art. 30, V).', solucao: 'pontoOnibus' });
@@ -16900,6 +16946,7 @@ function abrirFala(f) {
     return { p: PREDIOS[l.tipo], dist: fonte.dist[f.tile], cap, atende: Math.round(cap - fonte.sobra) };
   })();
   const botao = f.acao === 'orcamento' ? '<button class="btn primario" id="m-fala-acao">📊 Abrir o Orçamento</button>'
+    : f.acao === 'gestao' ? '<button class="btn primario" id="m-fala-acao">🗺️ Ver o Plano Diretor (Gestão)</button>'
     : p ? (bloqueado ? `<p class="nota">🔒 ${p.icone} ${p.nome} libera no título <b>${NIVEIS[p.nivel].titulo}</b>.</p>`
       : `<button class="btn primario" id="m-fala-acao">${semLicenca ? '📝 Tirar a licença de' : '🏗️ Construir'} ${p.icone} ${p.nome}</button>`) : '';
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">${f.emoji}</span>
@@ -16915,6 +16962,7 @@ function abrirFala(f) {
     if (a) a.onclick = () => {
       fecharModal();
       if (f.acao === 'orcamento') return abrirOrcamento();
+      if (f.acao === 'gestao') return abrirGestao();
       if (semLicenca) return abrirAula(f.solucao, true);
       s.selecionado = f.solucao; render();
       toast(`🏗️ Escolha um terreno vazio para ${p.icone} ${p.nome}.`);
@@ -17178,6 +17226,7 @@ function motivoBloqueio(i, tipo, fresco) {
     return '🚧 Sem acesso por rua: este terreno fica longe de qualquer rua ligada à cidade (ou do outro lado do rio, sem ponte). Construa uma 🛣️ rua local (e uma ponte, se precisar) até ele. Lei 6.766/1979, art. 2º, §5º.';
   if (emAPP(i) && !PERMITIDOS_APP.includes(tipo))
     return '🌿 Margem do rio é Área de Preservação Permanente: aqui só rua, ponte, porto, saneamento, parque, árvore ou 🌿 mata ciliar (Código Florestal, art. 4º e art. 8º).';
+  if (typeof motivoZoneamento === 'function') return motivoZoneamento(i, tipo); // zoneamento e saneamento (zoneamento.js)
   return '';
 }
 const podeConstruirEm = (i, tipo) => !s.mapa[i] && !motivoBloqueio(i, tipo, true);
@@ -17265,7 +17314,7 @@ function tombar(i) {
 const PORTE_PLANO = 250;
 const PLANOS = {
   diretor: { nome: 'Plano Diretor', icone: '🗺️', custo: 120,
-    lei: 'O Plano Diretor, aprovado por lei da Câmara, é obrigatório para cidades com mais de 20 mil habitantes e é o instrumento básico da política urbana (CF, art. 182, §1º; Estatuto da Cidade, arts. 40 e 41). Deve ser feito com audiências públicas (art. 40, §4º, I) e revisto a cada 10 anos (art. 40, §3º).',
+    lei: 'O Plano Diretor, aprovado por lei da Câmara, é obrigatório para cidades com mais de 20 mil habitantes e é o instrumento básico da política urbana (CF, art. 182, §1º; Estatuto da Cidade, arts. 40 e 41). Deve ser feito com audiências públicas (art. 40, §4º, I) e revisto a cada 10 anos (art. 40, §3º). Com ele, o zoneamento vira lei: indústria, curral, aterro e moradia passam a ter zona certa (veja a visão 🗺️ Zoneamento).',
     obrigatorio: c => c.pop >= PORTE_PLANO || (s.turismo && s.turismo.turistas >= 40) || lotesEmAPP().length >= 4,
     motivo: c => c.pop >= PORTE_PLANO ? 'a cidade passou do porte de 20 mil habitantes' : (s.turismo && s.turismo.turistas >= 40) ? 'a cidade é turística (art. 41, IV)' : 'há ocupação em área de risco (art. 41, VI)' },
   mobilidade: { nome: 'Plano de Mobilidade Urbana', icone: '🚲', custo: 80,
@@ -17852,6 +17901,131 @@ function abrirGestao(aba) {
     });
     cx.querySelectorAll('[data-ocioso]').forEach(b => b.onclick = () => abrirOcioso(+b.dataset.ocioso, s.pendentes.find(x => x.gest === 'ocioso' && x.tile === +b.dataset.ocioso)));
   });
+}
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   CIDADE LEGAL — Zoneamento, saneamento e zona rural
+   • Saneamento sempre tem distância mínima: aterro longe das casas e da água; estação de esgoto
+     longe das casas; captação de água longe do esgoto e do lixo.
+   • Usos incômodos (fábrica, galpão, porto, curral) perto de casas geram reclamação e tiram felicidade
+     (Estatuto da Cidade, art. 2º, VI, "b": evitar a proximidade de usos incompatíveis).
+   • Com o Plano Diretor aprovado, o zoneamento vira lei: cada uso só pode ser construído nas zonas
+     permitidas. O que já existia continua (uso desconforme tolerado), mas não pode ser feito de novo.
+   • Na Macrozona Rural não há loteamento urbano (Lei 6.766/1979, art. 3º).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Zonas onde cada uso pode ser construído depois do Plano Diretor (os outros usos valem em qualquer zona)
+const USO_PERMITIDO = {
+  industria: ['industrial'], galpao: ['industrial'], porto: ['industrial', 'mista'],
+  fabrica: ['central', 'mista', 'industrial'],
+  lavoura: ['rural', 'mista'], pecuaria: ['rural'], cooperativa: ['rural', 'industrial'],
+  aterro: ['rural', 'industrial'], aeroporto: ['rural', 'industrial'],
+  casa: ['central', 'residencial', 'mista', 'rural', 'zeis'], reurb: ['central', 'residencial', 'mista', 'zeis'],
+  aluguel: ['central', 'residencial', 'mista', 'zeis'], condominio: ['central', 'residencial', 'mista', 'zeis'],
+};
+const LOTEAMENTO_URBANO = ['aluguel', 'condominio', 'reurb']; // na zona rural, nem antes do Plano Diretor
+// Usos que incomodam as moradias por perto (raio em lotes, contando a diagonal)
+const INCOMODO = { industria: 2, galpao: 2, aterro: 2, porto: 1, pecuaria: 1, fabrica: 1, esgoto: 1 };
+const MORADIAS = () => RESIDENCIAIS.concat(['reurb']);
+const ehMoradiaTipo = tipo => MORADIAS().includes(tipo);
+const tipoEm = j => s.mapa[j] && s.mapa[j].tipo;
+const temPerto = (i, raio, teste) => vizinhos(i, raio).some(j => teste(tipoEm(j), j));
+const ehAguaOuLagoa = j => ['agua', 'lagoa'].includes(tipoEm(j));
+const LEI_USOS = 'O Plano Diretor deve evitar a proximidade de usos incompatíveis ou inconvenientes (Estatuto da Cidade, Lei 10.257/2001, art. 2º, VI, "b"), e cabe ao município ordenar o uso do solo (CF, art. 30, VIII).';
+const zonasPorExtenso = lista => lista.map(z => ZONAS[z].sigla).join(', ');
+
+// Saneamento: regras que valem sempre (a obra seria um risco à saúde, com ou sem Plano Diretor)
+function motivoSaneamento(i, tipo) {
+  if (tipo === 'aterro') {
+    if (temPerto(i, 2, t => ehMoradiaTipo(t))) return '🗑️ Aterro sanitário precisa ficar a pelo menos 3 lotes das moradias, por causa do cheiro, dos bichos e do chorume (Lei 12.305/2010, art. 3º, VIII; norma ABNT NBR 13896).';
+    if (temPerto(i, 2, (t, j) => ehAguaOuLagoa(j))) return '🗑️ Aterro sanitário precisa ficar a pelo menos 3 lotes do rio ou da lagoa: o chorume contaminaria a água (Lei 12.305/2010, art. 3º, VIII; norma ABNT NBR 13896).';
+    if (temPerto(i, 2, t => t === 'estacaoAgua')) return '💧 Perto demais da estação de água: lixo e captação de água potável não podem ser vizinhos (Lei 11.445/2007, art. 3º, I, "a").';
+  }
+  if (tipo === 'esgoto' && temPerto(i, 1, t => ehMoradiaTipo(t)))
+    return '🚽 A estação de tratamento de esgoto precisa de pelo menos 1 lote livre entre ela e as moradias, por causa do cheiro. ' + LEI_USOS;
+  if (tipo === 'estacaoAgua' && temPerto(i, 2, t => ['esgoto', 'aterro'].includes(t)))
+    return '💧 A captação de água não pode ficar a menos de 3 lotes do esgoto ou do aterro: a água tem de chegar potável (Lei 11.445/2007, art. 3º, I, "a"; Portaria GM/MS 888/2021).';
+  if (ehMoradiaTipo(tipo)) {
+    if (temPerto(i, 2, t => t === 'aterro')) return '🗑️ Perto demais do aterro sanitário: moradia precisa ficar a pelo menos 3 lotes dele (Lei 12.305/2010; norma ABNT NBR 13896).';
+    if (temPerto(i, 1, t => t === 'esgoto')) return '🚽 Colado na estação de esgoto: deixe pelo menos 1 lote livre entre ela e as moradias. ' + LEI_USOS;
+  }
+  return '';
+}
+
+// Chamado por motivoBloqueio (gestao.js) depois do acesso e da APP
+function motivoZoneamento(i, tipo) {
+  const san = motivoSaneamento(i, tipo);
+  if (san) return san;
+  const z = zonaDe(i);
+  if (z === 'rural' && LOTEAMENTO_URBANO.includes(tipo))
+    return `🌾 ${ZONAS.rural.nome}: aqui não se faz loteamento urbano nem prédio de moradias, só casa de sítio, lavoura, criação e cooperativa (Lei 6.766/1979, art. 3º).`;
+  const permitido = USO_PERMITIDO[tipo];
+  if (permitido && !permitido.includes(z) && typeof planoAprovado === 'function' && planoAprovado('diretor'))
+    return `🗺️ O Plano Diretor aprovado põe este lote na ${ZONAS[z].nome}. Zonas permitidas para ${PREDIOS[tipo].icone} ${PREDIOS[tipo].nome}: ${zonasPorExtenso(permitido)}. ${LEI_USOS}`;
+  return '';
+}
+
+// Antes do Plano Diretor: construir fora da zona é permitido, mas avisa (e os vizinhos reclamam se for incômodo)
+function avisoZoneamento(i, tipo) {
+  const permitido = USO_PERMITIDO[tipo], z = zonaDe(i);
+  if (!permitido || permitido.includes(z) || (typeof planoAprovado === 'function' && planoAprovado('diretor'))) return '';
+  return `${PREDIOS[tipo].icone} ${PREDIOS[tipo].nome} fica fora da zona indicada (${zonasPorExtenso(permitido)}). Sem Plano Diretor ainda pode, mas os vizinhos podem reclamar.`;
+}
+
+// Moradias incomodadas por um uso vizinho: cada par (moradia, fonte) conta uma vez por moradia
+function conflitosDeUso() {
+  const lista = [];
+  s.mapa.forEach((t, i) => {
+    if (!t || !ehMoradiaTipo(t.tipo)) return;
+    let pior = null;
+    vizinhos(i, 2).forEach(j => {
+      const k = tipoEm(j), r = INCOMODO[k];
+      if (!r) return;
+      const dr = Math.abs(Math.floor(i / LARGURA) - Math.floor(j / LARGURA)), dc = Math.abs(i % LARGURA - j % LARGURA);
+      if (Math.max(dr, dc) <= r && (!pior || r > INCOMODO[pior.tipo])) pior = { tipo: k, fonte: j };
+    });
+    if (pior) lista.push({ casa: i, ...pior });
+  });
+  return lista;
+}
+// felicidade perdida pelos conflitos de uso (até −6)
+const penalConflitos = (n = conflitosDeUso().length) => Math.min(6, n * .75);
+
+const FALAS_INCOMODO = {
+  industria: ['🏭', 'A indústria aqui do lado faz barulho e fumaça o dia inteiro!'],
+  galpao: ['🏭', 'Os caminhões do galpão passam na porta de casa a noite toda!'],
+  fabrica: ['🏭', 'A fábrica do lado não deixa ninguém dormir!'],
+  porto: ['⚓', 'O movimento do porto passa na frente de casa toda hora!'],
+  pecuaria: ['🐄', 'O cheiro do curral chega na nossa janela!'],
+  aterro: ['🗑️', 'O lixão aqui perto traz mau cheiro, ratos e mosquitos!'],
+  esgoto: ['🚽', 'O cheiro da estação de esgoto entra em casa!'],
+};
+// Balão do morador incomodado (vida-urbana.js chama com o mesmo "por" das outras falas)
+function falasZoneamento(por) {
+  const c = conflitosDeUso();
+  if (!c.length) return;
+  const plano = typeof planoAprovado === 'function' && planoAprovado('diretor');
+  const porCasa = {}; c.forEach(x => { porCasa[x.casa] = x; });
+  por(c.map(x => x.casa), 1, i => {
+    const x = porCasa[i], [emoji, texto] = FALAS_INCOMODO[x.tipo] || ['😠', 'Tem um uso incômodo aqui do lado!'];
+    return { tipo: 'zoneamento', emoji, texto, fonte: x.fonte,
+      lei: LEI_USOS + (plano ? ' Com o Plano Diretor aprovado, o que já existia continua como uso desconforme, mas não se constrói mais assim. Dá para demolir o incômodo e reconstruir na zona certa.'
+        : ' Aprove o 🗺️ Plano Diretor (painel Gestão) para que o zoneamento vire lei e separe moradias de indústrias, currais e aterros.'),
+      acao: plano ? undefined : 'gestao' };
+  });
+}
+
+// Visão "Zoneamento": cor da zona de cada lote liberado, e vermelho onde há uso fora da zona ou incomodando
+function lotesDaVisaoZonas() {
+  const conflito = new Set(conflitosDeUso().flatMap(x => [x.casa, x.fonte])), av = lotesAvenida();
+  return s.mapa.map((t, i) => {
+    if (!s.bairros[bairroDe(i).id] || av.has(i) || ehRua(i) || (t && ['agua', 'lagoa', 'rotatoria', 'retorno'].includes(t.tipo))) return null;
+    const z = zonaDe(i), permitido = t && USO_PERMITIDO[t.tipo];
+    const fora = !!(permitido && !permitido.includes(z)) || (t && z === 'rural' && LOTEAMENTO_URBANO.includes(t.tipo));
+    return { i, cor: conflito.has(i) || fora ? '#E74C3C' : ZONAS[z].cor, problema: conflito.has(i) || fora };
+  }).filter(Boolean);
 }
 
 </script>

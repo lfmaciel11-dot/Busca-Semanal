@@ -86,6 +86,7 @@ function falasDosMoradores() {
     por(s.mapa.map((t, i) => (t && precisaMaoDeObra(t.tipo) ? i : -1)).filter(i => i >= 0), 1,
       { tipo: 'maoDeObra', emoji: '📋', texto: 'Tenho vaga aberta e não encontro quem trabalhe aqui!', lei: 'A cidade cumpre sua função social quando une moradia e trabalho (CF, art. 182; Estatuto da Cidade, art. 2º, I). Mais moradias trazem trabalhadores.', solucao: 'casa' });
   if (typeof falasGestao === 'function') falasGestao(c, por, casas); // lixão e casas que alagam na margem do rio
+  if (typeof falasZoneamento === 'function') falasZoneamento(por); // vizinho incômodo: fábrica, curral, aterro, esgoto
   // 2) ônibus
   if ((s.pop || 0) >= 60 && !conta(s, 'pontoOnibus') && !conta(s, 'terminal'))
     por(casas, 1, { tipo: 'onibus', emoji: '🚌', texto: 'Não passa ônibus aqui, gasto tudo com transporte!', lei: 'O transporte é direito social (CF, art. 6º, incluído pela EC 90/2015), e o transporte coletivo local é serviço público essencial do município (CF, art. 30, V).', solucao: 'pontoOnibus' });
@@ -117,6 +118,7 @@ function abrirFala(f) {
     return { p: PREDIOS[l.tipo], dist: fonte.dist[f.tile], cap, atende: Math.round(cap - fonte.sobra) };
   })();
   const botao = f.acao === 'orcamento' ? '<button class="btn primario" id="m-fala-acao">📊 Abrir o Orçamento</button>'
+    : f.acao === 'gestao' ? '<button class="btn primario" id="m-fala-acao">🗺️ Ver o Plano Diretor (Gestão)</button>'
     : p ? (bloqueado ? `<p class="nota">🔒 ${p.icone} ${p.nome} libera no título <b>${NIVEIS[p.nivel].titulo}</b>.</p>`
       : `<button class="btn primario" id="m-fala-acao">${semLicenca ? '📝 Tirar a licença de' : '🏗️ Construir'} ${p.icone} ${p.nome}</button>`) : '';
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">${f.emoji}</span>
@@ -132,6 +134,7 @@ function abrirFala(f) {
     if (a) a.onclick = () => {
       fecharModal();
       if (f.acao === 'orcamento') return abrirOrcamento();
+      if (f.acao === 'gestao') return abrirGestao();
       if (semLicenca) return abrirAula(f.solucao, true);
       s.selecionado = f.solucao; render();
       toast(`🏗️ Escolha um terreno vazio para ${p.icone} ${p.nome}.`);

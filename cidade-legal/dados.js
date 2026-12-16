@@ -2775,6 +2775,19 @@ const BAIRROS = [
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
+/* Zoneamento (Lei de Uso e Ocupação do Solo, parte do Plano Diretor): cada bairro fica numa zona */
+const ZONAS = {
+  central: { nome: 'Zona Central (ZC)', sigla: 'ZC', cor: '#8E44AD', usos: 'comércio, serviços, governo, moradia e pequenas fábricas' },
+  residencial: { nome: 'Zona Residencial (ZR)', sigla: 'ZR', cor: '#F4C430', usos: 'moradia, comércio e serviços de bairro' },
+  mista: { nome: 'Zona Mista (ZM)', sigla: 'ZM', cor: '#E67E22', usos: 'moradia, comércio, serviços, porto, pequenas fábricas e hortas' },
+  industrial: { nome: 'Zona Industrial (ZI)', sigla: 'ZI', cor: '#7F8C8D', usos: 'indústrias, galpões, porto, aterro e serviços; sem moradia' },
+  rural: { nome: 'Macrozona Rural', sigla: 'MR', cor: '#2E9E4F', usos: 'lavoura, criação, cooperativas, sítios e aterro; sem loteamento urbano' },
+  zeis: { nome: 'Zona Especial de Interesse Social (ZEIS)', sigla: 'ZEIS', cor: '#E84393', usos: 'moradia popular, regularização fundiária, comércio e serviços de bairro' },
+};
+const ZONA_DO_BAIRRO = { centro: 'central', oeste: 'residencial', norte: 'residencial', sul: 'residencial', rio: 'mista',
+  chacaras: 'rural', serra: 'rural', industrial: 'industrial', esperanca: 'zeis' };
+const zonaDe = i => ZONA_DO_BAIRRO[bairroDe(i).id] || bairroDe(i).zona || 'residencial';
+
 function bairroDe(i) {
   const r = Math.floor(i / LARGURA), c = i % LARGURA;
   return BAIRROS.find(b => r >= b.r0 && r <= b.r1 && c >= b.c0 && c <= b.c1) || BAIRROS[0];

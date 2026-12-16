@@ -3192,6 +3192,12 @@ const Cena = (() => {
   function corGrama(x, z) {
     const v = .92 + .08 * Math.sin(x * .42 + 1.3) * Math.cos(z * .37 - .4) + .05 * Math.sin(x * 1.6 + z * 1.2) * Math.sin(z * 1.9 - x * .8);
     const seco = Math.max(0, 1 - v) * 1.6;
+    // Macrozona Rural (Chácaras e Serra): pasto mais claro e dourado, com faixas de roça, marcando o fim da área urbana
+    const c = Math.floor(x + LARGURA / 2), r = Math.floor(z + ALTURA / 2);
+    if (typeof zonaDe === 'function' && c >= 0 && r >= 0 && c < LARGURA && r < ALTURA && zonaDe(r * LARGURA + c) === 'rural') {
+      const roca = .5 + .5 * Math.sin(z * 9 + Math.sin(x * .7) * 2), f = .06 * roca;
+      return [v * (1.1 + seco * .5 + f), v * (1.02 + f * .4), v * (.78 - seco * .4)];
+    }
     return [v * (1 + seco * .5), v, v * (1 - seco * .6)];
   }
   /* ── Margens do rio: praia de areia e seixos, espuma na beira, pedras e juncos ── */
@@ -5028,6 +5034,7 @@ const Cena = (() => {
     if (!visaoAtiva) return { raio: 0, semAtendimento: 0, pessoas: 0 };
     if (visaoAtiva === 'app') return desenharVisaoAPP();
     if (visaoAtiva === 'transito') return desenharVisaoTransito();
+    if (visaoAtiva === 'zonas') return desenharVisaoZonas();
     // a mesma conta que a felicidade usa (jogo.js): alcance de cada prédio e vagas que ainda sobram nele
     const cob = calcular().cobertura[visaoAtiva];
     const falta = {}; cob.lotes.forEach(l => { falta[l.i] = l; });
@@ -5054,6 +5061,22 @@ const Cena = (() => {
     });
     malhaVisao.renderOrder = 3; scene.add(malhaVisao);
     return { raio: cob.raio, semAtendimento: sem, pessoas: Math.round(pessoas), pintados: lotes.length };
+  }
+
+  // Zoneamento (zoneamento.js): a cor de cada zona; vermelho onde um uso está fora da zona ou incomoda as casas
+  function desenharVisaoZonas() {
+    const lotes = typeof lotesDaVisaoZonas === 'function' ? lotesDaVisaoZonas() : [];
+    const geo = new THREE.PlaneGeometry(.94, .94); geo.rotateX(-Math.PI / 2);
+    malhaVisao = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false, toneMapped: false }), Math.max(1, lotes.length));
+    malhaVisao.count = lotes.length;
+    const m = new THREE.Object3D(), c = new THREE.Color();
+    let problemas = 0;
+    lotes.forEach((x, n) => {
+      if (x.problema) problemas++;
+      m.position.set(posX(x.i % LARGURA), .05, posZ(Math.floor(x.i / LARGURA))); m.updateMatrix(); malhaVisao.setMatrixAt(n, m.matrix); malhaVisao.setColorAt(n, c.set(x.cor));
+    });
+    malhaVisao.renderOrder = 3; scene.add(malhaVisao);
+    return { raio: 0, semAtendimento: problemas, pessoas: problemas, pintados: lotes.length };
   }
 
   // Margens do rio (APP, Código Florestal art. 4º): livre, com vegetação/obra permitida, ou ocupada por prédio
