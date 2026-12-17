@@ -8103,6 +8103,457 @@ const requisitosFaltando = tipo => (REQUISITOS[tipo] || []).filter(([, ok]) => !
 </script>
 <script>
 /* ══════════════════════════════════════════════════════════════════════════
+   CIDADE LEGAL — Comércio de rua e praças
+   • Comércio de bairro: padaria, farmácia, açougue, pet shop, salão e lavanderia.
+   • Alimentação e lazer: lanchonete, sorveteria, restaurante e bar.
+   • Feira e ambulantes: camelódromo, food truck e banca de jornal.
+   • Serviços e varejo: loja de roupas, eletrônicos e oficina mecânica.
+   • Praças: do coreto, com parquinho, de alimentação e o calçadão comercial.
+   Cada um tem modelo 3D, aula e prova. As regras (lojas que crescem, praças que evoluem,
+   pedidos dos moradores, empresários e eventos surpresa) ficam em negocios.js.
+   Carregado logo depois de crescimento.js (antes da cena 3D montar as miniaturas).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+CATEGORIAS.splice(CATEGORIAS.findIndex(c => c.id === 'economia') + 1, 0, { id: 'comercio', nome: 'Comércio', icone: '🛍️' }, { id: 'pracas', nome: 'Praças', icone: '⛲' });
+
+Object.assign(PREDIOS, {
+  /* ── Comércio de bairro ── */
+  padaria: {
+    nome: 'Padaria', icone: '🥖', area: 'Consumidor: peso, rótulo e validade', cor: '#C68A3E', cat: 'comercio',
+    custo: 110, nivel: 0,
+    efeito: { renda: 15, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Pão quentinho perto de casa: os moradores do bairro adoram.',
+    aula: {
+      resumo: 'Na padaria, o consumidor tem direito de saber quanto leva, o que está comendo e se o produto está dentro da validade.',
+      pontos: [
+        'O pão francês é vendido por peso, com o preço do quilo à vista do cliente (Portaria Inmetro nº 146/2006).',
+        'A balança precisa ser aprovada e verificada pelo Inmetro e ficar à vista de quem compra (Lei 9.933/1999).',
+        'Todo alimento industrializado deve informar se "contém glúten" ou "não contém glúten" (Lei 10.674/2003, art. 1º).',
+        'Produto com o prazo de validade vencido é impróprio para o consumo e não pode ser vendido (CDC, art. 18, §6º, I).',
+      ],
+      pratica: 'O pão parece mais leve do que o peso cobrado? O consumidor pode reclamar no Procon, e o Inmetro (ou o Ipem do estado) fiscaliza as balanças.',
+    },
+    licenca: [
+      { p: 'Como deve ser vendido o pão francês?', ops: ['Por unidade, no preço que a padaria quiser', 'Por peso, com o preço do quilo à vista', 'Só em pacotes fechados', 'Por dúzia'], c: 1, exp: 'Portaria Inmetro nº 146/2006.' },
+      { p: 'O rótulo do biscoito precisa dizer se tem glúten?', ops: ['Não, é opcional', 'Sim: "contém glúten" ou "não contém glúten"', 'Só se for importado', 'Só em padaria grande'], c: 1, exp: 'Lei 10.674/2003, art. 1º.' },
+      { p: 'A padaria pode vender um bolo com a validade vencida, com desconto?', ops: ['Pode, se avisar', 'Não: produto vencido é impróprio para o consumo', 'Pode, se for só um dia', 'Pode, no fim do dia'], c: 1, exp: 'CDC, art. 18, §6º, I.' },
+    ],
+  },
+  farmacia: {
+    nome: 'Farmácia', icone: '💊', area: 'Saúde: farmácia e medicamentos', cor: '#2E7D32', cat: 'comercio',
+    custo: 160, nivel: 1,
+    efeito: { renda: 20, manutencao: 0, pop: 0, felicidade: 3 },
+    bonus: 'Remédio perto de casa, com farmacêutico para orientar.',
+    aula: {
+      resumo: 'Farmácia não é um comércio qualquer: é um estabelecimento de saúde, com farmacêutico responsável e regras para vender remédios.',
+      pontos: [
+        'A farmácia é uma unidade de prestação de serviços de assistência farmacêutica e de saúde (Lei 13.021/2014, art. 3º).',
+        'É obrigatória a presença de farmacêutico durante todo o horário de funcionamento (Lei 13.021/2014, art. 6º, I).',
+        'Antibióticos só são vendidos com receita, que fica retida na farmácia (RDC Anvisa nº 20/2011).',
+        'O medicamento genérico tem o mesmo princípio ativo do remédio de referência e pode substituí-lo (Lei 9.787/1999).',
+      ],
+      pratica: 'Quer comprar um antibiótico sem receita "porque já tomou antes"? A farmácia não pode vender: a receita é obrigatória e fica retida.',
+    },
+    licenca: [
+      { p: 'Quando o farmacêutico precisa estar na farmácia?', ops: ['Só de manhã', 'Durante todo o horário de funcionamento', 'Uma vez por semana', 'Só quando há fiscalização'], c: 1, exp: 'Lei 13.021/2014, art. 6º, I.' },
+      { p: 'Para comprar antibiótico é preciso:', ops: ['Nada', 'Receita, que fica retida na farmácia', 'Só documento de identidade', 'Ser maior de 60 anos'], c: 1, exp: 'RDC Anvisa nº 20/2011.' },
+      { p: 'O remédio genérico:', ops: ['É mais fraco que o de marca', 'Tem o mesmo princípio ativo e pode substituir o de referência', 'Só pode ser vendido no SUS', 'Não precisa de registro'], c: 1, exp: 'Lei 9.787/1999.' },
+    ],
+  },
+  acougue: {
+    nome: 'Açougue', icone: '🥩', area: 'Inspeção sanitária dos alimentos', cor: '#B71C1C', cat: 'comercio',
+    custo: 130, nivel: 1,
+    efeito: { renda: 17, manutencao: 0, pop: 0, felicidade: 1 },
+    bonus: 'Carne com selo de inspeção: segurança para quem compra.',
+    aula: {
+      resumo: 'Carne só pode chegar ao balcão depois de inspecionada. O selo de inspeção e a vigilância sanitária protegem a saúde de quem come.',
+      pontos: [
+        'Produtos de origem animal precisam de inspeção sanitária: selo do SIF (federal), SIE (estadual) ou SIM (municipal) (Lei 1.283/1950; Lei 7.889/1989).',
+        'Vender alimento em condições impróprias para o consumo é crime contra as relações de consumo (Lei 8.137/1990, art. 7º, IX).',
+        'O preço por quilo deve estar à vista do consumidor (Lei 10.962/2004).',
+        'A vigilância sanitária é ação do SUS, executada pelo município, que pode fiscalizar e interditar o estabelecimento (Lei 8.080/1990, art. 18, IV, "b").',
+      ],
+      pratica: 'Uma carne sem selo nenhum, vinda de abate clandestino, está mais barata? Além do risco à saúde, vendê-la imprópria para o consumo é crime.',
+    },
+    licenca: [
+      { p: 'O carimbo do SIF, SIE ou SIM na carne mostra que:', ops: ['A carne é importada', 'O produto passou por inspeção sanitária', 'A carne está em promoção', 'O boi era de raça'], c: 1, exp: 'Lei 1.283/1950; Lei 7.889/1989.' },
+      { p: 'Vender carne estragada, imprópria para o consumo, é:', ops: ['Só falta de educação', 'Crime contra as relações de consumo', 'Permitido com desconto', 'Infração de trânsito'], c: 1, exp: 'Lei 8.137/1990, art. 7º, IX.' },
+      { p: 'Quem executa a vigilância sanitária no comércio da cidade?', ops: ['O Exército', 'O município, como parte do SUS', 'O dono do açougue', 'O sindicato'], c: 1, exp: 'Lei 8.080/1990, art. 18, IV, "b".' },
+    ],
+  },
+  petshop: {
+    nome: 'Pet shop', icone: '🐶', area: 'Proteção dos animais', cor: '#8E24AA', cat: 'comercio',
+    custo: 120, nivel: 1,
+    efeito: { renda: 15, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Banho, tosa e ração: os bichos de estimação também moram na cidade.',
+    aula: {
+      resumo: 'Os animais são protegidos pela Constituição e pela lei penal. Quem cuida deles por profissão responde pelo que acontece com eles.',
+      pontos: [
+        'A Constituição proíbe as práticas que submetam os animais à crueldade (CF, art. 225, §1º, VII).',
+        'Maltratar, ferir ou mutilar animais é crime (Lei 9.605/1998, art. 32).',
+        'Quando a vítima é cão ou gato, a pena é de reclusão de 2 a 5 anos, multa e proibição da guarda (art. 32, §1º-A, incluído pela Lei 14.064/2020).',
+        'Banho e tosa é prestação de serviço: se o animal se machuca por falha do pet shop, ele responde mesmo sem culpa (CDC, art. 14).',
+      ],
+      pratica: 'O cachorro voltou do banho com um corte feito pela máquina de tosa? O pet shop responde pelo dano, como qualquer prestador de serviço.',
+    },
+    licenca: [
+      { p: 'Qual a pena para quem maltrata um cão ou um gato?', ops: ['Só uma advertência', 'Reclusão de 2 a 5 anos, multa e proibição da guarda', 'Nenhuma', 'Pagar uma cesta básica'], c: 1, exp: 'Lei 9.605/1998, art. 32, §1º-A.' },
+      { p: 'O gato se machucou no banho por descuido do pet shop. Quem responde?', ops: ['Ninguém, foi acidente', 'O pet shop, mesmo sem culpa', 'O dono do gato', 'A prefeitura'], c: 1, exp: 'CDC, art. 14.' },
+      { p: 'A Constituição, sobre os animais:', ops: ['Não fala nada', 'Proíbe práticas que os submetam à crueldade', 'Só protege animais silvestres', 'Só protege animais de raça'], c: 1, exp: 'CF, art. 225, §1º, VII.' },
+    ],
+  },
+  salao: {
+    nome: 'Salão de beleza', icone: '💇', area: 'Profissões e salão-parceiro', cor: '#D81B60', cat: 'comercio',
+    custo: 110, nivel: 1,
+    efeito: { renda: 15, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Cabeleireiro, barbeiro e manicure: trabalho e autoestima no bairro.',
+    aula: {
+      resumo: 'Cabeleireiro, barbeiro, manicure e esteticista são profissões reconhecidas por lei, com regras de higiene e uma forma própria de trabalhar com o salão.',
+      pontos: [
+        'Cabeleireiro, barbeiro, esteticista, manicure, pedicure, depilador e maquiador são profissionais reconhecidos por lei (Lei 12.592/2012, art. 1º).',
+        'O salão pode fazer contrato de parceria, por escrito, com esses profissionais, dividindo o valor dos serviços (Lei 12.592/2012, art. 1º-A, incluído pela Lei 13.352/2016 — a "Lei do Salão-Parceiro").',
+        'Os profissionais devem seguir as normas sanitárias e esterilizar os materiais e utensílios usados nos clientes (Lei 12.592/2012, art. 4º).',
+        'Se um alisamento queima o couro cabeludo, o salão responde pelo dano, como prestador de serviço (CDC, art. 14).',
+      ],
+      pratica: 'O alicate da manicure não foi esterilizado e a cliente pegou uma infecção? Além de violar a norma sanitária, o salão responde pelo dano.',
+    },
+    licenca: [
+      { p: 'O contrato de parceria entre o salão e o cabeleireiro deve ser:', ops: ['Só verbal', 'Por escrito', 'Proibido', 'Registrado na polícia'], c: 1, exp: 'Lei 12.592/2012, art. 1º-A (Lei 13.352/2016).' },
+      { p: 'Os alicates e materiais da manicure devem ser:', ops: ['Trocados uma vez por ano', 'Esterilizados, seguindo as normas sanitárias', 'Lavados só com água', 'Emprestados aos clientes'], c: 1, exp: 'Lei 12.592/2012, art. 4º.' },
+      { p: 'O alisamento queimou o cabelo da cliente. O salão:', ops: ['Não responde, ela assinou', 'Responde pelo dano, como prestador de serviço', 'Só devolve metade', 'Responde só se ela provar a culpa'], c: 1, exp: 'CDC, art. 14.' },
+    ],
+  },
+  lavanderia: {
+    nome: 'Lavanderia', icone: '🧺', area: 'Serviços e cláusulas abusivas', cor: '#0288D1', cat: 'comercio',
+    custo: 100, nivel: 1,
+    efeito: { renda: 13, manutencao: 0, pop: 0, felicidade: 1 },
+    bonus: 'Roupa limpa sem ter máquina em casa.',
+    aula: {
+      resumo: 'Quem presta um serviço responde pelo que estraga. E a plaquinha "não nos responsabilizamos" não vale nada perante o CDC.',
+      pontos: [
+        'O prestador de serviço responde pelos danos causados por defeito do serviço, mesmo sem culpa (CDC, art. 14).',
+        'É nula a cláusula ou o aviso que tenta afastar a responsabilidade do fornecedor (CDC, arts. 25 e 51, I).',
+        'Serviço mal feito: o consumidor escolhe entre refazer o serviço, receber o dinheiro de volta ou pedir abatimento no preço (CDC, art. 20).',
+        'Prazo para reclamar de defeito aparente: 30 dias para serviços não duráveis e 90 dias para duráveis (CDC, art. 26).',
+      ],
+      pratica: 'A lavanderia encolheu o terno e aponta para a placa "não nos responsabilizamos por peças danificadas"? A placa é nula: ela deve indenizar.',
+    },
+    licenca: [
+      { p: 'A placa "não nos responsabilizamos por danos às peças" é válida?', ops: ['Sim, se estiver bem visível', 'Não: a cláusula que afasta a responsabilidade é nula', 'Só para roupas caras', 'Sim, se o cliente assinou'], c: 1, exp: 'CDC, arts. 25 e 51, I.' },
+      { p: 'O serviço da lavanderia ficou mal feito. O cliente pode pedir:', ops: ['Nada', 'Refazer o serviço, o dinheiro de volta ou abatimento no preço', 'Só um pedido de desculpas', 'Só um vale-desconto'], c: 1, exp: 'CDC, art. 20.' },
+      { p: 'A lavanderia responde pelo estrago na roupa:', ops: ['Só se o cliente provar a culpa', 'Mesmo sem culpa, por ser prestadora de serviço', 'Nunca', 'Só aos sábados'], c: 1, exp: 'CDC, art. 14.' },
+    ],
+  },
+
+  /* ── Alimentação e lazer ── */
+  lanchonete: {
+    nome: 'Lanchonete', icone: '🍔', area: 'Consumo e trabalho do adolescente', cor: '#F57C00', cat: 'comercio',
+    custo: 100, nivel: 0,
+    efeito: { renda: 14, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Lanche rápido e primeiro emprego para muitos jovens.',
+    aula: {
+      resumo: 'Na lanchonete valem as regras de consumo, como a proibição da venda casada, e as regras do trabalho do adolescente, que não pode ser à noite.',
+      pontos: [
+        'Obrigar o cliente a comprar um produto para levar outro (venda casada) é prática abusiva (CDC, art. 39, I).',
+        'O consumidor tem direito à informação clara sobre o produto e o preço (CDC, art. 6º, III).',
+        'O adolescente pode trabalhar a partir dos 16 anos (ou como aprendiz, a partir dos 14), mas nunca à noite, nem em trabalho perigoso ou insalubre (CF, art. 7º, XXXIII).',
+        'Na cidade, trabalho noturno é o feito entre 22h e 5h, com adicional de pelo menos 20% na hora (CLT, art. 73).',
+      ],
+      pratica: 'A lanchonete só vende o refrigerante se o cliente levar o combo inteiro? É venda casada, proibida pelo CDC.',
+    },
+    licenca: [
+      { p: 'A lanchonete só vende o suco junto com o sanduíche. Isso é:', ops: ['Estratégia de venda permitida', 'Venda casada, prática abusiva', 'Obrigatório por lei', 'Só uma promoção'], c: 1, exp: 'CDC, art. 39, I.' },
+      { p: 'Um adolescente de 17 anos pode trabalhar no turno da madrugada?', ops: ['Pode, se os pais deixarem', 'Não: menores de 18 anos não podem fazer trabalho noturno', 'Pode, se ganhar mais', 'Só nos fins de semana'], c: 1, exp: 'CF, art. 7º, XXXIII.' },
+      { p: 'Na cidade, o trabalho noturno vai das:', ops: ['18h às 6h', '22h às 5h', '20h às 4h', '0h às 8h'], c: 1, exp: 'CLT, art. 73, §2º.' },
+    ],
+  },
+  sorveteria: {
+    nome: 'Sorveteria', icone: '🍦', area: 'Consumidor: preço e pagamento', cor: '#EC407A', cat: 'comercio',
+    custo: 90, nivel: 1,
+    efeito: { renda: 12, manutencao: 0, pop: 0, felicidade: 3 },
+    bonus: 'Sorvete no calor: as crianças e os turistas agradecem.',
+    aula: {
+      resumo: 'Toda loja deve ter o Código de Defesa do Consumidor à mão, informar os preços com clareza e cobrar só pelo produto, não pelo pote.',
+      pontos: [
+        'Todo estabelecimento comercial deve manter um exemplar do Código de Defesa do Consumidor à disposição dos clientes (Lei 12.291/2010).',
+        'A loja pode cobrar preços diferentes conforme a forma de pagamento (dinheiro, Pix ou cartão), desde que informe isso de forma clara (Lei 13.455/2017).',
+        'No sorvete a quilo, a balança deve ser verificada pelo Inmetro e descontar o peso do pote: só se paga o produto (Lei 9.933/1999).',
+        'Os preços devem estar à vista do consumidor (Lei 10.962/2004).',
+      ],
+      pratica: 'Pediu para ver o Código de Defesa do Consumidor e a sorveteria não tinha? A loja descumpriu a Lei 12.291/2010 e pode ser multada.',
+    },
+    licenca: [
+      { p: 'Toda loja deve ter à disposição dos clientes:', ops: ['Um exemplar do Código de Defesa do Consumidor', 'A Constituição inteira', 'O Código Penal', 'Nada'], c: 0, exp: 'Lei 12.291/2010.' },
+      { p: 'A sorveteria pode cobrar mais caro no cartão do que no Pix?', ops: ['Nunca', 'Pode, se informar de forma clara', 'Só aos domingos', 'Só para turistas'], c: 1, exp: 'Lei 13.455/2017.' },
+      { p: 'No sorvete a quilo, o peso do pote:', ops: ['É cobrado junto', 'Deve ser descontado: só se paga o produto', 'É cobrado em dobro', 'Depende do vendedor'], c: 1, exp: 'Lei 9.933/1999 (metrologia do Inmetro).' },
+    ],
+  },
+  restaurante: {
+    nome: 'Restaurante', icone: '🍽️', area: 'Consumidor: gorjeta e consumação', cor: '#6D4C41', cat: 'comercio',
+    custo: 220, nivel: 2,
+    efeito: { renda: 30, manutencao: 0, pop: 0, felicidade: 3 },
+    bonus: 'Almoço de domingo, empregos e turistas felizes.',
+    aula: {
+      resumo: 'No restaurante, a gorjeta é opcional, a consumação mínima é proibida e a cozinha segue as boas práticas de higiene da Anvisa.',
+      pontos: [
+        'A taxa de serviço (os 10%) não é obrigatória para o cliente. Quando cobrada, deve ser distribuída aos empregados (Lei 13.419/2017).',
+        'Exigir consumação mínima é prática abusiva, porque condiciona o serviço a um consumo (CDC, art. 39, I).',
+        'Multa por perda da comanda é abusiva: controlar o que foi consumido é obrigação do restaurante (CDC, art. 51, IV).',
+        'Serviços de alimentação seguem as Boas Práticas da Anvisa para higiene, armazenamento e preparo (RDC Anvisa nº 216/2004).',
+      ],
+      pratica: 'A conta veio com 10% e o atendimento foi ruim? O cliente pode pedir para tirar a taxa de serviço: ela é opcional.',
+    },
+    licenca: [
+      { p: 'Os 10% de taxa de serviço são:', ops: ['Obrigatórios por lei', 'Opcionais para o cliente', 'Imposto da prefeitura', 'Proibidos'], c: 1, exp: 'Lei 13.419/2017; CDC, art. 39, I.' },
+      { p: 'O restaurante cobra multa de R$ 100 de quem perde a comanda. Isso é:', ops: ['Permitido', 'Abusivo: o controle do consumo é obrigação do restaurante', 'Obrigatório', 'Só vale à noite'], c: 1, exp: 'CDC, art. 51, IV.' },
+      { p: 'Que norma traz as Boas Práticas para serviços de alimentação?', ops: ['O Código de Trânsito', 'A RDC Anvisa nº 216/2004', 'A Lei do Inquilinato', 'O Estatuto do Idoso'], c: 1, exp: 'RDC Anvisa nº 216/2004.' },
+    ],
+  },
+  bar: {
+    nome: 'Bar', icone: '🍺', area: 'Bebida, sossego e horário', cor: '#FFA000', cat: 'comercio',
+    custo: 150, nivel: 2,
+    efeito: { renda: 22, manutencao: 0, pop: 0, felicidade: 1 },
+    bonus: 'Ponto de encontro dos amigos. Barulho à noite incomoda quem mora do lado.',
+    aula: {
+      resumo: 'O bar tem regras sobre quem pode beber, até que horas funciona e quanto barulho pode fazer. E quem bebeu não dirige.',
+      pontos: [
+        'Vender, servir ou entregar bebida alcoólica a menor de 18 anos é crime (ECA, art. 243, pena de 2 a 4 anos de detenção).',
+        'O município é quem fixa o horário de funcionamento do comércio (Súmula Vinculante 38 do STF).',
+        'Perturbar o trabalho ou o sossego alheio com gritaria, algazarra ou som alto é contravenção penal (Decreto-Lei 3.688/1941, art. 42).',
+        'Dirigir sob influência de álcool é infração gravíssima (CTB, art. 165) e, com a capacidade alterada, crime (CTB, art. 306).',
+      ],
+      pratica: 'O bar vendeu cerveja para um rapaz de 16 anos? O dono responde por crime do ECA, mesmo que o rapaz parecesse mais velho.',
+    },
+    licenca: [
+      { p: 'Servir bebida alcoólica a um adolescente de 16 anos é:', ops: ['Permitido com os pais', 'Crime (ECA, art. 243)', 'Só infração administrativa', 'Permitido em festas'], c: 1, exp: 'ECA, art. 243.' },
+      { p: 'Quem fixa o horário de funcionamento dos bares?', ops: ['O Presidente da República', 'O município', 'O dono do bar, livremente', 'A polícia'], c: 1, exp: 'Súmula Vinculante 38 do STF.' },
+      { p: 'Som alto na madrugada, tirando o sossego dos vizinhos, é:', ops: ['Direito do bar', 'Contravenção penal (perturbação do sossego)', 'Permitido aos sábados', 'Crime hediondo'], c: 1, exp: 'Decreto-Lei 3.688/1941, art. 42.' },
+    ],
+  },
+
+  /* ── Feira e ambulantes ── */
+  camelodromo: {
+    nome: 'Camelódromo', icone: '⛺', area: 'Comércio ambulante e MEI', cor: '#F9A825', cat: 'comercio',
+    custo: 140, nivel: 2,
+    efeito: { renda: 18, manutencao: 2, pop: 0, felicidade: 1 },
+    bonus: 'Tira os ambulantes da calçada e dá a eles um lugar fixo e regular.',
+    aula: {
+      resumo: 'O camelódromo organiza o comércio ambulante num lugar próprio. O ambulante precisa de autorização do município e pode se formalizar como MEI.',
+      pontos: [
+        'O comércio ambulante em ruas e praças depende de autorização (permissão de uso) do município, que é precária e pode ser revogada (CF, art. 30, I e VIII).',
+        'O uso de bens públicos de uso comum pode ser gratuito ou cobrado, conforme a lei do município (Código Civil, art. 103).',
+        'O ambulante pode se formalizar como Microempreendedor Individual (MEI), com CNPJ, INSS e impostos simplificados (Lei Complementar 123/2006, art. 18-A).',
+        'Vender cópia pirata de filme, música ou programa, com intuito de lucro, é crime de violação de direito autoral (Código Penal, art. 184, §2º).',
+      ],
+      pratica: 'Um ambulante quer vender na calçada da praça? Precisa da permissão da prefeitura, e pode virar MEI para ter CNPJ e aposentadoria pelo INSS.',
+    },
+    licenca: [
+      { p: 'Quem autoriza o ambulante a vender na rua?', ops: ['Ninguém, a rua é livre', 'O município', 'O dono da loja em frente', 'O governo federal'], c: 1, exp: 'CF, art. 30, I e VIII.' },
+      { p: 'A lei que criou o MEI (Microempreendedor Individual) é:', ops: ['O Código Penal', 'A Lei Complementar 123/2006', 'A Lei Maria da Penha', 'O Código de Trânsito'], c: 1, exp: 'Lei Complementar 123/2006, art. 18-A.' },
+      { p: 'Vender DVD pirata para ganhar dinheiro é:', ops: ['Permitido em camelódromo', 'Crime de violação de direito autoral', 'Só falta de educação', 'Permitido se for barato'], c: 1, exp: 'Código Penal, art. 184, §2º.' },
+    ],
+  },
+  foodTruck: {
+    nome: 'Food truck', icone: '🚚', area: 'Comida de rua e espaço público', cor: '#00ACC1', cat: 'comercio',
+    custo: 90, nivel: 1,
+    efeito: { renda: 12, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Comida boa sobre rodas, com mesinhas e luzinhas à noite.',
+    aula: {
+      resumo: 'Rua e praça são de todos. Para vender comida nelas, o food truck precisa de licença do município e segue as regras sanitárias e de consumo.',
+      pontos: [
+        'Ruas e praças são bens públicos de uso comum do povo (Código Civil, art. 99, I).',
+        'O uso desses bens pode ser gratuito ou cobrado, conforme a lei do município (Código Civil, art. 103); o food truck precisa de licença para ocupar o espaço.',
+        'A comida de rua também passa pela vigilância sanitária, ação do SUS executada pelo município (Lei 8.080/1990, art. 18, IV, "b").',
+        'O cliente do food truck tem os mesmos direitos de qualquer consumidor, como a informação clara do preço (CDC, art. 6º, III).',
+      ],
+      pratica: 'O food truck estacionou na praça sem licença e bloqueou a passagem? A prefeitura pode retirá-lo: o espaço é de uso comum do povo.',
+    },
+    licenca: [
+      { p: 'Ruas e praças são:', ops: ['Do dono do food truck', 'Bens públicos de uso comum do povo', 'Bens particulares', 'Terra de ninguém'], c: 1, exp: 'Código Civil, art. 99, I.' },
+      { p: 'O município pode cobrar pelo uso do espaço público pelo food truck?', ops: ['Não, nunca', 'Pode, conforme a lei local', 'Só o Estado pode', 'Só se o food truck lucrar'], c: 1, exp: 'Código Civil, art. 103.' },
+      { p: 'Quem fiscaliza a higiene da comida de rua?', ops: ['Ninguém', 'A vigilância sanitária', 'O Detran', 'O Corpo de Bombeiros'], c: 1, exp: 'Lei 8.080/1990, art. 18, IV, "b".' },
+    ],
+  },
+  bancaJornal: {
+    nome: 'Banca de jornal', icone: '🗞️', area: 'Liberdade de imprensa', cor: '#388E3C', cat: 'comercio',
+    custo: 60, nivel: 0,
+    efeito: { renda: 8, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Jornais, revistas e figurinhas na esquina.',
+    aula: {
+      resumo: 'A banca vende jornais e revistas, que a Constituição protege: não há censura, não é preciso licença para publicar e o papel não paga imposto.',
+      pontos: [
+        'A manifestação do pensamento, a criação, a expressão e a informação não sofrem restrição, e é vedada toda censura (CF, art. 220, caput e §2º).',
+        'A publicação de jornais e revistas não depende de licença de autoridade (CF, art. 220, §6º).',
+        'Livros, jornais, periódicos e o papel destinado a imprimi-los são imunes a impostos (CF, art. 150, VI, "d").',
+        'A banca na calçada ocupa um bem público e depende de permissão do município (Código Civil, art. 103).',
+      ],
+      pratica: 'O prefeito não gostou de uma reportagem e quer proibir a venda do jornal na cidade? Seria censura, vedada pela Constituição.',
+    },
+    licenca: [
+      { p: 'O prefeito pode proibir a venda de um jornal que o critica?', ops: ['Pode', 'Não: a Constituição veda a censura', 'Pode, se a Câmara deixar', 'Só em ano de eleição'], c: 1, exp: 'CF, art. 220, §2º.' },
+      { p: 'Para publicar um jornal é preciso:', ops: ['Licença do prefeito', 'Nenhuma licença de autoridade', 'Autorização do governador', 'Pagar uma taxa de censura'], c: 1, exp: 'CF, art. 220, §6º.' },
+      { p: 'Jornais, livros e o papel para imprimi-los:', ops: ['Pagam imposto em dobro', 'São imunes a impostos', 'Só pagam ICMS', 'Pagam IPTU'], c: 1, exp: 'CF, art. 150, VI, "d".' },
+    ],
+  },
+
+  /* ── Serviços e varejo ── */
+  roupas: {
+    nome: 'Loja de roupas', icone: '👗', area: 'Igualdade e boa-fé no atendimento', cor: '#7B1FA2', cat: 'comercio',
+    custo: 200, nivel: 2,
+    efeito: { renda: 26, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Vitrines com manequins: moda e empregos no centro.',
+    aula: {
+      resumo: 'A loja deve atender todos com respeito, cumprir o que promete e responder por defeitos. Discriminar cliente é crime.',
+      pontos: [
+        'Recusar ou impedir o atendimento em estabelecimento comercial por motivo de raça ou cor é crime (Lei 7.716/1989, art. 5º).',
+        'Toda informação ou publicidade suficientemente precisa obriga a loja: se prometeu troca, tem de trocar (CDC, art. 30).',
+        'Roupa é produto durável: o prazo para reclamar de defeito aparente é de 90 dias (CDC, art. 26, II).',
+        'Acusar o cliente de furto sem motivo ou fazer revista vexatória gera indenização por dano moral (CDC, art. 6º, VI; CF, art. 5º, X).',
+      ],
+      pratica: 'A etiqueta dizia "troca em 30 dias", mas a loja se recusa a trocar a blusa sem defeito? Tem de trocar: o que foi prometido obriga (CDC, art. 30).',
+    },
+    licenca: [
+      { p: 'Recusar atender um cliente por causa da cor da pele é:', ops: ['Direito da loja', 'Crime (Lei 7.716/1989)', 'Só falta de educação', 'Permitido em loja pequena'], c: 1, exp: 'Lei 7.716/1989, art. 5º.' },
+      { p: 'A loja anunciou "troca em 30 dias" e depois recusou a troca. Ela:', ops: ['Pode recusar, roupa sem defeito', 'Deve cumprir o que prometeu', 'Só troca por outra mais cara', 'Pode cobrar uma taxa'], c: 1, exp: 'CDC, art. 30.' },
+      { p: 'Revista vexatória num cliente acusado de furto sem motivo gera:', ops: ['Nada', 'Indenização por dano moral', 'Desconto na próxima compra', 'Multa para o cliente'], c: 1, exp: 'CDC, art. 6º, VI; CF, art. 5º, X.' },
+    ],
+  },
+  eletronicos: {
+    nome: 'Loja de eletrônicos', icone: '📱', area: 'Garantia e lixo eletrônico', cor: '#1565C0', cat: 'comercio',
+    custo: 300, nivel: 3,
+    efeito: { renda: 40, manutencao: 0, pop: 0, felicidade: 2 },
+    bonus: 'Celulares, TVs e computadores, com garantia e coleta dos aparelhos velhos.',
+    aula: {
+      resumo: 'Eletrônicos têm garantia legal e garantia do fabricante, que se somam. E quem vende também precisa receber de volta os aparelhos velhos.',
+      pontos: [
+        'A garantia legal (90 dias para produtos duráveis) vale sempre e não pode ser afastada por contrato (CDC, arts. 24 e 26, II).',
+        'A garantia do fabricante é complementar à legal: os prazos se somam (CDC, art. 50).',
+        'Comprou pela internet ou por telefone? Pode desistir em 7 dias e receber de volta o que pagou (CDC, art. 49).',
+        'Fabricantes, importadores, distribuidores e comerciantes de eletroeletrônicos devem receber de volta os produtos usados (logística reversa — Lei 12.305/2010, art. 33, VI).',
+      ],
+      pratica: 'O celular tinha 1 ano de garantia do fabricante e quebrou no 13º mês? A garantia legal de 90 dias soma-se à do fabricante: ainda dá para reclamar.',
+    },
+    licenca: [
+      { p: 'A garantia do fabricante e a garantia legal:', ops: ['A do fabricante substitui a legal', 'Se somam (a do fabricante é complementar)', 'Só vale a maior', 'Só vale a legal'], c: 1, exp: 'CDC, art. 50.' },
+      { p: 'Comprou um fone pelo site da loja e se arrependeu. Pode desistir em:', ops: ['24 horas', '7 dias', '30 dias', 'Não pode'], c: 1, exp: 'CDC, art. 49.' },
+      { p: 'O que fazer com o celular velho?', ops: ['Jogar no lixo comum', 'Devolver ao comércio ou fabricante, pela logística reversa', 'Jogar no rio', 'Queimar'], c: 1, exp: 'Lei 12.305/2010, art. 33, VI.' },
+    ],
+  },
+  oficina: {
+    nome: 'Oficina mecânica', icone: '🔧', area: 'Orçamento, peças e garantia', cor: '#546E7A', cat: 'comercio',
+    custo: 170, nivel: 2,
+    efeito: { renda: 22, manutencao: 0, pop: 0, felicidade: 1 },
+    bonus: 'Conserta carros e motos da cidade. Fica melhor longe das casas.',
+    aula: {
+      resumo: 'Antes de mexer no carro, a oficina dá orçamento. Só pode cobrar o que o cliente aprovou e deve usar peças novas e originais.',
+      pontos: [
+        'O prestador de serviço deve entregar orçamento prévio com mão de obra, materiais, condições de pagamento e prazos; ele vale por 10 dias (CDC, art. 40).',
+        'Serviço feito sem autorização do cliente equipara-se a amostra grátis: não há obrigação de pagar (CDC, art. 39, III e parágrafo único).',
+        'No conserto, a oficina deve usar peças novas e originais, salvo autorização em contrário do cliente (CDC, art. 21).',
+        'O conserto tem garantia legal de 90 dias (CDC, art. 26, II).',
+      ],
+      pratica: 'Levou o carro para trocar o óleo e a oficina trocou também os freios, sem perguntar? O cliente não precisa pagar pelo serviço que não autorizou.',
+    },
+    licenca: [
+      { p: 'Por quanto tempo vale o orçamento da oficina?', ops: ['1 dia', '10 dias', '1 ano', 'Para sempre'], c: 1, exp: 'CDC, art. 40, §1º.' },
+      { p: 'A oficina fez um serviço que o cliente não autorizou. O cliente:', ops: ['Tem de pagar', 'Não precisa pagar: equivale a amostra grátis', 'Paga a metade', 'Paga com juros'], c: 1, exp: 'CDC, art. 39, III e parágrafo único.' },
+      { p: 'A oficina pode colocar peça usada sem avisar?', ops: ['Pode, se for mais barata', 'Não: deve usar peças novas e originais, salvo autorização do cliente', 'Pode, se funcionar', 'Só em carro velho'], c: 1, exp: 'CDC, art. 21.' },
+    ],
+  },
+
+  /* ── Praças ── */
+  pracaCoreto: {
+    nome: 'Praça do coreto', icone: '🎺', area: 'Liberdade de reunião e cultura', cor: '#8D6E63', cat: 'pracas', servico: 'lazer', fatorCap: .6,
+    custo: 160, nivel: 1,
+    efeito: { renda: 0, manutencao: 3, pop: 0, felicidade: 4 },
+    bonus: 'Retreta da banda aos domingos. Cresce com o uso e precisa de zeladoria.',
+    aula: {
+      resumo: 'A praça é de todos: é lugar de encontro, de música e também de manifestação. A Constituição garante o direito de reunião.',
+      pontos: [
+        'Todos podem se reunir pacificamente, sem armas, em locais abertos ao público, sem precisar de autorização, bastando aviso prévio à autoridade (CF, art. 5º, XVI).',
+        'Praças são bens públicos de uso comum do povo (Código Civil, art. 99, I) e não podem ser adquiridas por usucapião (CF, art. 183, §3º).',
+        'O Estado garante a todos o exercício dos direitos culturais e o acesso às fontes da cultura nacional (CF, art. 215).',
+        'Se a praça fica sem conservação e alguém se machuca, o município responde pelo dano (CF, art. 37, §6º).',
+      ],
+      pratica: 'Os moradores querem fazer um ato pacífico no coreto. Precisam pedir licença ao prefeito? Não: basta avisar antes a autoridade (CF, art. 5º, XVI).',
+    },
+    licenca: [
+      { p: 'Para fazer uma reunião pacífica na praça é preciso:', ops: ['Autorização do prefeito', 'Só aviso prévio à autoridade', 'Pagar uma taxa', 'Autorização judicial'], c: 1, exp: 'CF, art. 5º, XVI.' },
+      { p: 'A praça pública pode ser adquirida por usucapião?', ops: ['Sim, após 10 anos', 'Não: bens públicos não são usucapidos', 'Sim, se ninguém usar', 'Só pela igreja'], c: 1, exp: 'CF, art. 183, §3º; Código Civil, art. 102.' },
+      { p: 'Um banco quebrado da praça machucou um morador. Quem responde?', ops: ['Ninguém', 'O município', 'O morador', 'O fabricante do banco, só ele'], c: 1, exp: 'CF, art. 37, §6º.' },
+    ],
+  },
+  parquinho: {
+    nome: 'Praça com parquinho', icone: '🎠', area: 'Direito de brincar (ECA)', cor: '#FBC02D', cat: 'pracas', servico: 'lazer', fatorCap: .5,
+    custo: 140, nivel: 0,
+    efeito: { renda: 0, manutencao: 3, pop: 0, felicidade: 4 },
+    bonus: 'Escorregador, balanço e gangorra. Cresce com o uso e precisa de zeladoria.',
+    aula: {
+      resumo: 'Brincar é um direito da criança. O parquinho público deve ser seguro, bem cuidado e ter brinquedos para crianças com deficiência.',
+      pontos: [
+        'A criança tem direito de brincar, praticar esportes e divertir-se (ECA, art. 16, IV).',
+        'O lazer da criança é dever da família, da sociedade e do poder público, com absoluta prioridade (CF, art. 227; ECA, art. 4º).',
+        'Pelo menos 5% dos brinquedos dos parques de diversões públicos devem ser adaptados para crianças com deficiência (Lei 10.098/2000, art. 4º, parágrafo único, incluído pela Lei 13.443/2017).',
+        'Se um brinquedo quebrado machuca uma criança, a prefeitura responde pelo dano, mesmo sem culpa (CF, art. 37, §6º).',
+      ],
+      pratica: 'O balanço da praça está com a corrente solta há meses e uma criança caiu? O município responde pelo dano: conservar o brinquedo é obrigação dele.',
+    },
+    licenca: [
+      { p: 'O direito de brincar está no:', ops: ['Código de Trânsito', 'Estatuto da Criança e do Adolescente (art. 16, IV)', 'Código Penal', 'Código Florestal'], c: 1, exp: 'ECA, art. 16, IV.' },
+      { p: 'Que parte dos brinquedos do parquinho público deve ser adaptada para crianças com deficiência?', ops: ['Nenhuma', 'Pelo menos 5%', '100%', 'Só se alguém pedir'], c: 1, exp: 'Lei 10.098/2000, art. 4º, parágrafo único (Lei 13.443/2017).' },
+      { p: 'O lazer das crianças é dever de quem?', ops: ['Só dos pais', 'Da família, da sociedade e do poder público', 'Só da escola', 'De ninguém'], c: 1, exp: 'CF, art. 227; ECA, art. 4º.' },
+    ],
+  },
+  pracaAlimentacao: {
+    nome: 'Praça de alimentação', icone: '🌮', area: 'Quiosques em espaço público', cor: '#E64A19', cat: 'pracas',
+    custo: 180, nivel: 1,
+    efeito: { renda: 12, manutencao: 2, pop: 0, felicidade: 3 },
+    bonus: 'Quiosques em volta de mesinhas: a prefeitura cobra pela permissão de uso.',
+    aula: {
+      resumo: 'Os quiosques da praça ocupam um bem público. Quem fica com cada um deve ser escolhido de forma impessoal, e a prefeitura pode cobrar pelo uso.',
+      pontos: [
+        'O quiosque em praça usa bem público e depende de permissão ou concessão de uso do município (Código Civil, arts. 99, I, e 103).',
+        'O uso pode ser cobrado, conforme a lei do município (Código Civil, art. 103).',
+        'A escolha de quem vai explorar cada quiosque deve respeitar a impessoalidade, com seleção pública (CF, art. 37, caput).',
+        'Cada quiosque segue as regras sanitárias e do Código de Defesa do Consumidor.',
+      ],
+      pratica: 'O prefeito quer dar o melhor quiosque ao cunhado, sem seleção? Fere a impessoalidade (CF, art. 37): a escolha deve ser pública e igual para todos.',
+    },
+    licenca: [
+      { p: 'Para abrir um quiosque na praça é preciso:', ops: ['Nada, é só chegar', 'Permissão ou concessão de uso do município', 'Autorização do vizinho', 'Escritura do terreno'], c: 1, exp: 'Código Civil, arts. 99, I, e 103.' },
+      { p: 'O prefeito dá um quiosque ao primo, sem seleção. Isso fere:', ops: ['Nada', 'A impessoalidade (CF, art. 37)', 'Só o Código de Trânsito', 'O direito de greve'], c: 1, exp: 'CF, art. 37, caput.' },
+      { p: 'A prefeitura pode cobrar pelo uso do quiosque?', ops: ['Não', 'Pode, conforme a lei local', 'Só o governo federal pode', 'Só em dezembro'], c: 1, exp: 'Código Civil, art. 103.' },
+    ],
+  },
+  calcadao: {
+    nome: 'Calçadão', icone: '🚶', area: 'Mobilidade: pedestre em primeiro lugar', cor: '#A1887F', cat: 'pracas',
+    custo: 120, nivel: 1,
+    efeito: { renda: 0, manutencao: 2, pop: 0, felicidade: 3 },
+    bonus: 'Só para pedestres, com bancos e floreiras: as lojas encostadas nele vendem 25% mais.',
+    aula: {
+      resumo: 'O calçadão tira os carros e dá a rua às pessoas. A lei de mobilidade manda priorizar quem anda a pé e de bicicleta.',
+      pontos: [
+        'A Política Nacional de Mobilidade Urbana dá prioridade aos modos de transporte não motorizados sobre os motorizados (Lei 12.587/2012, art. 6º, II).',
+        'Ao pedestre é assegurado o uso dos passeios e das passagens a ele destinadas (CTB, art. 68).',
+        'Vias e espaços públicos devem ser acessíveis às pessoas com deficiência ou mobilidade reduzida (Lei 10.098/2000, art. 3º).',
+        'Ruas de pedestres com comércio movimentado aumentam as vendas e a segurança: mais gente na rua, mais "olhos" sobre ela.',
+      ],
+      pratica: 'Um motorista quer estacionar no calçadão para "só pegar uma encomenda"? Não pode: o espaço é dos pedestres (CTB, art. 68).',
+    },
+    licenca: [
+      { p: 'A lei de mobilidade urbana dá prioridade a:', ops: ['Carros particulares', 'Modos não motorizados, como a pé e de bicicleta', 'Caminhões', 'Motos'], c: 1, exp: 'Lei 12.587/2012, art. 6º, II.' },
+      { p: 'Ao pedestre é assegurado o uso:', ops: ['Da faixa da esquerda', 'Dos passeios e passagens a ele destinadas', 'Do acostamento da rodovia', 'De nada'], c: 1, exp: 'CTB, art. 68.' },
+      { p: 'O calçadão deve ser acessível a:', ops: ['Só a quem anda rápido', 'Pessoas com deficiência ou mobilidade reduzida, como todos os demais', 'Só a carros oficiais', 'Só aos lojistas'], c: 1, exp: 'Lei 10.098/2000, art. 3º.' },
+    ],
+  },
+});
+
+// a praça simples também passa a evoluir com o uso e precisar de zeladoria
+PREDIOS.praca.bonus = 'Cresce com o uso dos moradores e precisa de zeladoria.';
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
    CIDADE LEGAL — Renderizador isométrico (2.5D) em canvas
    Tudo é desenhado em coordenadas de grade (linha r, coluna c, altura z),
    projetadas na tela por pt(). Objetos são ordenados por profundidade (r + c)
@@ -9670,7 +10121,7 @@ const Cena = (() => {
       }
       g.userData.altura = .3;
     },
-    praca(g) {
+    praca(g, n, i) {
       const piso = caixa(.98, .03, .98, IMG.pedra_cor ? pbr('pedra', 1) : new THREE.MeshStandardMaterial({ map: texPedra })); piso.castShadow = false; g.add(piso);
       g.add(cilindro(.14, .16, .07, '#B0BEC5', 0, .03, 0, 20));
       g.add(cilindro(.12, .12, .02, mat('#4FC3F7', { emissive: '#06425E' }), 0, .09, 0, 20));
@@ -9682,6 +10133,7 @@ const Cena = (() => {
       g.add(cilindro(.012, .016, .45, '#37474F', -.32, .03, -.32, 6)); g.add(malha(new THREE.SphereGeometry(.04, 8, 6), lamp, -.32, .5, -.32));
       const pombos = [0, 1, 2].map(k => { const p = malha(new THREE.SphereGeometry(.018, 6, 5), mat('#90A4AE'), -.1 + k * .09, .045, .18); p.castShadow = false; g.add(p); return p; });
       g.userData.tick = t => { jato.scale.y = .8 + Math.abs(Math.sin(t * 3)) * .5; pombos.forEach((p, k) => { p.position.y = .045 + Math.max(0, Math.sin(t * 6 + k * 2)) * .012; }); };
+      detalhesPraca(g, i, [[-.4, .4], [.4, -.4]]);
       g.userData.altura = .55;
     },
   });
@@ -13279,6 +13731,10 @@ const Cena = (() => {
     pontoAcessivel: { n: 3, parados: true }, shopping: { n: 5, raio: .46 }, teatro: { n: 4, fila: true }, museu: { n: 3, raio: .46 }, biblioteca: { n: 2, raio: .46 }, rodoviaria: { n: 4, parados: true }, templo: { n: 2, raio: .47 }, cultura: { n: 3, raio: .47 }, condominio: { n: 2, raio: .47 }, saude: { n: 6, fila: true, lotacao: 'saude' },
     creche: { n: 2, criancas: 3, raio: .42 }, defensoria: { n: 3, fila: true }, procon: { n: 3, fila: true }, cras: { n: 3, fila: true }, hospital: { n: 3, parados: true }, delegaciaMulher: { n: 2, fila: true }, trabalhoApp: { n: 3, parados: true }, encomendas: { n: 3, fila: true }, caps: { n: 3, raio: .44 }, reurb: { n: 2, raio: .46 },
     lagoa: { n: 3, criancas: 1, raio: .47 }, pontoOnibus: { n: 2, parados: true }, iluminacao: { n: 2, raio: .33 },
+    padaria: { n: 2, fila: true }, farmacia: { n: 2, fila: true }, acougue: { n: 1, fila: true }, petshop: { n: 1, raio: .46 }, salao: { n: 1, fila: true }, lavanderia: { n: 1, fila: true },
+    lanchonete: { n: 3, raio: .46 }, sorveteria: { n: 3, criancas: 2, raio: .46 }, restaurante: { n: 3, raio: .47 }, bar: { n: 4, raio: .46 }, roupas: { n: 2, raio: .47 }, eletronicos: { n: 2, fila: true },
+    oficina: { n: 1, raio: .47 }, bancaJornal: { n: 2, raio: .4 }, foodTruck: { n: 3, raio: .36 }, camelodromo: { n: 5, raio: .3 },
+    pracaCoreto: { n: 4, raio: .33 }, parquinho: { n: 2, criancas: 4, raio: .3 }, pracaAlimentacao: { n: 4, raio: .22 }, calcadao: { n: 5, raio: .38 },
   };
   function criarFrequentadores(g, tipo, semente) {
     const f = FREQUENTADORES[tipo];
@@ -13294,10 +13750,10 @@ const Cena = (() => {
     }
     if (f.lotacao) g.userData.lotacao = f.lotacao;
     // passeando com o cachorro nas praças, parques e lagoas
-    if (['parque', 'praca', 'lagoa'].includes(tipo)) { const dono = g.userData.gente.find(e => e.modo === 'roda' && e.raio); if (dono) { dono.cao = criarCachorro(semente); g.add(dono.cao); } }
+    if (['parque', 'praca', 'lagoa', 'pracaCoreto', 'calcadao'].includes(tipo)) { const dono = g.userData.gente.find(e => e.modo === 'roda' && e.raio); if (dono) { dono.cao = criarCachorro(semente); g.add(dono.cao); } }
   }
   function moverFrequentadores(g, dt, t, luzes) {
-    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria', 'encomendas', 'reurb'].includes(l.tipo) && (hora >= 22 || hora < 6);
+    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria', 'encomendas', 'reurb', 'padaria', 'farmacia', 'acougue', 'petshop', 'salao', 'lavanderia', 'roupas', 'eletronicos', 'oficina', 'bancaJornal', 'camelodromo'].includes(l.tipo) && (hora >= 22 || hora < 6);
     // fila do posto cresce quando falta atendimento de saúde na cidade
     const naFila = g.userData.lotacao ? 2 + Math.min(4, Math.ceil(((window.lotacaoServicos || {})[g.userData.lotacao] || 0) / 15)) : 99;
     (g.userData.gente || []).forEach((e, k) => {
@@ -13961,6 +14417,290 @@ const Cena = (() => {
     return sp;
   }
 
+  /* ── Comércio de rua e praças (comercio.js) ──────────────────────────────── */
+  const listrado = (cor, cor2 = '#FFFFFF', n = 8) => new THREE.MeshStandardMaterial({ roughness: .8, map: canvasTex(64, 16, ctx => { for (let k = 0; k < n; k++) { ctx.fillStyle = k % 2 ? cor2 : cor; ctx.fillRect(k * 64 / n, 0, 64 / n, 16); } }) });
+  const nivelDoLote = i => (i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1);
+  // mesinha com cadeiras (e guarda-sol, se tiver cor)
+  function mesinha(det, x, z, corMesa, corCadeira, sol) {
+    det.push([new THREE.CylinderGeometry(.045, .045, .01, 12), corMesa, Mx(x, .1, z)], [new THREE.CylinderGeometry(.006, .006, .07, 6), '#616161', Mx(x, .065, z)]);
+    [[-.07, 0], [.07, 0]].forEach(([dx, dz]) => { det.push([new THREE.BoxGeometry(.04, .008, .04), corCadeira, Mx(x + dx, .07, z + dz)], [new THREE.BoxGeometry(.006, .045, .04), corCadeira, Mx(x + dx * 1.3, .095, z + dz)]); });
+    if (sol) { det.push([new THREE.CylinderGeometry(.004, .004, .2, 4), '#ECEFF1', Mx(x, .2, z)], [new THREE.ConeGeometry(.11, .05, 8), sol, Mx(x, .31, z)]); }
+  }
+  // varal de lampadinhas entre dois pontos (acende à noite)
+  function varalLuzes(g, a, b, y, n = 7) {
+    const partes = [];
+    for (let k = 0; k <= n; k++) { const f = k / n; partes.push([new THREE.SphereGeometry(.009, 6, 4), '#FFFFFF', Mx(a[0] + (b[0] - a[0]) * f, y - Math.sin(f * Math.PI) * .04, a[1] + (b[1] - a[1]) * f)]); }
+    g.add(malha(juntar(partes), matLampada));
+  }
+  // Loja de rua: corpo, vitrines, porta, faixa do letreiro, toldo e andares que crescem com o nível
+  function lojaRua(g, n, i, o) {
+    const nivel = nivelDoLote(i), W = o.W || .72, H = .42, D = o.D || .5, z = o.z === undefined ? -.1 : o.z, fz = z + D / 2;
+    calcada(g);
+    g.add(caixa(W, H, D, fachada(o.parede, 3, 1, { parede: o.mat || 'reboco', vidro: o.vidro }), 0, .03, z));
+    const det = [], vid = [], fundos = [];
+    if (!o.semVitrine) [-1, 1].forEach(sx => {
+      const cx = sx * W * .29;
+      det.push([new THREE.BoxGeometry(W * .34, .2, .012), '#263238', Mx(cx, .165, fz + .004)]);
+      vid.push([new THREE.BoxGeometry(W * .32, .18, .004), '#FFFFFF', Mx(cx, .165, fz + .013)]);
+      fundos.push([new THREE.BoxGeometry(W * .32, .18, .001), '#FFFFFF', Mx(cx, .165, fz + .0105)]);
+      det.push([new THREE.BoxGeometry(W * .36, .025, .03), '#B0A99E', Mx(cx, .055, fz + .015)]);
+      if (o.vitrine) o.vitrine(det, cx, fz + .012, sx);
+    });
+    det.push([new THREE.BoxGeometry(.15, .24, .012), '#263238', Mx(0, .15, fz + .004)]);       // porta
+    vid.push([new THREE.BoxGeometry(.13, .22, .004), '#FFFFFF', Mx(0, .15, fz + .013)]);
+    det.push([new THREE.BoxGeometry(W + .02, .1, .02), tom(o.parede, -.3), Mx(0, .335, fz + .008)]); // faixa do letreiro
+    det.push([new THREE.BoxGeometry(W + .03, .04, D + .03), '#E7E2D8', Mx(0, H + .05, z)]);         // platibanda
+    for (let k = 1; k < nivel; k++) {                                                              // sobrado: um andar por nível
+      const y = .03 + H + .04 + (k - 1) * .3;
+      g.add(caixa(W * .94, .28, D * .86, fachada(tom(o.parede, .08), 3, 1, { parede: o.mat === 'vidro' ? 'vidro' : 'reboco', vidro: o.vidro }), 0, y, z - .03));
+      det.push([new THREE.BoxGeometry(W * .97, .03, D * .9), '#E2DDD3', Mx(0, y + .295, z - .03)]);
+      det.push([new THREE.BoxGeometry(W * .5, .01, .06), '#ECE8E0', Mx(0, y + .02, z - .03 + D * .43 + .03)], [new THREE.BoxGeometry(W * .5, .004, .004), '#5D6D77', Mx(0, y + .07, z - .03 + D * .43 + .058)]);
+    }
+    if (nivel < 2) det.push([new THREE.BoxGeometry(.12, .05, .09), '#E0E0E0', Mx(W * .28, H + .095, z - .12)]); // ar-condicionado no telhado
+    const topo = H + .07 + (nivel - 1) * .3;
+    if (o.extra) o.extra(det, g, fz, topo, nivel);
+    if (fundos.length) { const f = malha(juntar(fundos), luzVitrine()); f.castShadow = false; g.add(f); }
+    g.add(malha(juntar(det), matVC(.7)));
+    const v = malha(juntar(vid), vidroGuarda()); v.castShadow = false; g.add(v);
+    if (o.toldo) {
+      const mt = listrado(o.toldo, o.toldo2);
+      const t = caixa(W * .92, .012, .17, mt, 0, .262, fz + .075); t.rotation.x = .38; g.add(t);
+      g.add(caixa(W * .92, .03, .006, mt, 0, .2, fz + .158));
+    }
+    g.userData.altura = topo + (o.alturaExtra || .1);
+    return { W, D, z, fz };
+  }
+  // Praças: canteiros e postes no nível 2, mais árvores e pergolado no 3; lixo e mato quando largada
+  function detalhesPraca(g, i, livres) {
+    const l = i >= 0 ? s.mapa[i] : null, nivel = l ? (l.nivel || 1) : 1, det = [];
+    const cantos = livres || [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]];
+    if (nivel >= 2) {
+      cantos.forEach(([x, z], k) => {
+        det.push([new THREE.BoxGeometry(.14, .04, .14), '#8D6E63', Mx(x, .05, z)]);
+        for (let f = 0; f < 4; f++) det.push([new THREE.IcosahedronGeometry(.02, 0), ['#E53935', '#FDD835', '#EC407A', '#AB47BC'][(f + k) % 4], Mx(x - .04 + (f % 2) * .08, .08, z - .04 + Math.floor(f / 2) * .08)]);
+      });
+      [[0, -.44], [0, .44]].forEach(([x, z]) => { det.push([new THREE.CylinderGeometry(.008, .011, .38, 6), '#37474F', Mx(x, .22, z)]); });
+      g.add(malha(juntar([[new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(0, .42, -.44)], [new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(0, .42, .44)]]), matLampada));
+    }
+    if (nivel >= 3) {
+      [[-.42, 0], [.42, 0]].forEach(([x, z]) => { const a = arvore(1, .75); a.position.set(x, .03, z); g.add(a); });
+      [[-.12, -.44], [.12, -.44]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.012, .2, .012), '#6D4C41', Mx(x, .13, z)]));
+      det.push([new THREE.BoxGeometry(.3, .012, .08), '#8D6E63', Mx(0, .23, -.44)]);
+      for (let k = 0; k < 4; k++) det.push([new THREE.IcosahedronGeometry(.03, 0), '#66BB6A', Mx(-.12 + k * .08, .25, -.44)]);
+    }
+    if (l && l.suja) {
+      for (let k = 0; k < 9; k++) det.push([new THREE.BoxGeometry(.03, .006, .02), ['#ECEFF1', '#E53935', '#90A4AE', '#FDD835'][k % 4], Mx(Math.sin(k * 2.4) * .36, .036, Math.cos(k * 1.7) * .36, 0, k)]);
+      for (let k = 0; k < 8; k++) det.push([new THREE.ConeGeometry(.025, .09, 5), '#827717', Mx(Math.sin(k * 1.9 + 1) * .42, .075, Math.cos(k * 2.3) * .42)]);
+      det.push([new THREE.CylinderGeometry(.03, .025, .07, 8), '#5D6D77', Mx(.2, .05, -.25, 0, 0, Math.PI / 2)]); // lixeira caída
+    }
+    if (det.length) g.add(malha(juntar(det), matVC(.85)));
+  }
+  function bancoPraca(det, x, z, ry) {
+    det.push([new THREE.BoxGeometry(.2, .015, .06), '#8D6E63', Mx(x, .08, z, 0, ry)], [new THREE.BoxGeometry(.2, .05, .012), '#8D6E63', Mx(x - Math.sin(ry) * .028, .11, z - Math.cos(ry) * .028, 0, ry)]);
+    [-1, 1].forEach(k => det.push([new THREE.BoxGeometry(.015, .06, .05), '#455A64', Mx(x + Math.cos(ry) * k * .08, .05, z - Math.sin(ry) * k * .08, 0, ry)]));
+  }
+  Object.assign(MODELOS, {
+    padaria(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FFF3E0', toldo: '#8D5524', toldo2: '#F5E6C8',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) det.push([new THREE.IcosahedronGeometry(.018, 0), j ? '#C68A3E' : '#E0B072', Mx(cx - .07 + k * .047, .11 + j * .06, fz, 0, 0, 0, 1.7, .8, 1)]); },
+        extra: (det, g2, fz) => { mesinha(det, .26, fz + .2, '#FFFFFF', '#5D4037'); det.push([new THREE.BoxGeometry(.08, .12, .01), '#263238', Mx(-.25, .09, fz + .16, -.2)]); } });
+    },
+    farmacia(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#F1F8E9', vidro: '#A5D6A7',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) det.push([new THREE.BoxGeometry(.03, .04, .01), ['#FFFFFF', '#42A5F5', '#EF5350', '#66BB6A'][(k + j) % 4], Mx(cx - .06 + k * .04, .1 + j * .05, fz)]); } });
+      const cruz = new THREE.MeshStandardMaterial({ color: '#43A047', emissive: '#2E7D32', emissiveIntensity: .9 });
+      const sup = caixa(.012, .012, .1, '#90A4AE', W / 2 - .06, .43, fz + .05); g.add(sup);
+      g.add(malha(new THREE.BoxGeometry(.012, .1, .03), cruz, W / 2 - .06, .45, fz + .11)); g.add(malha(new THREE.BoxGeometry(.012, .03, .1), cruz, W / 2 - .06, .45, fz + .11));
+    },
+    acougue(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FAFAFA', toldo: '#C62828',
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.2, .06, .03), '#ECEFF1', Mx(cx, .09, fz)]); for (let k = 0; k < 5; k++) det.push([new THREE.IcosahedronGeometry(.016, 0), k % 2 ? '#C62828' : '#E57373', Mx(cx - .08 + k * .04, .13, fz, 0, 0, 0, 1.4, .7, 1)]); for (let k = 0; k < 3; k++) det.push([new THREE.BoxGeometry(.02, .06, .015), '#D84343', Mx(cx - .05 + k * .05, .21, fz)]); },
+        extra: det => { det.push([new THREE.BoxGeometry(.06, .02, .06), '#ECEFF1', Mx(-.3, .045, .3)]); } });
+    },
+    petshop(g, n, i) {
+      const { fz } = lojaRua(g, n, i, { parede: '#F3E5F5', toldo: '#8E24AA',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.04, .09, .025), ['#FFB300', '#43A047', '#E53935', '#1E88E5'][k], Mx(cx - .07 + k * .047, .115, fz)]); det.push([new THREE.CylinderGeometry(.03, .03, .015, 12), '#E53935', Mx(cx, .2, fz)]); } });
+      const cao = criarCachorro(n + 3); cao.position.set(.26, .03, fz + .2); cao.rotation.y = -.6; g.add(cao);
+      plaquinhaEmoji(g, '🐾', '#F3E5F5', -.26, .42, fz + .02, .08);
+    },
+    salao(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#FCE4EC', vidro: '#F8BBD0',
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.12, .14, .005), '#ECEFF1', Mx(cx, .17, fz - .006)], [new THREE.BoxGeometry(.07, .05, .05), '#212121', Mx(cx, .1, fz - .03)], [new THREE.BoxGeometry(.06, .07, .01), '#212121', Mx(cx, .14, fz - .05)]); } });
+      const poste = cilindro(.018, .018, .16, listrado('#E53935', '#FFFFFF', 6), -W / 2 + .045, .12, fz + .03, 12); poste.rotation.z = .0; g.add(poste);
+      g.add(cilindro(.02, .02, .02, '#B0BEC5', -W / 2 + .045, .1, fz + .03, 12)); g.add(cilindro(.02, .02, .02, '#B0BEC5', -W / 2 + .045, .28, fz + .03, 12));
+      g.userData.tick = t => { poste.rotation.y = reduzido ? 0 : t * 2; };
+    },
+    lavanderia(g, n, i) {
+      lojaRua(g, n, i, { parede: '#E1F5FE', vidro: '#81D4FA', toldo: '#0288D1',
+        vitrine: (det, cx, fz) => { [-1, 1].forEach(k => { det.push([new THREE.BoxGeometry(.08, .1, .04), '#FAFAFA', Mx(cx + k * .05, .12, fz - .025)], [new THREE.CylinderGeometry(.025, .025, .006, 14), '#37474F', Mx(cx + k * .05, .12, fz - .003, Math.PI / 2)]); }); } });
+      plaquinhaEmoji(g, '🧺', '#E1F5FE', .28, .42, .17, .08);
+    },
+    lanchonete(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FFF8E1', toldo: '#F57C00', toldo2: '#FFEB3B', alturaExtra: .25,
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.2, .03, .04), '#BDBDBD', Mx(cx, .1, fz - .02)]); for (let k = 0; k < 3; k++) det.push([new THREE.CylinderGeometry(.02, .02, .025, 10), ['#FFB300', '#8D6E63', '#E53935'][k], Mx(cx - .05 + k * .05, .13, fz - .02)]); },
+        extra: (det, g2, fz, topo) => {
+          mesinha(det, -.24, fz + .22, '#FFFFFF', '#E53935', '#F57C00'); mesinha(det, .24, fz + .22, '#FFFFFF', '#E53935', '#FFEB3B');
+          [['#E0A040', .07, .05], ['#4E342E', .03, .045], ['#66BB6A', .012, .052], ['#E0A040', .05, .045]].reduce((y, [cor, h, r]) => { det.push([new THREE.CylinderGeometry(r, r, h, 14), cor, Mx(0, y + h / 2, -.1)]); return y + h; }, topo); // hambúrguer gigante no telhado
+        } });
+    },
+    sorveteria(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FCE4EC', toldo: '#EC407A', toldo2: '#FFFFFF', alturaExtra: .3,
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.035, .03, .04), ['#F8BBD0', '#FFF59D', '#A5D6A7', '#8D6E63'][k], Mx(cx - .06 + k * .04, .1, fz - .02)]); },
+        extra: (det, g2, fz, topo) => {
+          det.push([new THREE.ConeGeometry(.05, .16, 12), '#D7A15A', Mx(0, topo + .08, -.1, Math.PI)], [new THREE.SphereGeometry(.06, 12, 8), '#F48FB1', Mx(0, topo + .19, -.1)], [new THREE.SphereGeometry(.05, 12, 8), '#FFF9C4', Mx(0, topo + .27, -.1)]);
+          bancoPraca(det, .25, fz + .22, 0);
+        } });
+    },
+    restaurante(g, n, i) {
+      lojaRua(g, n, i, { parede: '#EFEBE9', mat: 'tijolo', toldo: '#2E7D32', toldo2: '#FFFFFF', W: .82,
+        vitrine: (det, cx, fz) => { mesinha(det, cx, fz - .08, '#FFFFFF', '#6D4C41'); },
+        extra: (det, g2, fz) => {
+          [[-.3, '#FFFFFF'], [0, '#FFFFFF'], [.3, '#FFFFFF']].forEach(([x, c]) => mesinha(det, x, fz + .22, c, '#5D4037', '#C62828'));
+          [[-.42, fz + .05], [.42, fz + .05]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.03, .022, .06, 8), '#5D4037', Mx(x, .06, z)], arbusto(x, z, .04)));
+        } });
+    },
+    bar(g, n, i) {
+      const { fz } = lojaRua(g, n, i, { parede: '#FFE0B2', mat: 'tijolo', toldo: '#FFA000', toldo2: '#4E342E',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 5; k++) det.push([new THREE.CylinderGeometry(.01, .012, .06, 6), ['#558B2F', '#6D4C41', '#F9A825'][k % 3], Mx(cx - .08 + k * .04, .2, fz - .01)]); det.push([new THREE.BoxGeometry(.22, .012, .03), '#8D6E63', Mx(cx, .17, fz - .01)]); },
+        extra: (det, g2, fz) => {
+          [[-.28, .22], [0, .3], [.28, .22]].forEach(([x, dz]) => mesinha(det, x, fz + dz, '#FDD835', '#FDD835')); // mesa e cadeira de plástico amarelas
+          for (let k = 0; k < 3; k++) det.push([new THREE.BoxGeometry(.08, .04, .06), '#C62828', Mx(-.4, .05 + k * .042, fz + .08)]); // engradados
+          [[-.4, fz + .32], [.4, fz + .32]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.006, .006, .34, 5), '#5D4037', Mx(x, .2, z)]));
+        } });
+      varalLuzes(g, [-.4, fz + .32], [.4, fz + .32], .36);
+    },
+    roupas(g, n, i) {
+      lojaRua(g, n, i, { parede: '#F3E5F5', W: .78, mat: 'vidro', vidro: '#CE93D8',
+        vitrine: (det, cx, fz, sx) => { [-1, 0, 1].forEach(k => { det.push([new THREE.CylinderGeometry(.018, .025, .1, 8), ['#7B1FA2', '#E91E63', '#1E88E5'][(k + 1 + (sx > 0 ? 1 : 0)) % 3], Mx(cx + k * .07, .13, fz - .03)], [new THREE.SphereGeometry(.014, 8, 6), '#ECEFF1', Mx(cx + k * .07, .195, fz - .03)], [new THREE.CylinderGeometry(.003, .003, .06, 4), '#9E9E9E', Mx(cx + k * .07, .07, fz - .03)]); }); } });
+    },
+    eletronicos(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#E3F2FD', W: .8, mat: 'vidro', vidro: '#64B5F6',
+        vitrine: (det, cx, fz) => { [[-.06, .17, .09, .06], [.06, .17, .09, .06], [0, .1, .16, .05]].forEach(([dx, y, w, h]) => det.push([new THREE.BoxGeometry(w, h, .01), '#212121', Mx(cx + dx, y, fz - .02)])); } });
+      const tela = new THREE.MeshStandardMaterial({ color: '#0D47A1', emissive: '#1E88E5', emissiveIntensity: .7 });
+      [[-W * .29 - .06, .17, .08, .05], [-W * .29 + .06, .17, .08, .05], [W * .29 - .06, .17, .08, .05], [W * .29 + .06, .17, .08, .05], [-W * .29, .1, .15, .04], [W * .29, .1, .15, .04]].forEach(([x, y, w, h]) => g.add(malha(new THREE.PlaneGeometry(w, h), tela, x, y, fz - .014)));
+    },
+    oficina(g, n, i) {
+      calcada(g);
+      const nivel = nivelDoLote(i), z = -.08, D = .56, fz = z + D / 2, det = [];
+      g.add(caixa(.84, .4, D, fachada('#CFD8DC', 3, 1, { parede: 'concreto' }), 0, .03, z));
+      det.push([new THREE.BoxGeometry(.46, .3, .02), '#263238', Mx(-.1, .18, fz + .002)]);                     // portão aberto
+      det.push([new THREE.BoxGeometry(.48, .06, .04), '#FBC02D', Mx(-.1, .36, fz + .01)]);
+      det.push([new THREE.BoxGeometry(.86, .1, .02), '#37474F', Mx(0, .45, fz + .008)]);
+      for (let k = 0; k < 3; k++) det.push([new THREE.TorusGeometry(.035, .015, 6, 12), '#212121', Mx(.3, .05 + k * .03, fz + .12, Math.PI / 2)]); // pneus empilhados
+      det.push([new THREE.CylinderGeometry(.03, .03, .08, 10), '#1565C0', Mx(.38, .07, fz + .04)]);                  // tambor de óleo usado
+      det.push([new THREE.BoxGeometry(.06, .05, .03), '#C62828', Mx(.38, .06, fz - .04)]);
+      if (nivel >= 2) { g.add(caixa(.4, .26, D * .8, fachada('#B0BEC5', 2, 1, { parede: 'concreto' }), .2, .43, z - .04)); det.push([new THREE.BoxGeometry(.42, .02, D * .82), '#90A4AE', Mx(.2, .7, z - .04)]); }
+      g.add(malha(juntar(det), matVC(.7)));
+      carroParado(g, 'carro', ['#E53935', '#1E88E5', '#FDD835'][n % 3], -.1, fz - .02);
+      g.userData.altura = nivel >= 2 ? .8 : .55;
+    },
+    bancaJornal(g, n) {
+      calcada(g);
+      const det = [];
+      det.push([new THREE.BoxGeometry(.38, .3, .26), '#2E7D32', Mx(0, .18, -.02)], [new THREE.BoxGeometry(.46, .02, .34), '#1B5E20', Mx(0, .34, .01)]);
+      for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) det.push([new THREE.BoxGeometry(.055, .07, .006), ['#E53935', '#FDD835', '#1E88E5', '#FFFFFF', '#AB47BC', '#FB8C00'][(k + j * 2 + n) % 6], Mx(-.14 + k * .07, .1 + j * .075, .113)]);
+      bancoPraca(det, .3, .3, 0); det.push(arbusto(-.36, .36, .06));
+      g.add(malha(juntar(det), matVC(.75)));
+      const a = arvore(n % 2, .7); a.position.set(-.36, .03, -.34); g.add(a);
+      g.userData.altura = .5;
+    },
+    foodTruck(g, n) {
+      g.add(caixa(.96, .03, .96, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')));
+      const cor = ['#00ACC1', '#F57C00', '#7CB342'][n % 3], det = [];
+      det.push([new THREE.BoxGeometry(.5, .24, .24), cor, Mx(-.04, .2, -.18)], [new THREE.BoxGeometry(.14, .17, .22), tom(cor, -.2), Mx(.27, .165, -.18)]);
+      det.push([new THREE.BoxGeometry(.1, .08, .23), '#263238', Mx(.29, .2, -.18)]);                                   // para-brisa
+      det.push([new THREE.BoxGeometry(.28, .09, .01), '#263238', Mx(-.06, .24, -.055)], [new THREE.BoxGeometry(.3, .02, .03), '#B0BEC5', Mx(-.06, .19, -.045)]);
+      [[-.2, -.06], [.12, -.06], [-.2, -.3], [.12, -.3], [.27, -.06], [.27, -.3]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.035, .035, .03, 12), '#212121', Mx(x, .05, z, Math.PI / 2)]));
+      [[-.25, .2], [.05, .28], [.32, .18]].forEach(([x, z], k) => mesinha(det, x, z, '#FFFFFF', ['#E53935', '#FDD835', '#1E88E5'][k]));
+      [[-.44, .42], [.44, .42]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.006, .006, .38, 5), '#5D4037', Mx(x, .22, z)]));
+      g.add(malha(juntar(det), matVC(.6)));
+      const t = caixa(.3, .01, .12, listrado(cor), -.06, .3, -.01); t.rotation.x = .3; g.add(t);
+      varalLuzes(g, [-.44, .42], [.44, .42], .4);
+      plaquinhaEmoji(g, ['🌮', '🍔', '🥤'][n % 3], '#FFFFFF', -.04, .27, -.057, .07);
+      g.userData.altura = .5;
+    },
+    camelodromo(g, n) {
+      g.add(caixa(.96, .03, .96, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')));
+      const partes = [];
+      [[-.24, -.24, 0], [.24, -.24, 0], [-.24, .24, Math.PI], [.24, .24, Math.PI], [-.24, 0, Math.PI / 2], [.24, 0, -Math.PI / 2]].forEach(([x, z, r], k) => barraca(partes, x, z, r, ['#1E88E5', '#E53935', '#FDD835', '#43A047', '#8E24AA', '#FB8C00'][k], k + n));
+      [[-.44, -.44], [.44, -.44], [-.44, .44], [.44, .44]].forEach(([x, z]) => partes.push([new THREE.BoxGeometry(.025, .42, .025), '#90A4AE', Mx(x, .24, z)]));
+      partes.push([new THREE.BoxGeometry(.6, .06, .02), '#F9A825', Mx(0, .38, .45)]);
+      g.add(malha(juntar(partes), matVC(.8)));
+      const teto = caixa(.96, .02, .96, mat('#64B5F6', { transparent: true, opacity: .55 }), 0, .45, 0); teto.castShadow = false; g.add(teto);
+      g.userData.altura = .6;
+    },
+    pracaCoreto(g, n, i) {
+      const piso = caixa(.98, .03, .98, IMG.pedra_cor ? pbr('pedra', 1) : new THREE.MeshStandardMaterial({ map: texPedra })); piso.castShadow = false; g.add(piso);
+      const det = [];
+      det.push([new THREE.CylinderGeometry(.22, .23, .07, 8), '#ECEFF1', Mx(0, .065, 0)]);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; det.push([new THREE.CylinderGeometry(.008, .008, .22, 6), '#FFFFFF', Mx(Math.cos(a) * .19, .21, Math.sin(a) * .19)]); }
+      det.push([new THREE.CylinderGeometry(.2, .2, .02, 8, 1, true), '#FFFFFF', Mx(0, .14, 0)]);
+      det.push([new THREE.ConeGeometry(.26, .14, 8), '#C62828', Mx(0, .39, 0)], [new THREE.SphereGeometry(.02, 8, 6), '#FDD835', Mx(0, .47, 0)]);
+      [[-.36, .1, Math.PI / 2], [.36, .1, -Math.PI / 2], [0, .38, 0], [-.1, -.38, Math.PI]].forEach(([x, z, r]) => bancoPraca(det, x, z, r));
+      g.add(malha(juntar(det), matVC(.75)));
+      // músicos da banda no coreto
+      [0, 1, 2].forEach(k => { const p = criarPessoa(n + k * 5); const a = k / 3 * Math.PI * 2; p.position.set(Math.cos(a) * .1, .1, Math.sin(a) * .1); p.rotation.y = -a - Math.PI / 2; p.scale.setScalar(.9); g.add(p); });
+      [[-.38, -.38], [.38, -.38]].forEach(([x, z]) => { const a = arvore(2, .8); a.position.set(x, .03, z); g.add(a); });
+      detalhesPraca(g, i, [[-.4, .4], [.4, .4]]);
+      g.userData.altura = .55;
+    },
+    parquinho(g, n, i) {
+      const piso = caixa(.98, .03, .98, mat('#7CB342')); piso.castShadow = false; g.add(piso);
+      const areia = caixa(.66, .012, .6, mat('#E8D5A3'), 0, .03, -.05); areia.castShadow = false; g.add(areia);
+      const det = [];
+      // escorregador: escada, plataforma e rampa
+      det.push([new THREE.BoxGeometry(.012, .22, .012), '#1E88E5', Mx(-.3, .14, -.26)], [new THREE.BoxGeometry(.012, .22, .012), '#1E88E5', Mx(-.3, .14, -.16)]);
+      for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.008, .008, .1), '#FDD835', Mx(-.3, .07 + k * .05, -.21)]);
+      det.push([new THREE.BoxGeometry(.1, .012, .1), '#E53935', Mx(-.25, .25, -.21)]);
+      det.push([new THREE.BoxGeometry(.26, .012, .08), '#FDD835', Mx(-.08, .15, -.21, 0, 0, -.72)]);
+      // balanço: pórtico
+      [[.1, -.32], [.1, -.04], [.38, -.32], [.38, -.04]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.012, .3, .012), '#E53935', Mx(x, .18, z)]));
+      det.push([new THREE.BoxGeometry(.3, .014, .014), '#E53935', Mx(.24, .33, -.32)], [new THREE.BoxGeometry(.3, .014, .014), '#E53935', Mx(.24, .33, -.04)]);
+      det.push([new THREE.BoxGeometry(.012, .014, .3), '#E53935', Mx(.24, .33, -.18)]);
+      // gangorra (base) e bancos para os pais
+      det.push([new THREE.BoxGeometry(.03, .05, .03), '#6D4C41', Mx(-.15, .055, .2)]);
+      [[.3, .36, Math.PI], [-.38, .32, Math.PI]].forEach(([x, z, r]) => bancoPraca(det, x, z, r));
+      det.push([new THREE.BoxGeometry(.04, .04, .04), '#8E24AA', Mx(.05, .05, .15)]); // brinquedo adaptado: balanço-cadeirinha
+      g.add(malha(juntar(det), matVC(.7)));
+      const balancos = [.18, .3].map(x => { const b = new THREE.Group(); b.position.set(x, .33, -.18); b.add(caixa(.004, .2, .004, '#90A4AE', -.025, -.2, 0)); b.add(caixa(.004, .2, .004, '#90A4AE', .025, -.2, 0)); b.add(caixa(.07, .01, .04, '#FDD835', 0, -.21, 0)); g.add(b); return b; });
+      const prancha = caixa(.32, .012, .04, '#43A047', 0, 0, 0); const gang = new THREE.Group(); gang.position.set(-.15, .085, .2); gang.add(prancha); g.add(gang);
+      g.userData.tick = t => { if (reduzido) return; balancos.forEach((b, k) => { b.rotation.z = Math.sin(t * 2.4 + k * 1.5) * .45; }); gang.rotation.z = Math.sin(t * 1.6) * .22; };
+      const a = arvore(1, .85); a.position.set(.4, .03, .38); g.add(a);
+      detalhesPraca(g, i, [[-.42, .42], [.42, -.42]]);
+      g.userData.altura = .5;
+    },
+    pracaAlimentacao(g, n, i) {
+      const piso = caixa(.98, .03, .98, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')); piso.castShadow = false; g.add(piso);
+      const det = [];
+      [[-.3, '#E64A19'], [0, '#00897B'], [.3, '#FBC02D']].forEach(([x, cor], k) => {
+        det.push([new THREE.BoxGeometry(.24, .2, .16), '#FFF8E1', Mx(x, .13, -.36)], [new THREE.BoxGeometry(.26, .02, .2), cor, Mx(x, .24, -.34)]);
+        det.push([new THREE.BoxGeometry(.2, .03, .02), '#8D6E63', Mx(x, .12, -.27)], [new THREE.BoxGeometry(.18, .07, .006), '#263238', Mx(x, .17, -.279)]);
+        det.push([new THREE.BoxGeometry(.2, .04, .01), cor, Mx(x, .29, -.26)]);
+      });
+      [[-.25, .05], [.25, .05], [-.25, .32], [.25, .32], [0, .2]].forEach(([x, z], k) => mesinha(det, x, z, '#FFFFFF', '#78909C', ['#E64A19', '#00897B', '#FBC02D', '#1E88E5', '#8E24AA'][k]));
+      g.add(malha(juntar(det), matVC(.75)));
+      [['🌮', -.3], ['🍕', 0], ['🍹', .3]].forEach(([e, x]) => plaquinhaEmoji(g, e, '#FFFFFF', x, .29, -.254, .05));
+      detalhesPraca(g, i, [[-.44, .44], [.44, .44]]);
+      g.userData.altura = .5;
+    },
+    calcadao(g, n, i) {
+      const ondas = new THREE.MeshStandardMaterial({ roughness: .9, map: canvasTex(128, 128, ctx => {
+        ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, 128, 128); ctx.fillStyle = '#3E3A36';
+        for (let y = -16; y < 140; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); for (let x = 0; x <= 128; x += 4) ctx.lineTo(x, y + Math.sin(x / 128 * Math.PI * 4) * 7); for (let x = 128; x >= 0; x -= 4) ctx.lineTo(x, y + 12 + Math.sin(x / 128 * Math.PI * 4) * 7); ctx.closePath(); ctx.fill(); }
+      }) });
+      const piso = caixa(1, .032, 1, ondas); piso.castShadow = false; g.add(piso);
+      const det = [];
+      [[-.3, -.3], [.3, .3]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.16, .06, .16), '#A1887F', Mx(x, .06, z)]));
+      bancoPraca(det, .3, -.3, Math.PI / 2); bancoPraca(det, -.3, .3, -Math.PI / 2);
+      [[-.42, 0], [.42, 0]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.008, .011, .4, 6), '#37474F', Mx(x, .23, z)]));
+      g.add(malha(juntar(det), matVC(.8)));
+      g.add(malha(juntar([[new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(-.42, .44, 0)], [new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(.42, .44, 0)]]), matLampada));
+      [[-.3, -.3], [.3, .3]].forEach(([x, z]) => { const a = arvore(1, .65); a.position.set(x, .09, z); g.add(a); });
+      detalhesPraca(g, i, [[-.38, .38], [.38, -.38]]);
+      g.userData.altura = .5;
+    },
+  });
+
   /* ── Detalhes de fachada: letreiros e aparelhos de ar-condicionado ─────── */
   // [texto, largura, altura, x, y, z, fundo, cor do texto] — z é a face da frente de cada modelo
   const LETREIROS = {
@@ -13986,6 +14726,11 @@ const Cena = (() => {
     caps: ['CAPS', .24, .07, .12, .35, .115, '#00796B'],
     cras: ['CRAS', .22, .06, 0, .36, .145, '#BF360C'], hospital: ['HOSPITAL · UPA 24h', .5, .06, 0, .5, .165, '#C62828'],
     direitoDigital: ['CRIMES CIBERNÉTICOS', .5, .05, 0, .3, .205, '#1A237E'],
+    padaria: ['PADARIA', .48, .07, 0, .335, .17, '#8D5524', '#FFF3E0'], farmacia: ['FARMÁCIA', .48, .07, 0, .335, .17, '#2E7D32'], acougue: ['AÇOUGUE', .48, .07, 0, .335, .17, '#B71C1C'],
+    petshop: ['PET SHOP', .48, .07, 0, .335, .17, '#8E24AA'], salao: ['SALÃO DE BELEZA', .5, .07, 0, .335, .17, '#AD1457'], lavanderia: ['LAVANDERIA', .48, .07, 0, .335, .17, '#0277BD'],
+    lanchonete: ['LANCHES', .48, .07, 0, .335, .17, '#E65100', '#FFEB3B'], sorveteria: ['SORVETES', .48, .07, 0, .335, .17, '#EC407A'], restaurante: ['RESTAURANTE', .56, .07, 0, .335, .17, '#3E2723', '#FFD54F'],
+    bar: ['BAR', .3, .07, 0, .335, .17, '#4E342E', '#FFC107'], roupas: ['MODA', .4, .07, 0, .335, .17, '#6A1B9A'], eletronicos: ['ELETRÔNICOS', .56, .07, 0, .335, .17, '#0D47A1'],
+    oficina: ['OFICINA MECÂNICA', .6, .07, 0, .45, .21, '#37474F', '#FBC02D'], bancaJornal: ['BANCA', .3, .045, 0, .3, .11, '#1B5E20'], camelodromo: ['CAMELÓDROMO', .56, .05, 0, .38, .461, '#F9A825', '#3E2723'],
   };
   const cacheLetreiro = {};
   function letreiro(g, tipo, n) {
@@ -14244,7 +14989,7 @@ const Cena = (() => {
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
       const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + (f => f.junta ? 'j' + f.con.join('') : f.o + f.con.filter(d => { const j = vizinhoNa(i, d); return j >= 0 && s.mapa[j] && s.mapa[j].tipo === 'ponteLocal' && formaPonte(j).junta; }).join(''))(formaPonte(i)) + (l.dupla ? 'd' : '') : tipo;
-      const chave = base && base + ':' + ((l && l.nivel) || 1) + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
+      const chave = base && base + ':' + ((l && l.nivel) || 1) + (l && l.suja ? ':suja' : '') + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
       if (tiposNoLote[i] === chave) return;
       if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
       if (predios[i]) { scene.remove(predios[i]); delete predios[i]; }
@@ -15455,7 +16200,8 @@ function ganharXp(qtd) {
 const MAX_NIVEL = 3;
 const multNivel = l => 1 + .5 * (((l && l.nivel) || 1) - 1);
 const multManut = l => 1 + .3 * (((l && l.nivel) || 1) - 1);
-const ampliavel = tipo => PREDIOS[tipo] && PREDIOS[tipo].cat !== 'enfeite' && !['prefeitura', 'ruaLocal', 'ponteLocal', 'iluminacao'].includes(tipo);
+const ampliavel = tipo => PREDIOS[tipo] && PREDIOS[tipo].cat !== 'enfeite' && !['prefeitura', 'ruaLocal', 'ponteLocal', 'iluminacao'].includes(tipo)
+  && !(typeof PRACAS !== 'undefined' && PRACAS.includes(tipo)); // praças evoluem com o uso (negocios.js)
 const custoAmpliar = l => Math.round(PREDIOS[l.tipo].custo * .8 * (l.nivel || 1));
 
 // Comércio e serviços privados vivem dos moradores: sem clientes, rendem menos
@@ -15550,7 +16296,7 @@ function empregos(pop) {
 }
 function potencialDoLote(i) {
   const p = PREDIOS[s.mapa[i].tipo];
-  return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1);
+  return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1) * (typeof bonusCalcadao === 'function' ? bonusCalcadao(i) : 1); // calçadão (negocios.js)
 }
 function rendaDoLote(i) {
   if (!funciona(i)) return 0; // sem acesso por rua não há clientes nem trabalhadores
@@ -15576,7 +16322,8 @@ function calcular() {
     manut += p.efeito.manutencao * multManut(t) * (typeof fatorConcessao === 'function' ? fatorConcessao(t.tipo) : 1); // paga mesmo sem acesso; concessionária paga metade
     if (!funciona(i)) return;
     popCap += p.efeito.pop * m;
-    if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade; else felBonus += p.efeito.felicidade * m;
+    const fp = typeof fatorPraca === 'function' ? fatorPraca(t) : 1; // praça evolui com o uso e rende menos largada (negocios.js)
+    if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade * fp; else felBonus += p.efeito.felicidade * m * fp;
   });
   // Serviços públicos: cada prédio atende quem mora no seu alcance, até a sua capacidade (~60 pessoas;
   // água, esgoto e energia pela rede, ~150). A conta é sobre a população real (moradias ocupadas), não sobre a capacidade.
@@ -15627,6 +16374,7 @@ function calcular() {
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
   if (typeof receitaGestao === 'function') renda += receitaGestao(); // IPTU progressivo do imóvel ocioso
   if (typeof receitaRegional === 'function') { renda += receitaRegional(pop); manut += custoRegional(); } // parcerias com os vizinhos (regiao.js)
+  if (typeof custoZeladoria === 'function') manut += custoZeladoria(); // contrato de zeladoria das praças (negocios.js)
   // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
@@ -15685,6 +16433,7 @@ function renderDica(c) {
   } else if (s.pendentes.length) {
     const pe = s.pendentes.find(x => x.oc) || s.pendentes.find(x => x.elei) || s.pendentes[0], l = s.mapa[pe.tile], p = l && (PREDIOS[l.tipo] || PREDIOS[l.via]);
     h = pe.elei ? '🗳️ <b>Campanha eleitoral!</b> Clique no balão da Prefeitura para fazer campanha.'
+      : pe.neg ? (pe.neg === 'proposta' ? '💼 <b>Uma empresa quer investir na cidade</b> — clique no balão ❗ para decidir.' : '⚡ <b>Surpresa na cidade</b> — clique no balão ❗ para decidir.')
       : pe.gest ? (pe.gest === 'ocioso' ? '🏚️ <b>Imóvel abandonado</b> na cidade — clique no balão para decidir.' : '🏛️ <b>Decisão de gestão</b> esperando você — clique no balão da Prefeitura.')
       : pe.oc ? `🚨 <b>${pe.oc === 'incendio' ? 'Incêndio' : 'Acidente'}</b> na cidade — clique no balão para agir.`
       : `❗ <b>${s.pendentes.length} cidadão(s)</b> esperando atendimento — clique no balão${p ? ` sobre ${p.icone} ${p.nome}` : ''}.`;
@@ -16054,6 +16803,7 @@ function abrirPredio(i) {
       <small>${(s.mapa[i].nivel || 1) < MAX_NIVEL ? 'Ampliar soma +50% aos efeitos (renda, moradores, felicidade e atendimento).' : 'Nível máximo.'}</small></div>` : ''}
     ${typeof extraPredio === 'function' ? extraPredio(i) : ''}
     ${typeof extraTransito === 'function' ? extraTransito(i) : ''}
+    ${typeof extraNegocios === 'function' ? extraNegocios(i) : ''}
     ${p.aula ? htmlAula(p) : `<p class="resumo">${p.cat === 'enfeite' ? 'Enfeites deixam a cidade mais agradável: cada um soma felicidade (até um limite de +12 no total).' : 'Obra de infraestrutura da cidade.'}${p.bonus ? ' ' + p.bonus : ''}</p>`}${extra}
     <div class="botoes">
       ${tipo !== 'prefeitura' && !s.mapa[i].tombado ? `<button class="btn perigo" id="m-demolir">${typeof ehPrivado === 'function' && ehPrivado(i) ? `🧨 Desapropriar e demolir (−${fmt(indenizacao(i))})` : `🧨 Demolir (+${fmt(Math.floor(valorInvestido(s.mapa[i]) / 2))})`}</button>` : ''}
@@ -16079,6 +16829,7 @@ function abrirPredio(i) {
     if (d) d.onclick = () => { fecharModal(); pedirDemolicao(i); };
     if (typeof aoAbrirPredio === 'function') aoAbrirPredio(i, cx);
     if (typeof aoAbrirTransito === 'function') aoAbrirTransito(i, cx);
+    if (typeof aoAbrirNegocios === 'function') aoAbrirNegocios(i, cx);
   });
 }
 
@@ -16218,6 +16969,7 @@ function arrecadarTurno(e) {
 function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
+  if (typeof mesNegocios === 'function') mesNegocios(c); // lojas crescem, praças evoluem, pedidos dos moradores (negocios.js)
   if (typeof aoFecharMes === 'function') aoFecharMes(c, saldo); // jornal com as notícias do mês que termina
   if (typeof mesRegional === 'function') mesRegional(c); // vizinhos cobram e propõem (regiao.js)
 
@@ -16272,6 +17024,7 @@ function proximoMes() {
     }
     if (p.elei) { registrar('🗳️ A campanha terminou sem que você decidisse nada: sem campanha, menos votos.'); return false; }
     if (p.oc) return false; // ocorrências se encerram sozinhas no fim do mês
+    if (p.neg) { if (typeof expirouNegocio === 'function') expirouNegocio(p); return false; }
     if (p.gest) { registrar(p.gest === 'ocioso' ? '🏚️ O imóvel abandonado continua sem uso: a decisão ficou para depois.' : '🏛️ Uma decisão de gestão ficou sem resposta e a população reclamou da demora.'); return false; }
     if (p.aud !== undefined) { registrar('⚖️ A audiência no Fórum ficou sem decisão e o processo atrasou. Justiça lenta deixa a cidade insatisfeita.'); return false; }
     registrar(`😤 Um cidadão desistiu de esperar no caso "<b>${CASOS[p.caso].titulo}</b>". A cidade ficou insatisfeita.`);
@@ -16281,6 +17034,7 @@ function proximoMes() {
   const novo = Math.random() < 0.85 ? gerarCaso() : null;
   const projeto = conta(s, 'camara') && Math.random() < .45 ? gerarProjeto() : null;
   if (projeto) setTimeout(() => toast('📜 Um projeto de lei chegou da Câmara para você sancionar ou vetar.'), 1200);
+  if (typeof surpresaDoMes === 'function') surpresaDoMes(); // empresário ou evento surpresa (negocios.js)
   aoPassarMes(); // desafios, orçamento participativo, bairros que crescem, audiências e revisão
   if (typeof aoPassarMesGestao === 'function') aoPassarMesGestao(c); // planos, concurso, contas, dilemas de gestão, cenário
   if (typeof aoAbrirMes === 'function') aoAbrirMes();
@@ -16462,6 +17216,7 @@ function abrirCaso(pend) {
   if (pend.oc) return abrirOcorrencia(pend);
   if (pend.elei) return abrirCampanha(pend);
   if (pend.gest) return abrirDilemaGestao(pend);
+  if (pend.neg) return abrirNegocio(pend);
   const i = pend.caso, c = CASOS[i], p = PREDIOS[c.predio];
   const restam = pend.expira - s.mes;
   const ordem = embaralhar(c.ops.map((t, k) => ({ t, i: k })));
@@ -17967,6 +18722,7 @@ function falasDosMoradores() {
   const pendentes = new Set((s.pendentes || []).map(p => p.tile));
   const LEI_ACESSO = 'Toda construção precisa de acesso por via ligada à cidade: as vias de circulação fazem parte da infraestrutura básica, junto com água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º), e as vias do loteamento devem se articular com as vias vizinhas (art. 4º, IV).';
   const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...(typeof f === 'function' ? f(i) : f) }); });
+  if (typeof falasNegocios === 'function') falasNegocios(por); // pedidos dos moradores e praças largadas (negocios.js)
   // 0) prédio sem acesso por rua: não funciona até chegar uma rua
   if (c.semAcesso && c.semAcesso.length)
     por(c.semAcesso, 1, { tipo: 'acesso', emoji: '🚧', texto: 'Não tem rua até aqui: ninguém consegue chegar, e nem água nem luz!', lei: LEI_ACESSO, solucao: 'ruaLocal' });
@@ -18023,6 +18779,7 @@ function abrirFala(f) {
   })();
   const botao = f.acao === 'orcamento' ? '<button class="btn primario" id="m-fala-acao">📊 Abrir o Orçamento</button>'
     : f.acao === 'gestao' ? '<button class="btn primario" id="m-fala-acao">🗺️ Ver o Plano Diretor (Gestão)</button>'
+    : f.acao === 'abrir' ? '<button class="btn primario" id="m-fala-acao">🔍 Ver a praça</button>'
     : p ? (bloqueado ? `<p class="nota">🔒 ${p.icone} ${p.nome} libera no título <b>${NIVEIS[p.nivel].titulo}</b>.</p>`
       : `<button class="btn primario" id="m-fala-acao">${semLicenca ? '📝 Tirar a licença de' : '🏗️ Construir'} ${p.icone} ${p.nome}</button>`) : '';
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">${f.emoji}</span>
@@ -18039,6 +18796,7 @@ function abrirFala(f) {
       fecharModal();
       if (f.acao === 'orcamento') return abrirOrcamento();
       if (f.acao === 'gestao') return abrirGestao();
+      if (f.acao === 'abrir') { if (Mapa.focar) Mapa.focar(f.alvo, true); return setTimeout(() => abrirPredio(f.alvo), 250); }
       if (semLicenca) return abrirAula(f.solucao, true);
       s.selecionado = f.solucao; render();
       toast(`🏗️ Escolha um terreno vazio para ${p.icone} ${p.nome}.`);
@@ -18138,7 +18896,7 @@ function abrirNecessidades() {
       <div><small>${esc(s.nome)} · ${nomeMes(s.mes)}</small><h2>Necessidades da cidade</h2></div></div>
     <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (isolados.length ? 1 : 0) + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
       return n ? `<b>${n} necessidade(s) em aberto.</b> ` : '<b>Nenhuma necessidade em aberto. 👏</b> '; })()}Cada prédio de serviço atende as moradias dentro do seu alcance, até a sua capacidade. Quem fica de fora reclama — e a felicidade cai.</p>
-    <ul class="nec-lista">${acesso}${linhas}${typeof blocosNecessidadesGestao === 'function' ? blocosNecessidadesGestao(c) : ''}${trabalho}${comercio}${transporte}${moradia}</ul>
+    <ul class="nec-lista">${acesso}${linhas}${typeof blocosNecessidadesGestao === 'function' ? blocosNecessidadesGestao(c) : ''}${typeof blocosNecessidadesNegocios === 'function' ? blocosNecessidadesNegocios(c) : ''}${trabalho}${comercio}${transporte}${moradia}</ul>
     <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => {
@@ -18229,6 +18987,7 @@ function montarJornal(c, saldo) {
     const p = PREDIOS[s.mapa[novas[0]].tipo], b = bairroDe(novas[0]);
     manchetes.push({ t: `Prefeitura inaugura ${p.nome} em ${b.nome}`, sub: novas.length > 1 ? `Mais ${novas.length - 1} obra(s) entregue(s) neste mês.` : 'Moradores comemoram a nova obra.', ic: p.icone });
   }
+  if (s.noticias && s.noticias.length) { manchetes.push(...s.noticias.slice(-2)); s.noticias = []; } // lojas, praças, pedidos e surpresas (negocios.js)
   (s.eventosMes || []).forEach(e => { const ev = EVENTOS[e]; if (ev) manchetes.push({ t: ev.titulo.replace(/^\S+\s/, ''), sub: ev.texto, ic: ev.titulo.split(' ')[0] }); });
   Object.keys(s.leis || {}).forEach(id => { if (!antes.leis.includes(id)) { const pl = PROJETOS_LEI.find(x => x.id === id); if (pl) manchetes.push({ t: `${{ sancionada: 'Prefeito sanciona', vetada: 'Prefeito veta', derrubada: 'STF derruba' }[s.leis[id]] || 'Arquivado'}: ${pl.titulo}`, sub: 'A decisão foi publicada no Diário Oficial.', ic: '📜' }); } });
   if (c.faltas.length) { const k = c.faltas[0]; manchetes.push({ t: `Moradores reclamam: falta ${SERVICOS[k].replace(/^\S+\s/, '')}`, sub: `${fmt(c.descoberto[k])} pessoas sem atendimento.`, ic: SERVICOS[k].split(' ')[0] }); }
@@ -19386,6 +20145,413 @@ addEventListener('viagem-fim', e => {
   if (Mapa && Mapa.focarVizinho) Mapa.focarVizinho(destino);
   setTimeout(() => abrirChegada(v), 900);
 });
+
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   CIDADE LEGAL — Negócios, praças e surpresas
+   • Lojas crescem sozinhas com o movimento (moradores perto, rua, calçadão e felicidade).
+   • Praças evoluem com o uso (nível 1 → 3) e se estragam sem zeladoria.
+   • Calçadão: lojas encostadas nele vendem 25% mais.
+   • Pedidos dos moradores: gente com nome pede um comércio ou praça perto de casa, com prazo.
+   • Empresários propõem abrir uma loja e pedem algo em troca: decidir dentro da lei.
+   • Eventos surpresa (show, inauguração, greve, visita do governador, fiscalização, aniversário).
+   Os prédios (aula, prova e 3D) ficam em comercio.js.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const COMERCIOS = ['padaria', 'farmacia', 'acougue', 'petshop', 'salao', 'lavanderia', 'lanchonete', 'sorveteria', 'restaurante', 'bar',
+  'camelodromo', 'foodTruck', 'bancaJornal', 'roupas', 'eletronicos', 'oficina'];
+const PRACAS = ['praca', 'pracaCoreto', 'parquinho', 'pracaAlimentacao', 'calcadao'];
+VAREJO.push(...COMERCIOS, 'pracaAlimentacao');
+PRIVADOS.push('comercio');
+const DE_BAIRRO = ['central', 'residencial', 'mista', 'zeis'], DO_CENTRO = ['central', 'mista'];
+Object.assign(USO_PERMITIDO, {
+  padaria: DE_BAIRRO, farmacia: DE_BAIRRO, acougue: DE_BAIRRO, petshop: DE_BAIRRO, salao: DE_BAIRRO, lavanderia: DE_BAIRRO,
+  lanchonete: DE_BAIRRO, sorveteria: DE_BAIRRO, bancaJornal: DE_BAIRRO, foodTruck: DE_BAIRRO,
+  restaurante: DO_CENTRO, bar: DO_CENTRO, roupas: DO_CENTRO, eletronicos: DO_CENTRO, camelodromo: DO_CENTRO,
+  oficina: ['mista', 'industrial'],
+});
+INCOMODO.bar = 1;
+FALAS_INCOMODO.bar = ['🍺', 'O som do bar aqui do lado vai até de madrugada: ninguém dorme!'];
+
+const dist8 = (a, b) => Math.max(Math.abs(Math.floor(a / LARGURA) - Math.floor(b / LARGURA)), Math.abs(a % LARGURA - b % LARGURA));
+const lotesPerto = (i, r) => { const o = [], r0 = Math.floor(i / LARGURA), c0 = i % LARGURA;
+  for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) { const rr = r0 + dr, cc = c0 + dc; if ((dr || dc) && rr >= 0 && rr < ALTURA && cc >= 0 && cc < LARGURA) o.push(rr * LARGURA + cc); }
+  return o; };
+const moradiasPerto = (i, r) => lotesPerto(i, r).filter(j => s.mapa[j] && ehMoradiaTipo(s.mapa[j].tipo) && funciona(j)).length;
+const noticia = (t, sub, ic) => { s.noticias = (s.noticias || []).concat({ t, sub, ic }).slice(-4); };
+const nomeComBairro = i => { const t = s.mapa[i], p = PREDIOS[t.tipo]; return `${p.icone} ${p.nome} de ${bairroDe(i).nome}`; };
+
+/* ── 1. Calçadão: as lojas encostadas nele vendem mais ───────────────────── */
+function bonusCalcadao(i) {
+  const t = s.mapa[i];
+  if (!t || t.tipo === 'calcadao' || !VAREJO.includes(t.tipo)) return 1;
+  return vizinhos4(i).some(j => s.mapa[j] && s.mapa[j].tipo === 'calcadao') ? 1.25 : 1;
+}
+
+/* ── 2. Lojas que crescem com o movimento ─────────────────────────────────── */
+const MOV_POR_NIVEL = 8;
+function movimentoDoMes(i) {
+  if (!funciona(i)) return 0;
+  const clientes = Math.min(1.5, moradiasPerto(i, 3) / 6);
+  return (s.demandaComercio === undefined ? 1 : s.demandaComercio) * clientes * (beiraRua(i) ? 1.2 : 1) * bonusCalcadao(i) * (.5 + (s.felicidade || 50) / 100);
+}
+function crescerComercio() {
+  s.mapa.forEach((t, i) => {
+    if (!t || !COMERCIOS.includes(t.tipo) || (t.nivel || 1) >= MAX_NIVEL) return;
+    t.mov = (t.mov || 0) + movimentoDoMes(i);
+    if (t.mov < MOV_POR_NIVEL * (t.nivel || 1)) return;
+    t.mov = 0; t.nivel = (t.nivel || 1) + 1;
+    const p = PREDIOS[t.tipo];
+    registrar(`📈 ${nomeComBairro(i)} cresceu com o movimento e subiu para o nível ${t.nivel}: mais vendas, mais empregos e mais ISS.`);
+    noticia(`${p.nome} de ${bairroDe(i).nome} cresce e amplia a loja`, 'O movimento do bairro fez o negócio prosperar.', p.icone);
+  });
+}
+
+/* ── 3. Praças: evoluem com o uso e pedem zeladoria ───────────────────────── */
+const ehPraca = t => !!t && PRACAS.includes(t.tipo);
+const USO_POR_NIVEL = 30, CUSTO_ZELADORIA = 3;
+const LEI_ZELADORIA = 'Praças são bens públicos de uso comum do povo (Código Civil, art. 99, I), e conservá-las é dever do município. Se um banco ou brinquedo quebrado machuca alguém, o município responde pelo dano, mesmo sem culpa (CF, art. 37, §6º).';
+// felicidade da praça: a simples cresce com o nível; qualquer praça largada rende só 30%
+function fatorPraca(t) {
+  if (!ehPraca(t)) return 1;
+  return (t.suja ? .3 : 1) * (t.tipo === 'praca' ? multNivel(t) : 1);
+}
+const usoDaPraca = i => moradiasPerto(i, 3) + (s.mapa[i].tipo === 'calcadao' ? vizinhos4(i).filter(j => s.mapa[j] && VAREJO.includes(s.mapa[j].tipo)).length * 2 : 0);
+const custoLimpeza = t => 12 + 6 * (t.nivel || 1);
+const custoZeladoria = () => s.zeladoria ? s.mapa.filter(ehPraca).length * CUSTO_ZELADORIA : 0;
+function mesPracas() {
+  s.mapa.forEach((t, i) => {
+    if (!ehPraca(t)) return;
+    const uso = usoDaPraca(i), p = PREDIOS[t.tipo];
+    t.cons = s.zeladoria ? 100 : Math.max(0, (t.cons === undefined ? 100 : t.cons) - (8 + Math.min(8, uso / 2)));
+    const antes = !!t.suja; t.suja = t.cons < 40;
+    if (t.suja && !antes) registrar(`🧹 ${nomeComBairro(i)} está largada: lixo, mato alto e brinquedo quebrado. Mande fazer a zeladoria (clique na praça).`);
+    if (t.suja || (t.nivel || 1) >= MAX_NIVEL) return;
+    t.uso = (t.uso || 0) + uso;
+    if (t.uso < USO_POR_NIVEL * (t.nivel || 1)) return;
+    t.uso = 0; t.nivel = (t.nivel || 1) + 1;
+    registrar(`🌳 ${nomeComBairro(i)} ficou mais bonita com o uso dos moradores: agora é nível ${t.nivel}, com ${t.nivel === 2 ? 'canteiros floridos e mais postes' : 'mais árvores, bancos e um espaço de convivência'}.`);
+    noticia(`${p.nome} de ${bairroDe(i).nome} vira ponto de encontro`, 'Moradores aproveitam a praça cada vez mais.', p.icone);
+  });
+}
+function limparPraca(i) {
+  const t = s.mapa[i], custo = custoLimpeza(t);
+  if (s.dinheiro < custo) return toast(`💰 A zeladoria custa ${fmt(custo)}.`);
+  s.dinheiro -= custo; t.cons = 100; t.suja = false;
+  registrar(`🧹 Zeladoria em ${nomeComBairro(i)}: limpeza, poda e conserto dos bancos e brinquedos (💰 ${custo}).`);
+  som('construir'); flutuar(i, `−${fmt(custo)} 💰`, 'neg'); render();
+}
+
+/* ── 4. Pedidos dos moradores ─────────────────────────────────────────────── */
+const NOMES_MORADORES = ['Dona Cida', 'Seu Jorge', 'Ana Clara', 'Pedro', 'Dona Marlene', 'Seu Tião', 'Juliana', 'Kauã', 'Dona Rosa', 'Seu Benedito',
+  'Luana', 'Dona Fátima', 'Davi', 'Helena', 'Seu Antônio', 'Larissa', 'Dona Socorro', 'Matheus', 'Yara', 'Seu Raimundo'];
+const PEDIDOS = {
+  padaria: 'Queria uma padaria aqui perto, para comprar pão quentinho de manhã!',
+  farmacia: 'Minha mãe toma remédio todo dia e a farmácia fica longe demais!',
+  acougue: 'Para comprar carne tenho de atravessar a cidade. Um açougue aqui ajudaria!',
+  petshop: 'Meu cachorro precisa de banho e ração, e não tem pet shop por perto!',
+  salao: 'Um salão de beleza no bairro daria trabalho para as vizinhas e um corte de cabelo para mim!',
+  lavanderia: 'Não tenho máquina de lavar. Uma lavanderia aqui perto salvaria a minha semana!',
+  lanchonete: 'Os jovens daqui não têm onde comer um lanche nem um primeiro emprego!',
+  sorveteria: 'Neste calor, uma sorveteria no bairro faria a alegria das crianças!',
+  restaurante: 'Falta um restaurante para o almoço de domingo com a família!',
+  bancaJornal: 'Sinto falta de uma banca para comprar o jornal e as figurinhas do meu neto!',
+  foodTruck: 'Um food truck aqui na rua deixaria a noite do bairro mais animada!',
+  roupas: 'Para comprar uma roupa tenho de ir até a cidade vizinha!',
+  parquinho: 'As crianças do bairro não têm onde brincar: queremos um parquinho!',
+  pracaCoreto: 'Que saudade de uma praça com coreto para a banda tocar no domingo!',
+  praca: 'Uma pracinha com banco e árvore aqui perto já faria diferença!',
+  mercado: 'O mercado fica longe: carrego as compras a pé por muitas quadras!',
+};
+const PRAZO_PEDIDO = 6, RAIO_PEDIDO = 4;
+const pedidoAtendido = p => lotesPerto(p.casa, RAIO_PEDIDO).some(j => s.mapa[j] && s.mapa[j].tipo === p.tipo && funciona(j));
+const recompensaPedido = p => Math.round(PREDIOS[p.tipo].custo * .4);
+function novoPedido() {
+  s.pedidos = s.pedidos || [];
+  if ((s.pop || 0) < 15 || s.pedidos.length >= 3) return null;
+  const n = nivelAtual(), casas = s.mapa.map((t, i) => (t && ehMoradiaTipo(t.tipo) && funciona(i) && !s.pedidos.some(p => p.casa === i) ? i : -1)).filter(i => i >= 0);
+  for (const casa of embaralhar(casas).slice(0, 12)) {
+    const tipos = Object.keys(PEDIDOS).filter(k => PREDIOS[k] && PREDIOS[k].nivel <= n && !s.pedidos.some(p => p.tipo === k)
+      && !lotesPerto(casa, RAIO_PEDIDO).some(j => s.mapa[j] && s.mapa[j].tipo === k));
+    if (!tipos.length) continue;
+    const usados = s.pedidos.map(p => p.nome), nomes = NOMES_MORADORES.filter(x => !usados.includes(x));
+    const p = { casa, tipo: tipos[Math.floor(Math.random() * tipos.length)], nome: nomes[Math.floor(Math.random() * nomes.length)], prazo: s.mes + PRAZO_PEDIDO, desde: s.mes };
+    s.pedidos.push(p);
+    registrar(`💬 ${p.nome}, de ${bairroDe(casa).nome}, pede: “${PEDIDOS[p.tipo]}” (${PREDIOS[p.tipo].icone} até ${RAIO_PEDIDO} quadras da casa, em ${PRAZO_PEDIDO} meses).`);
+    return p;
+  }
+  return null;
+}
+function verificarPedidos(fimDoMes) {
+  if (!s || !s.pedidos || !s.pedidos.length) return;
+  s.pedidos = s.pedidos.filter(p => {
+    const casa = s.mapa[p.casa];
+    if (!casa || !ehMoradiaTipo(casa.tipo)) return false; // a casa não existe mais
+    const pr = PREDIOS[p.tipo];
+    if (pedidoAtendido(p)) {
+      const din = recompensaPedido(p);
+      s.dinheiro += din; ganharXp(4); s.reputacao = Math.min(30, (s.reputacao || 0) + 2);
+      s.pedidosAtendidos = (s.pedidosAtendidos || 0) + 1;
+      registrar(`💌 ${p.nome} agradece: “Agora tenho ${pr.icone} ${pr.nome} perto de casa!” (+💰 ${din}, +4 XP, a confiança na prefeitura subiu).`);
+      noticia(`${p.nome} comemora: ${pr.nome} chegou ao bairro`, `Pedido dos moradores de ${bairroDe(p.casa).nome} foi atendido.`, '💌');
+      setTimeout(() => { toast(`💌 ${p.nome} agradece ${pr.icone} ${pr.nome} perto de casa! +💰 ${din}`, true); confete(40); som('certo'); }, 300);
+      return false;
+    }
+    if (fimDoMes && s.mes > p.prazo) {
+      s.reputacao = Math.max(-30, (s.reputacao || 0) - 2);
+      registrar(`😞 ${p.nome} desistiu de esperar ${pr.icone} ${pr.nome} perto de casa. A confiança na prefeitura caiu um pouco.`);
+      return false;
+    }
+    return true;
+  });
+}
+// verificarMissoes roda depois de cada obra: o pedido atendido agradece na hora
+const verificarMissoesBase = verificarMissoes;
+verificarMissoes = function () { verificarMissoesBase.apply(this, arguments); verificarPedidos(false); };
+
+// Balões: pedidos primeiro (com nome e prazo) e praças largadas
+function falasNegocios(por) {
+  (s.pedidos || []).forEach(p => {
+    const pr = PREDIOS[p.tipo], faltam = p.prazo - s.mes + 1;
+    por([p.casa], 1, { tipo: 'pedido', emoji: pr.icone, texto: `${PEDIDOS[p.tipo]} — ${p.nome} (faltam ${faltam} ${faltam === 1 ? 'mês' : 'meses'})`,
+      lei: `Pedido: ${pr.icone} ${pr.nome} a até ${RAIO_PEDIDO} quadras desta casa. Atender rende 💰 ${recompensaPedido(p)}, XP e confiança. A política urbana deve aproximar moradia, comércio e serviços: é a função social da cidade (CF, art. 182; Estatuto da Cidade, art. 2º, I).`,
+      solucao: p.tipo });
+  });
+  const largadas = s.mapa.map((t, i) => (t && t.suja && ehPraca(t) ? i : -1)).filter(i => i >= 0);
+  largadas.slice(0, 2).forEach(pr => {
+    const casas = lotesPerto(pr, 3).filter(j => s.mapa[j] && ehMoradiaTipo(s.mapa[j].tipo));
+    por(casas.length ? casas : [pr], 1, { tipo: 'praca', emoji: '🧹', texto: 'A praça aqui perto está largada: lixo, mato alto e brinquedo quebrado!', lei: LEI_ZELADORIA, acao: 'abrir', alvo: pr });
+  });
+}
+
+/* ── 5. Na janela do prédio ───────────────────────────────────────────────── */
+function extraNegocios(i) {
+  const t = s.mapa[i], partes = [];
+  if (COMERCIOS.includes(t.tipo)) {
+    const nivel = t.nivel || 1;
+    if (nivel < MAX_NIVEL) {
+      const pct = Math.min(1, (t.mov || 0) / (MOV_POR_NIVEL * nivel)), m = movimentoDoMes(i);
+      partes.push(`<div class="nota">📈 <b>Movimento da loja</b>: ${Math.round(pct * 100)}% para crescer sozinha ao nível ${nivel + 1}.${barraNecessidade(pct)}
+        <small>${m < .4 ? 'Pouco movimento: faltam moradias perto (até 3 quadras), rua na frente ou clientes felizes.' : m < 1 ? 'Movimento médio. Mais casas por perto ou um 🚶 calçadão ao lado ajudam.' : 'Movimento bom: a loja vai crescer logo!'}</small></div>`);
+    }
+    if (bonusCalcadao(i) > 1) partes.push('<p class="nota">🚶 Encostada no calçadão: vende 25% mais.</p>');
+  }
+  if (ehPraca(t)) {
+    const nivel = t.nivel || 1, cons = t.cons === undefined ? 100 : t.cons;
+    partes.push(`<div class="nota">🌳 <b>Praça nível ${nivel}</b>${nivel < MAX_NIVEL ? ` — uso dos moradores: ${Math.round(Math.min(1, (t.uso || 0) / (USO_POR_NIVEL * nivel)) * 100)}% para evoluir` : ' (máximo)'}.
+      ${nivel < MAX_NIVEL ? barraNecessidade(Math.min(1, (t.uso || 0) / (USO_POR_NIVEL * nivel))) : ''}
+      <small>Quanto mais moradias perto (até 3 quadras), mais gente usa e mais rápido ela ganha canteiros, postes e árvores.</small></div>
+      <div class="nota ${t.suja ? 'aviso' : ''}">🧹 <b>Conservação: ${Math.round(cons)}%</b>${barraNecessidade(cons / 100)}
+      <small>${t.suja ? 'Largada: rende só 30% da felicidade e não evolui. ' : ''}${s.zeladoria ? 'Zeladoria contratada: a prefeitura cuida de todas as praças.' : 'Sem zeladoria, a praça se desgasta todo mês (mais rápido quanto mais usada).'}</small>
+      <small class="lei">⚖️ ${LEI_ZELADORIA}</small></div>
+      <div class="botoes"><button class="btn" id="m-limpar" ${cons >= 100 ? 'disabled' : ''}>🧹 Fazer a zeladoria (💰 ${fmt(custoLimpeza(t))})</button>
+      <button class="btn" id="m-zeladoria">${s.zeladoria ? '✋ Encerrar o contrato de zeladoria' : `📝 Contratar zeladoria para todas (💰 ${CUSTO_ZELADORIA}/praça/mês)`}</button></div>`);
+  }
+  return partes.join('');
+}
+function aoAbrirNegocios(i, cx) {
+  const l = cx.querySelector('#m-limpar');
+  if (l) l.onclick = () => { limparPraca(i); abrirPredio(i); };
+  const z = cx.querySelector('#m-zeladoria');
+  if (z) z.onclick = () => {
+    s.zeladoria = !s.zeladoria;
+    if (s.zeladoria) { s.mapa.forEach(t => { if (ehPraca(t)) { t.cons = 100; t.suja = false; } }); registrar(`📝 A prefeitura contratou a zeladoria das praças (💰 ${CUSTO_ZELADORIA} por praça ao mês). Contratar serviço contínuo exige licitação (Lei 14.133/2021).`); }
+    else registrar('✋ O contrato de zeladoria das praças foi encerrado: agora cada praça precisa de limpeza avulsa.');
+    som('clique'); render(); abrirPredio(i);
+  };
+}
+
+/* ── 6. Empresários e eventos surpresa (balão ❗ no mapa) ─────────────────── */
+const PROPOSTAS = [
+  { id: 'farmaciaIptu', tipo: 'farmacia', quem: '💊 Rede FarmaBem', titulo: 'Farmácia pede isenção de IPTU',
+    texto: 'Abrimos uma farmácia na cidade amanhã mesmo. Só pedimos que o prefeito assine um decreto isentando a loja de IPTU por 10 anos.',
+    ops: ['Assinar o decreto: emprego vale mais que imposto', 'Isenção só por lei aprovada na Câmara, com o impacto no orçamento estimado. Sem decreto.', 'Exigir uma "ajuda" para a campanha em troca'], c: 1,
+    exp: 'Isenção de imposto só pode ser dada por lei específica do município, não por decreto (CF, art. 150, §6º), e a renúncia de receita precisa da estimativa de impacto no orçamento (LRF, art. 14). Pedir vantagem em troca é corrupção passiva (Código Penal, art. 317).',
+    base: 'CF, art. 150, §6º; LC 101/2000, art. 14' },
+  { id: 'mesasCalcada', tipo: 'restaurante', quem: '🍽️ Cantina Bella Nonna', titulo: 'Mesas na calçada inteira',
+    texto: 'Queremos abrir um restaurante, com mesas ocupando a calçada toda, de parede a parede. O pedestre que ande na rua.',
+    ops: ['Liberar: a calçada fica mais bonita com mesas', 'Permitir mesas só com permissão de uso e deixando uma faixa livre e acessível para os pedestres', 'Proibir qualquer mesa na calçada, para sempre'], c: 1,
+    exp: 'A calçada é do pedestre (CTB, art. 68) e deve ter rota acessível (Lei 10.098/2000, art. 3º). O município pode permitir mesas, por permissão de uso, desde que sobre uma faixa livre para quem anda a pé e para cadeirantes.',
+    base: 'CTB, art. 68; Lei 10.098/2000, art. 3º; Código Civil, art. 103' },
+  { id: 'semCarteira', tipo: 'eletronicos', quem: '📱 MegaTech', titulo: 'Contratar sem carteira assinada',
+    texto: 'Abrimos uma loja de eletrônicos com 15 vagas. Mas, nos primeiros 6 meses, todo mundo trabalha sem carteira assinada, "em teste".',
+    ops: ['Tudo bem: emprego sem carteira é melhor que nada', 'Não: o contrato de experiência é com carteira assinada e dura no máximo 90 dias', 'Aceitar se metade das vagas for para indicados da prefeitura'], c: 1,
+    exp: 'O empregador deve anotar a carteira de trabalho do empregado (CLT, art. 29). O contrato de experiência é um contrato de trabalho, com carteira assinada, e não pode passar de 90 dias (CLT, art. 445, parágrafo único). Vagas para "indicados" ferem a impessoalidade (CF, art. 37).',
+    base: 'CLT, arts. 29 e 445, parágrafo único' },
+  { id: 'barMadrugada', tipo: 'bar', quem: '🍺 Boteco do Zé', titulo: 'Som ao vivo até as 5h',
+    texto: 'Quero abrir um bar com música ao vivo até as 5 da manhã, numa rua de casas. O alvará é com a prefeitura, né?',
+    ops: ['Liberar: o dono escolhe o horário', 'Seguir a lei municipal de horário e de barulho: perto de casas, nada de som alto de madrugada', 'Fechar todos os bares da cidade às 18h'], c: 1,
+    exp: 'Quem fixa o horário do comércio é o município (Súmula Vinculante 38 do STF), e perturbar o sossego dos vizinhos com som alto é contravenção penal (Decreto-Lei 3.688/1941, art. 42). Proibir tudo, sem razão, fere a livre iniciativa (CF, art. 170).',
+    base: 'Súmula Vinculante 38 do STF; Decreto-Lei 3.688/1941, art. 42' },
+  { id: 'oleoUsado', tipo: 'oficina', quem: '🔧 Auto Center Turbo', titulo: 'Onde jogar o óleo usado?',
+    texto: 'Vamos abrir uma oficina grande. O óleo usado dos carros a gente pode jogar no bueiro, que vai para o rio, certo?',
+    ops: ['Pode, o rio leva embora', 'Não: o óleo usado deve ser guardado e entregue para coleta e rerrefino', 'Pode, se for de madrugada'], c: 1,
+    exp: 'Óleo lubrificante usado deve ser recolhido e destinado ao rerrefino (Resolução CONAMA 362/2005). Jogá-lo no bueiro ou no rio é crime de poluição (Lei 9.605/1998, art. 54).',
+    base: 'Resolução CONAMA 362/2005; Lei 9.605/1998, art. 54' },
+  { id: 'menorForno', tipo: 'padaria', quem: '🥖 Panificadora Trigo de Ouro', titulo: 'Menino de 15 anos no forno da madrugada',
+    texto: 'Abrimos uma padaria nova. Para economizar, queremos contratar um menino de 15 anos para o forno, das 2h às 7h da manhã.',
+    ops: ['Pode, se os pais assinarem', 'Não: aos 15 anos só como aprendiz, e nenhum menor de 18 pode trabalhar à noite nem em serviço perigoso', 'Pode, pagando adicional noturno'], c: 1,
+    exp: 'Antes dos 16 anos só se trabalha como aprendiz (a partir dos 14), e o menor de 18 nunca pode fazer trabalho noturno, perigoso ou insalubre (CF, art. 7º, XXXIII; ECA, art. 67, I).',
+    base: 'CF, art. 7º, XXXIII; ECA, art. 67, I' },
+];
+const EVENTOS_SURPRESA = [
+  { id: 'show', quem: '🎸 Banda Os Legais', titulo: 'Show na praça!', onde: () => achar(t => ehPraca(t)),
+    texto: 'Somos uma banda conhecida e queremos fazer um show gratuito na praça no sábado. A prefeitura topa ajudar com o palco?',
+    ops: ['Topar e pagar os direitos autorais das músicas ao ECAD (💰 60)', 'Topar, mas sem pagar direitos: show de graça não paga nada', 'Proibir: show na praça atrapalha'], c: 0,
+    exp: 'Tocar música em público, mesmo de graça, depende de autorização dos autores, e o ECAD arrecada esses direitos (Lei 9.610/1998, arts. 68 e 99). Proibir um show sem motivo fere a liberdade de expressão artística (CF, art. 5º, IX).',
+    base: 'Lei 9.610/1998, arts. 68 e 99; CF, art. 5º, IX', custo: 60, premio: 'O show lotou a praça: turistas, comércio cheio e felicidade em alta.' },
+  { id: 'placa', quem: '📣 Assessoria de imprensa', titulo: 'A placa da inauguração', onde: () => prefeituraLote(),
+    texto: 'Para a próxima inauguração, sugerimos uma placa enorme com a foto do prefeito e a frase "Obra do Prefeito". O povo precisa lembrar quem fez!',
+    ops: ['Fazer a placa com foto e nome do prefeito', 'Placa só com informação: a obra, o valor e a data, sem nome nem imagem do prefeito', 'Colocar o nome do prefeito, mas sem foto'], c: 1,
+    exp: 'A publicidade dos atos e obras públicas deve ser educativa e informativa, sem nomes, símbolos ou imagens que promovam autoridades (CF, art. 37, §1º). Usar a obra para se promover pode ser improbidade (Lei 8.429/1992, art. 11, XII).',
+    base: 'CF, art. 37, §1º; Lei 8.429/1992, art. 11, XII' },
+  { id: 'greve', quem: '🚌 Sindicato dos motoristas', titulo: 'Greve dos ônibus', onde: () => achar(t => ['terminal', 'pontoOnibus'].includes(t.tipo)), requer: () => temAlgum('terminal', 'pontoOnibus'),
+    texto: 'Os motoristas de ônibus avisam: em 72 horas, começa a greve por reajuste salarial. O que a prefeitura faz?',
+    ops: ['Mandar a polícia acabar com a greve', 'Negociar e garantir uma frota mínima rodando durante a greve', 'Demitir todos os grevistas'], c: 1,
+    exp: 'A greve é direito dos trabalhadores (CF, art. 9º). Como o transporte coletivo é serviço essencial, a greve precisa de aviso prévio de 72 horas e de um mínimo de funcionamento para atender a população (Lei 7.783/1989, arts. 10, V, 11 e 13).',
+    base: 'CF, art. 9º; Lei 7.783/1989, arts. 10, 11 e 13', custo: 40, premio: 'Com a frota mínima, ninguém ficou sem ônibus, e o acordo saiu em três dias.' },
+  { id: 'governador', quem: '🏛️ Governador do Estado', titulo: 'Visita do governador', onde: () => prefeituraLote(), requer: () => (s.pop || 0) >= 40,
+    texto: 'O governador visita a cidade e oferece um convênio de 💰 300 para uma obra. Como a prefeitura vai usar o dinheiro?',
+    ops: ['Na obra combinada no convênio, prestando contas', 'Para pagar o salário dos servidores, que está apertado', 'Para a festa de aniversário da cidade'], c: 0,
+    exp: 'O dinheiro de transferência voluntária só pode ser usado na finalidade combinada, e não pode pagar despesa com pessoal; para receber, a cidade precisa estar em dia com as contas (LC 101/2000, art. 25, §1º, III e IV, e §2º).',
+    base: 'LC 101/2000 (LRF), art. 25', ganho: 300, premio: 'O convênio foi assinado e a obra vai sair do papel.' },
+  { id: 'vigilancia', quem: '🔬 Vigilância Sanitária', titulo: 'Carne vencida no balcão', onde: () => achar(t => ['acougue', 'restaurante', 'lanchonete', 'padaria', 'mercado'].includes(t.tipo)),
+    requer: () => temAlgum('acougue', 'restaurante', 'lanchonete', 'padaria', 'mercado'),
+    texto: 'A fiscalização encontrou alimentos vencidos e sem refrigeração numa loja. O dono é amigo de um vereador e pediu para "deixar passar".',
+    ops: ['Deixar passar: é amigo de vereador', 'Apreender os produtos, autuar e interditar até regularizar, com direito de defesa', 'Fechar a loja para sempre, sem ouvir o dono'], c: 1,
+    exp: 'A vigilância sanitária tem poder de polícia: pode apreender, autuar e interditar (Lei 6.437/1977, arts. 2º e 10). Mas toda punição respeita o contraditório e a ampla defesa (CF, art. 5º, LV). Favorecer amigos fere a impessoalidade (CF, art. 37).',
+    base: 'Lei 6.437/1977; CF, art. 5º, LV, e art. 37' },
+  { id: 'aniversario', quem: '🎂 Comissão da festa', titulo: 'Aniversário da cidade', onde: () => achar(t => ehPraca(t)) >= 0 ? achar(t => ehPraca(t)) : prefeituraLote(), requer: () => (s.pop || 0) >= 25,
+    texto: 'É aniversário da cidade! Vamos fazer uma festa na praça. Como contratar o palco, o som e a banda?',
+    ops: ['Contratar a banda do primo do prefeito, sem processo nenhum', 'Contratar por licitação (ou contratação direta justificada nos casos da lei), com preço de mercado', 'Pedir para os comerciantes pagarem tudo em troca de "facilidades" na prefeitura'], c: 1,
+    exp: 'Contratações públicas seguem a Lei de Licitações (Lei 14.133/2021): licitação, ou contratação direta só nos casos que a lei prevê, sempre justificada e com preço de mercado. Favorecer parente fere a impessoalidade e a moralidade (CF, art. 37).',
+    base: 'Lei 14.133/2021; CF, art. 37', custo: 80, premio: 'A festa encheu a praça e trouxe turistas para a cidade.' },
+];
+function achar(f) { const l = s.mapa.map((t, i) => (t && f(t) ? i : -1)).filter(i => i >= 0); return l.length ? l[Math.floor(Math.random() * l.length)] : -1; }
+function novaSurpresa(forcar) {
+  if (!forcar && (s.pendentes.length >= MAX_PENDENTES || s.pendentes.some(p => p.neg) || Math.random() > .35)) return null;
+  const ocupados = new Set(s.pendentes.map(p => p.tile));
+  const tipo = forcar || (s.ultimaSurpresa === 'proposta' ? 'evento' : 'proposta');
+  let pend = null;
+  if (tipo === 'proposta') {
+    const n = nivelAtual(), lista = PROPOSTAS.filter(x => PREDIOS[x.tipo].nivel <= n + 1 && !(s.propostasVistas || []).includes(x.id));
+    const pr = (lista.length ? lista : PROPOSTAS)[Math.floor(Math.random() * (lista.length || PROPOSTAS.length))];
+    const tile = [achar(t => COMERCIOS.includes(t.tipo) || t.tipo === 'mercado'), prefeituraLote()].find(i => i >= 0 && !ocupados.has(i));
+    if (tile === undefined) return null;
+    s.propostasVistas = (s.propostasVistas || []).concat(pr.id).slice(-PROPOSTAS.length + 1);
+    pend = { neg: 'proposta', id: pr.id, tile, expira: s.mes + 2 };
+  } else {
+    const lista = EVENTOS_SURPRESA.filter(e => (!e.requer || e.requer()) && e.onde() >= 0 && e.id !== s.ultimoEvento);
+    if (!lista.length) return null;
+    const ev = lista[Math.floor(Math.random() * lista.length)], tile = ev.onde();
+    if (tile < 0 || ocupados.has(tile)) return null;
+    s.ultimoEvento = ev.id;
+    pend = { neg: 'evento', id: ev.id, tile, expira: s.mes + 2 };
+  }
+  s.ultimaSurpresa = tipo;
+  s.pendentes.push(pend);
+  return pend;
+}
+// terreno vazio, com acesso e zona certa, perto das casas, para a empresa construir
+function loteParaEmpresa(tipo) {
+  let melhor = -1, nota = -1;
+  s.mapa.forEach((t, i) => {
+    if (t || !liberado(i) || motivoBloqueio(i, tipo, false)) return;
+    const z = USO_PERMITIDO[tipo]; if (z && !z.includes(zonaDe(i))) return;
+    const n = moradiasPerto(i, 3) + (beiraRua(i) ? 2 : 0);
+    if (n > nota) { nota = n; melhor = i; }
+  });
+  return melhor;
+}
+function abrirNegocio(pend) {
+  const proposta = pend.neg === 'proposta', d = (proposta ? PROPOSTAS : EVENTOS_SURPRESA).find(x => x.id === pend.id);
+  if (!d) { s.pendentes = s.pendentes.filter(x => x !== pend); render(); return; }
+  const ordem = embaralhar(d.ops.map((t, i) => ({ t, i }))), p = proposta && PREDIOS[d.tipo];
+  som('clique');
+  abrirModal(`<div class="cab-modal" style="--cor:${proposta ? '#00897B' : '#F57C00'}"><span class="icone-grande">${proposta ? '💼' : '⚡'}</span>
+      <div><small>${proposta ? `Proposta de empresa · ${p.icone} ${p.nome}` : 'Surpresa na cidade'}</small><h2>${d.titulo}</h2></div></div>
+    <blockquote class="fala"><b>${d.quem}</b>${d.texto}</blockquote>
+    <p class="pergunta">O que você decide?</p>${htmlOpcoes(ordem, 'k', d.c)}<div id="feedback"></div>`, cx => {
+    cx.querySelectorAll('.opcao').forEach(b => b.onclick = () => {
+      const certo = +b.dataset.k === d.c;
+      registrarDesempenho(proposta ? 'Direito Empresarial e do Consumidor' : 'Direito Administrativo', 'caso', certo);
+      cx.querySelectorAll('.opcao').forEach(o => { o.disabled = true; if (+o.dataset.k === d.c) o.classList.add('certa'); });
+      if (!certo) b.classList.add('errada');
+      som(certo ? 'certo' : 'erro');
+      s.pendentes = s.pendentes.filter(x => x !== pend);
+      const titulo = proposta ? efeitoProposta(d, certo) : efeitoEvento(d, certo);
+      registrar(`${proposta ? '💼' : '⚡'} ${d.titulo}: ${titulo} <i>⚖️ ${d.base}</i>`);
+      cx.querySelector('#feedback').innerHTML = `<div class="explicacao ${certo ? 'ok' : 'erro'}"><b>${titulo}</b> ${d.exp}<small class="base">📌 ${d.base}</small></div>
+        <div class="botoes"><button class="btn primario" id="m-ok">Voltar à cidade</button></div>`;
+      cx.querySelector('#m-ok').onclick = () => { fecharModal(); verificarMissoes(); render(); };
+      cx.querySelector('#m-ok').focus();
+    });
+  });
+}
+function efeitoProposta(d, certo) {
+  const p = PREDIOS[d.tipo];
+  if (!certo) {
+    s.reputacao = Math.max(-30, (s.reputacao || 0) - 4);
+    return `❌ Decisão fora da lei: o Ministério Público questionou e a ${d.quem.replace(/^\S+\s/, '')} desistiu da cidade. A confiança caiu.`;
+  }
+  ganharXp(12); s.reputacao = Math.min(30, (s.reputacao || 0) + 2);
+  const lote = loteParaEmpresa(d.tipo), iss = Math.round(p.custo * .5);
+  s.dinheiro += iss;
+  if (lote < 0) return `✅ Decisão dentro da lei! A empresa pagou 💰 ${iss} de taxas e ISS adiantado e vai abrir quando houver terreno com rua no bairro certo. +12 XP.`;
+  s.mapa[lote] = { tipo: d.tipo, desde: s.mes };
+  if (typeof anotarObraDoMes === 'function') anotarObraDoMes(lote);
+  noticia(`${d.quem.replace(/^\S+\s/, '')} abre ${p.nome} em ${bairroDe(lote).nome}`, 'Empresa investe na cidade dentro das regras.', p.icone);
+  if (Mapa.focar) setTimeout(() => Mapa.focar(lote, true), 400);
+  return `✅ Decisão dentro da lei! A empresa construiu ${p.icone} ${p.nome} em ${bairroDe(lote).nome} por conta própria e pagou 💰 ${iss} de taxas e ISS adiantado. +12 XP.`;
+}
+function efeitoEvento(d, certo) {
+  if (!certo) {
+    s.reputacao = Math.max(-30, (s.reputacao || 0) - 4);
+    if (d.id === 'show') s.dinheiro -= 120;
+    return `❌ Decisão fora da lei. ${d.id === 'show' ? 'O ECAD cobrou os direitos com multa (💰 120). ' : ''}A confiança na prefeitura caiu.`;
+  }
+  ganharXp(10); s.reputacao = Math.min(30, (s.reputacao || 0) + 3);
+  if (d.custo) s.dinheiro -= d.custo;
+  if (d.ganho) {
+    if (s.dinheiro < 0 || s.mesesVermelho) return '⚠️ Decisão certa, mas a cidade está com as contas no vermelho: sem estar em dia, o convênio não pode ser assinado (LRF, art. 25, §1º, IV). +10 XP.';
+    s.dinheiro += d.ganho;
+  }
+  noticia(d.titulo, d.premio || 'A prefeitura agiu dentro da lei.', d.quem.split(' ')[0]);
+  return `✅ Decisão dentro da lei! ${d.premio || ''}${d.custo ? ` (💰 ${d.custo})` : ''}${d.ganho ? ` (+💰 ${d.ganho})` : ''} +10 XP.`;
+}
+function expirouNegocio(p) {
+  s.reputacao = Math.max(-30, (s.reputacao || 0) - 2);
+  registrar(p.neg === 'proposta' ? '💼 A empresa esperou resposta da prefeitura e desistiu de investir na cidade.' : '⚡ A prefeitura não decidiu nada e a situação se resolveu sozinha, mal. A população reclamou.');
+}
+
+/* ── 7. O mês dos negócios (chamado por proximoMes) ───────────────────────── */
+function mesNegocios() {
+  crescerComercio();
+  mesPracas();
+  verificarPedidos(true);
+  if (Math.random() < .6) novoPedido();
+}
+function surpresaDoMes() {
+  const p = novaSurpresa();
+  if (p) setTimeout(() => { som('alerta'); toast(p.neg === 'proposta' ? '💼 Uma empresa quer investir na cidade: clique no balão ❗' : '⚡ Surpresa na cidade: clique no balão ❗'); }, 900);
+}
+
+/* ── 8. No painel de necessidades: pedidos dos moradores e praças ─────────── */
+function blocosNecessidadesNegocios() {
+  const ped = s.pedidos || [], largadas = s.mapa.filter(t => t && t.suja && ehPraca(t)).length;
+  if (!ped.length && !largadas) return '';
+  const itens = ped.map(p => { const pr = PREDIOS[p.tipo], faltam = p.prazo - s.mes + 1;
+    return `<small>💬 <b>${esc(p.nome)}</b> (${esc(bairroDe(p.casa).nome)}) quer ${pr.icone} ${pr.nome} a até ${RAIO_PEDIDO} quadras — faltam ${faltam} ${faltam === 1 ? 'mês' : 'meses'}, recompensa 💰 ${recompensaPedido(p)}</small>
+      <div class="nec-acoes"><button class="chip" data-ver-lote="${p.casa}">👁️ Ver a casa</button><button class="chip" data-construir="${p.tipo}" data-lote="${p.casa}">🏗️ ${pr.icone} ${pr.nome}</button></div>`; }).join('');
+  return `<li>
+      <div class="nec-topo"><span>💬 Pedidos dos moradores</span><span>${ped.length} em aberto</span></div>
+      ${barraNecessidade(ped.length ? 0 : 1)}${itens}
+      ${largadas ? `<small>🧹 ${largadas} praça(s) largada(s), sem zeladoria: rendem só 30% da felicidade.</small>` : ''}
+    </li>`;
+}
+// turistas também gostam de comer bem, de calçadão e de praça bonita
+Object.assign(ATRACAO, { restaurante: 1.5, sorveteria: .6, bar: .8, pracaCoreto: 1, pracaAlimentacao: 1.2, calcadao: 1, parquinho: .5, roupas: .8, foodTruck: .5 });
 
 </script>
 <script>

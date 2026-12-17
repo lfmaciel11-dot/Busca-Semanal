@@ -63,6 +63,7 @@ function falasDosMoradores() {
   const pendentes = new Set((s.pendentes || []).map(p => p.tile));
   const LEI_ACESSO = 'Toda construção precisa de acesso por via ligada à cidade: as vias de circulação fazem parte da infraestrutura básica, junto com água, esgoto e energia (Lei 6.766/1979, art. 2º, §5º), e as vias do loteamento devem se articular com as vias vizinhas (art. 4º, IV).';
   const por = (lista, qtd, f) => sortearLotes(lista.filter(i => !usados.has(i) && !pendentes.has(i)), qtd, semente + falas.length).forEach(i => { usados.add(i); falas.push({ tile: i, ...(typeof f === 'function' ? f(i) : f) }); });
+  if (typeof falasNegocios === 'function') falasNegocios(por); // pedidos dos moradores e praças largadas (negocios.js)
   // 0) prédio sem acesso por rua: não funciona até chegar uma rua
   if (c.semAcesso && c.semAcesso.length)
     por(c.semAcesso, 1, { tipo: 'acesso', emoji: '🚧', texto: 'Não tem rua até aqui: ninguém consegue chegar, e nem água nem luz!', lei: LEI_ACESSO, solucao: 'ruaLocal' });
@@ -119,6 +120,7 @@ function abrirFala(f) {
   })();
   const botao = f.acao === 'orcamento' ? '<button class="btn primario" id="m-fala-acao">📊 Abrir o Orçamento</button>'
     : f.acao === 'gestao' ? '<button class="btn primario" id="m-fala-acao">🗺️ Ver o Plano Diretor (Gestão)</button>'
+    : f.acao === 'abrir' ? '<button class="btn primario" id="m-fala-acao">🔍 Ver a praça</button>'
     : p ? (bloqueado ? `<p class="nota">🔒 ${p.icone} ${p.nome} libera no título <b>${NIVEIS[p.nivel].titulo}</b>.</p>`
       : `<button class="btn primario" id="m-fala-acao">${semLicenca ? '📝 Tirar a licença de' : '🏗️ Construir'} ${p.icone} ${p.nome}</button>`) : '';
   abrirModal(`<div class="cab-modal" style="--cor:#3A80F0"><span class="icone-grande">${f.emoji}</span>
@@ -135,6 +137,7 @@ function abrirFala(f) {
       fecharModal();
       if (f.acao === 'orcamento') return abrirOrcamento();
       if (f.acao === 'gestao') return abrirGestao();
+      if (f.acao === 'abrir') { if (Mapa.focar) Mapa.focar(f.alvo, true); return setTimeout(() => abrirPredio(f.alvo), 250); }
       if (semLicenca) return abrirAula(f.solucao, true);
       s.selecionado = f.solucao; render();
       toast(`🏗️ Escolha um terreno vazio para ${p.icone} ${p.nome}.`);
@@ -234,7 +237,7 @@ function abrirNecessidades() {
       <div><small>${esc(s.nome)} · ${nomeMes(s.mes)}</small><h2>Necessidades da cidade</h2></div></div>
     <p class="nota">${(() => { const n = ordem.filter(k => cob[k].sem >= 1).length + (isolados.length ? 1 : 0) + (e.taxa > .1 && c.pop >= 40 ? 1 : 0) + (e.fator < 1 ? 1 : 0);
       return n ? `<b>${n} necessidade(s) em aberto.</b> ` : '<b>Nenhuma necessidade em aberto. 👏</b> '; })()}Cada prédio de serviço atende as moradias dentro do seu alcance, até a sua capacidade. Quem fica de fora reclama — e a felicidade cai.</p>
-    <ul class="nec-lista">${acesso}${linhas}${typeof blocosNecessidadesGestao === 'function' ? blocosNecessidadesGestao(c) : ''}${trabalho}${comercio}${transporte}${moradia}</ul>
+    <ul class="nec-lista">${acesso}${linhas}${typeof blocosNecessidadesGestao === 'function' ? blocosNecessidadesGestao(c) : ''}${typeof blocosNecessidadesNegocios === 'function' ? blocosNecessidadesNegocios(c) : ''}${trabalho}${comercio}${transporte}${moradia}</ul>
     <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => {
@@ -325,6 +328,7 @@ function montarJornal(c, saldo) {
     const p = PREDIOS[s.mapa[novas[0]].tipo], b = bairroDe(novas[0]);
     manchetes.push({ t: `Prefeitura inaugura ${p.nome} em ${b.nome}`, sub: novas.length > 1 ? `Mais ${novas.length - 1} obra(s) entregue(s) neste mês.` : 'Moradores comemoram a nova obra.', ic: p.icone });
   }
+  if (s.noticias && s.noticias.length) { manchetes.push(...s.noticias.slice(-2)); s.noticias = []; } // lojas, praças, pedidos e surpresas (negocios.js)
   (s.eventosMes || []).forEach(e => { const ev = EVENTOS[e]; if (ev) manchetes.push({ t: ev.titulo.replace(/^\S+\s/, ''), sub: ev.texto, ic: ev.titulo.split(' ')[0] }); });
   Object.keys(s.leis || {}).forEach(id => { if (!antes.leis.includes(id)) { const pl = PROJETOS_LEI.find(x => x.id === id); if (pl) manchetes.push({ t: `${{ sancionada: 'Prefeito sanciona', vetada: 'Prefeito veta', derrubada: 'STF derruba' }[s.leis[id]] || 'Arquivado'}: ${pl.titulo}`, sub: 'A decisão foi publicada no Diário Oficial.', ic: '📜' }); } });
   if (c.faltas.length) { const k = c.faltas[0]; manchetes.push({ t: `Moradores reclamam: falta ${SERVICOS[k].replace(/^\S+\s/, '')}`, sub: `${fmt(c.descoberto[k])} pessoas sem atendimento.`, ic: SERVICOS[k].split(' ')[0] }); }

@@ -354,7 +354,8 @@ function ganharXp(qtd) {
 const MAX_NIVEL = 3;
 const multNivel = l => 1 + .5 * (((l && l.nivel) || 1) - 1);
 const multManut = l => 1 + .3 * (((l && l.nivel) || 1) - 1);
-const ampliavel = tipo => PREDIOS[tipo] && PREDIOS[tipo].cat !== 'enfeite' && !['prefeitura', 'ruaLocal', 'ponteLocal', 'iluminacao'].includes(tipo);
+const ampliavel = tipo => PREDIOS[tipo] && PREDIOS[tipo].cat !== 'enfeite' && !['prefeitura', 'ruaLocal', 'ponteLocal', 'iluminacao'].includes(tipo)
+  && !(typeof PRACAS !== 'undefined' && PRACAS.includes(tipo)); // praças evoluem com o uso (negocios.js)
 const custoAmpliar = l => Math.round(PREDIOS[l.tipo].custo * .8 * (l.nivel || 1));
 
 // Comércio e serviços privados vivem dos moradores: sem clientes, rendem menos
@@ -449,7 +450,7 @@ function empregos(pop) {
 }
 function potencialDoLote(i) {
   const p = PREDIOS[s.mapa[i].tipo];
-  return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1);
+  return p.efeito.renda * multNivel(s.mapa[i]) * (beiraRua(i) ? 1.2 : 1) * (typeof bonusCalcadao === 'function' ? bonusCalcadao(i) : 1); // calçadão (negocios.js)
 }
 function rendaDoLote(i) {
   if (!funciona(i)) return 0; // sem acesso por rua não há clientes nem trabalhadores
@@ -475,7 +476,8 @@ function calcular() {
     manut += p.efeito.manutencao * multManut(t) * (typeof fatorConcessao === 'function' ? fatorConcessao(t.tipo) : 1); // paga mesmo sem acesso; concessionária paga metade
     if (!funciona(i)) return;
     popCap += p.efeito.pop * m;
-    if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade; else felBonus += p.efeito.felicidade * m;
+    const fp = typeof fatorPraca === 'function' ? fatorPraca(t) : 1; // praça evolui com o uso e rende menos largada (negocios.js)
+    if (p.cat === 'enfeite') felEnfeites += p.efeito.felicidade * fp; else felBonus += p.efeito.felicidade * m * fp;
   });
   // Serviços públicos: cada prédio atende quem mora no seu alcance, até a sua capacidade (~60 pessoas;
   // água, esgoto e energia pela rede, ~150). A conta é sobre a população real (moradias ocupadas), não sobre a capacidade.
@@ -526,6 +528,7 @@ function calcular() {
   s.mapa.forEach(t => dispositivos(t).forEach(k => { renda += PREDIOS[k].efeito.renda; })); // tarifa da Zona Azul
   if (typeof receitaGestao === 'function') renda += receitaGestao(); // IPTU progressivo do imóvel ocioso
   if (typeof receitaRegional === 'function') { renda += receitaRegional(pop); manut += custoRegional(); } // parcerias com os vizinhos (regiao.js)
+  if (typeof custoZeladoria === 'function') manut += custoZeladoria(); // contrato de zeladoria das praças (negocios.js)
   // Transferências: FPM pela população (CF, art. 159, I, "b"); SUS e Fundeb ajudam a manter saúde e escolas
   const manutDe = tipos => s.mapa.reduce((t, l) => t + (l && tipos.includes(l.tipo) ? PREDIOS[l.tipo].efeito.manutencao * multManut(l) : 0), 0);
   const repasses = { fpm: Math.round(20 + pop * .5), sus: Math.round(manutDe(['saude', 'hospital', 'caps']) * .5), fundeb: Math.round(manutDe(['escola', 'creche']) * .5) };
@@ -584,6 +587,7 @@ function renderDica(c) {
   } else if (s.pendentes.length) {
     const pe = s.pendentes.find(x => x.oc) || s.pendentes.find(x => x.elei) || s.pendentes[0], l = s.mapa[pe.tile], p = l && (PREDIOS[l.tipo] || PREDIOS[l.via]);
     h = pe.elei ? '🗳️ <b>Campanha eleitoral!</b> Clique no balão da Prefeitura para fazer campanha.'
+      : pe.neg ? (pe.neg === 'proposta' ? '💼 <b>Uma empresa quer investir na cidade</b> — clique no balão ❗ para decidir.' : '⚡ <b>Surpresa na cidade</b> — clique no balão ❗ para decidir.')
       : pe.gest ? (pe.gest === 'ocioso' ? '🏚️ <b>Imóvel abandonado</b> na cidade — clique no balão para decidir.' : '🏛️ <b>Decisão de gestão</b> esperando você — clique no balão da Prefeitura.')
       : pe.oc ? `🚨 <b>${pe.oc === 'incendio' ? 'Incêndio' : 'Acidente'}</b> na cidade — clique no balão para agir.`
       : `❗ <b>${s.pendentes.length} cidadão(s)</b> esperando atendimento — clique no balão${p ? ` sobre ${p.icone} ${p.nome}` : ''}.`;
@@ -953,6 +957,7 @@ function abrirPredio(i) {
       <small>${(s.mapa[i].nivel || 1) < MAX_NIVEL ? 'Ampliar soma +50% aos efeitos (renda, moradores, felicidade e atendimento).' : 'Nível máximo.'}</small></div>` : ''}
     ${typeof extraPredio === 'function' ? extraPredio(i) : ''}
     ${typeof extraTransito === 'function' ? extraTransito(i) : ''}
+    ${typeof extraNegocios === 'function' ? extraNegocios(i) : ''}
     ${p.aula ? htmlAula(p) : `<p class="resumo">${p.cat === 'enfeite' ? 'Enfeites deixam a cidade mais agradável: cada um soma felicidade (até um limite de +12 no total).' : 'Obra de infraestrutura da cidade.'}${p.bonus ? ' ' + p.bonus : ''}</p>`}${extra}
     <div class="botoes">
       ${tipo !== 'prefeitura' && !s.mapa[i].tombado ? `<button class="btn perigo" id="m-demolir">${typeof ehPrivado === 'function' && ehPrivado(i) ? `🧨 Desapropriar e demolir (−${fmt(indenizacao(i))})` : `🧨 Demolir (+${fmt(Math.floor(valorInvestido(s.mapa[i]) / 2))})`}</button>` : ''}
@@ -978,6 +983,7 @@ function abrirPredio(i) {
     if (d) d.onclick = () => { fecharModal(); pedirDemolicao(i); };
     if (typeof aoAbrirPredio === 'function') aoAbrirPredio(i, cx);
     if (typeof aoAbrirTransito === 'function') aoAbrirTransito(i, cx);
+    if (typeof aoAbrirNegocios === 'function') aoAbrirNegocios(i, cx);
   });
 }
 
@@ -1117,6 +1123,7 @@ function arrecadarTurno(e) {
 function proximoMes() {
   const c = calcular();
   const saldo = c.saldo;
+  if (typeof mesNegocios === 'function') mesNegocios(c); // lojas crescem, praças evoluem, pedidos dos moradores (negocios.js)
   if (typeof aoFecharMes === 'function') aoFecharMes(c, saldo); // jornal com as notícias do mês que termina
   if (typeof mesRegional === 'function') mesRegional(c); // vizinhos cobram e propõem (regiao.js)
 
@@ -1171,6 +1178,7 @@ function proximoMes() {
     }
     if (p.elei) { registrar('🗳️ A campanha terminou sem que você decidisse nada: sem campanha, menos votos.'); return false; }
     if (p.oc) return false; // ocorrências se encerram sozinhas no fim do mês
+    if (p.neg) { if (typeof expirouNegocio === 'function') expirouNegocio(p); return false; }
     if (p.gest) { registrar(p.gest === 'ocioso' ? '🏚️ O imóvel abandonado continua sem uso: a decisão ficou para depois.' : '🏛️ Uma decisão de gestão ficou sem resposta e a população reclamou da demora.'); return false; }
     if (p.aud !== undefined) { registrar('⚖️ A audiência no Fórum ficou sem decisão e o processo atrasou. Justiça lenta deixa a cidade insatisfeita.'); return false; }
     registrar(`😤 Um cidadão desistiu de esperar no caso "<b>${CASOS[p.caso].titulo}</b>". A cidade ficou insatisfeita.`);
@@ -1180,6 +1188,7 @@ function proximoMes() {
   const novo = Math.random() < 0.85 ? gerarCaso() : null;
   const projeto = conta(s, 'camara') && Math.random() < .45 ? gerarProjeto() : null;
   if (projeto) setTimeout(() => toast('📜 Um projeto de lei chegou da Câmara para você sancionar ou vetar.'), 1200);
+  if (typeof surpresaDoMes === 'function') surpresaDoMes(); // empresário ou evento surpresa (negocios.js)
   aoPassarMes(); // desafios, orçamento participativo, bairros que crescem, audiências e revisão
   if (typeof aoPassarMesGestao === 'function') aoPassarMesGestao(c); // planos, concurso, contas, dilemas de gestão, cenário
   if (typeof aoAbrirMes === 'function') aoAbrirMes();
@@ -1361,6 +1370,7 @@ function abrirCaso(pend) {
   if (pend.oc) return abrirOcorrencia(pend);
   if (pend.elei) return abrirCampanha(pend);
   if (pend.gest) return abrirDilemaGestao(pend);
+  if (pend.neg) return abrirNegocio(pend);
   const i = pend.caso, c = CASOS[i], p = PREDIOS[c.predio];
   const restam = pend.expira - s.mes;
   const ordem = embaralhar(c.ops.map((t, k) => ({ t, i: k })));

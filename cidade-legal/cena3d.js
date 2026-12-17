@@ -976,7 +976,7 @@ const Cena = (() => {
       }
       g.userData.altura = .3;
     },
-    praca(g) {
+    praca(g, n, i) {
       const piso = caixa(.98, .03, .98, IMG.pedra_cor ? pbr('pedra', 1) : new THREE.MeshStandardMaterial({ map: texPedra })); piso.castShadow = false; g.add(piso);
       g.add(cilindro(.14, .16, .07, '#B0BEC5', 0, .03, 0, 20));
       g.add(cilindro(.12, .12, .02, mat('#4FC3F7', { emissive: '#06425E' }), 0, .09, 0, 20));
@@ -988,6 +988,7 @@ const Cena = (() => {
       g.add(cilindro(.012, .016, .45, '#37474F', -.32, .03, -.32, 6)); g.add(malha(new THREE.SphereGeometry(.04, 8, 6), lamp, -.32, .5, -.32));
       const pombos = [0, 1, 2].map(k => { const p = malha(new THREE.SphereGeometry(.018, 6, 5), mat('#90A4AE'), -.1 + k * .09, .045, .18); p.castShadow = false; g.add(p); return p; });
       g.userData.tick = t => { jato.scale.y = .8 + Math.abs(Math.sin(t * 3)) * .5; pombos.forEach((p, k) => { p.position.y = .045 + Math.max(0, Math.sin(t * 6 + k * 2)) * .012; }); };
+      detalhesPraca(g, i, [[-.4, .4], [.4, -.4]]);
       g.userData.altura = .55;
     },
   });
@@ -4585,6 +4586,10 @@ const Cena = (() => {
     pontoAcessivel: { n: 3, parados: true }, shopping: { n: 5, raio: .46 }, teatro: { n: 4, fila: true }, museu: { n: 3, raio: .46 }, biblioteca: { n: 2, raio: .46 }, rodoviaria: { n: 4, parados: true }, templo: { n: 2, raio: .47 }, cultura: { n: 3, raio: .47 }, condominio: { n: 2, raio: .47 }, saude: { n: 6, fila: true, lotacao: 'saude' },
     creche: { n: 2, criancas: 3, raio: .42 }, defensoria: { n: 3, fila: true }, procon: { n: 3, fila: true }, cras: { n: 3, fila: true }, hospital: { n: 3, parados: true }, delegaciaMulher: { n: 2, fila: true }, trabalhoApp: { n: 3, parados: true }, encomendas: { n: 3, fila: true }, caps: { n: 3, raio: .44 }, reurb: { n: 2, raio: .46 },
     lagoa: { n: 3, criancas: 1, raio: .47 }, pontoOnibus: { n: 2, parados: true }, iluminacao: { n: 2, raio: .33 },
+    padaria: { n: 2, fila: true }, farmacia: { n: 2, fila: true }, acougue: { n: 1, fila: true }, petshop: { n: 1, raio: .46 }, salao: { n: 1, fila: true }, lavanderia: { n: 1, fila: true },
+    lanchonete: { n: 3, raio: .46 }, sorveteria: { n: 3, criancas: 2, raio: .46 }, restaurante: { n: 3, raio: .47 }, bar: { n: 4, raio: .46 }, roupas: { n: 2, raio: .47 }, eletronicos: { n: 2, fila: true },
+    oficina: { n: 1, raio: .47 }, bancaJornal: { n: 2, raio: .4 }, foodTruck: { n: 3, raio: .36 }, camelodromo: { n: 5, raio: .3 },
+    pracaCoreto: { n: 4, raio: .33 }, parquinho: { n: 2, criancas: 4, raio: .3 }, pracaAlimentacao: { n: 4, raio: .22 }, calcadao: { n: 5, raio: .38 },
   };
   function criarFrequentadores(g, tipo, semente) {
     const f = FREQUENTADORES[tipo];
@@ -4600,10 +4605,10 @@ const Cena = (() => {
     }
     if (f.lotacao) g.userData.lotacao = f.lotacao;
     // passeando com o cachorro nas praças, parques e lagoas
-    if (['parque', 'praca', 'lagoa'].includes(tipo)) { const dono = g.userData.gente.find(e => e.modo === 'roda' && e.raio); if (dono) { dono.cao = criarCachorro(semente); g.add(dono.cao); } }
+    if (['parque', 'praca', 'lagoa', 'pracaCoreto', 'calcadao'].includes(tipo)) { const dono = g.userData.gente.find(e => e.modo === 'roda' && e.raio); if (dono) { dono.cao = criarCachorro(semente); g.add(dono.cao); } }
   }
   function moverFrequentadores(g, dt, t, luzes) {
-    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria', 'encomendas', 'reurb'].includes(l.tipo) && (hora >= 22 || hora < 6);
+    const l = s.mapa[g.userData.tile], fechado = l && ['mercado', 'banco', 'inss', 'empresa', 'cartorio', 'escola', 'cultura', 'creche', 'procon', 'cras', 'defensoria', 'encomendas', 'reurb', 'padaria', 'farmacia', 'acougue', 'petshop', 'salao', 'lavanderia', 'roupas', 'eletronicos', 'oficina', 'bancaJornal', 'camelodromo'].includes(l.tipo) && (hora >= 22 || hora < 6);
     // fila do posto cresce quando falta atendimento de saúde na cidade
     const naFila = g.userData.lotacao ? 2 + Math.min(4, Math.ceil(((window.lotacaoServicos || {})[g.userData.lotacao] || 0) / 15)) : 99;
     (g.userData.gente || []).forEach((e, k) => {
@@ -5267,6 +5272,290 @@ const Cena = (() => {
     return sp;
   }
 
+  /* ── Comércio de rua e praças (comercio.js) ──────────────────────────────── */
+  const listrado = (cor, cor2 = '#FFFFFF', n = 8) => new THREE.MeshStandardMaterial({ roughness: .8, map: canvasTex(64, 16, ctx => { for (let k = 0; k < n; k++) { ctx.fillStyle = k % 2 ? cor2 : cor; ctx.fillRect(k * 64 / n, 0, 64 / n, 16); } }) });
+  const nivelDoLote = i => (i >= 0 && s.mapa[i] ? (s.mapa[i].nivel || 1) : 1);
+  // mesinha com cadeiras (e guarda-sol, se tiver cor)
+  function mesinha(det, x, z, corMesa, corCadeira, sol) {
+    det.push([new THREE.CylinderGeometry(.045, .045, .01, 12), corMesa, Mx(x, .1, z)], [new THREE.CylinderGeometry(.006, .006, .07, 6), '#616161', Mx(x, .065, z)]);
+    [[-.07, 0], [.07, 0]].forEach(([dx, dz]) => { det.push([new THREE.BoxGeometry(.04, .008, .04), corCadeira, Mx(x + dx, .07, z + dz)], [new THREE.BoxGeometry(.006, .045, .04), corCadeira, Mx(x + dx * 1.3, .095, z + dz)]); });
+    if (sol) { det.push([new THREE.CylinderGeometry(.004, .004, .2, 4), '#ECEFF1', Mx(x, .2, z)], [new THREE.ConeGeometry(.11, .05, 8), sol, Mx(x, .31, z)]); }
+  }
+  // varal de lampadinhas entre dois pontos (acende à noite)
+  function varalLuzes(g, a, b, y, n = 7) {
+    const partes = [];
+    for (let k = 0; k <= n; k++) { const f = k / n; partes.push([new THREE.SphereGeometry(.009, 6, 4), '#FFFFFF', Mx(a[0] + (b[0] - a[0]) * f, y - Math.sin(f * Math.PI) * .04, a[1] + (b[1] - a[1]) * f)]); }
+    g.add(malha(juntar(partes), matLampada));
+  }
+  // Loja de rua: corpo, vitrines, porta, faixa do letreiro, toldo e andares que crescem com o nível
+  function lojaRua(g, n, i, o) {
+    const nivel = nivelDoLote(i), W = o.W || .72, H = .42, D = o.D || .5, z = o.z === undefined ? -.1 : o.z, fz = z + D / 2;
+    calcada(g);
+    g.add(caixa(W, H, D, fachada(o.parede, 3, 1, { parede: o.mat || 'reboco', vidro: o.vidro }), 0, .03, z));
+    const det = [], vid = [], fundos = [];
+    if (!o.semVitrine) [-1, 1].forEach(sx => {
+      const cx = sx * W * .29;
+      det.push([new THREE.BoxGeometry(W * .34, .2, .012), '#263238', Mx(cx, .165, fz + .004)]);
+      vid.push([new THREE.BoxGeometry(W * .32, .18, .004), '#FFFFFF', Mx(cx, .165, fz + .013)]);
+      fundos.push([new THREE.BoxGeometry(W * .32, .18, .001), '#FFFFFF', Mx(cx, .165, fz + .0105)]);
+      det.push([new THREE.BoxGeometry(W * .36, .025, .03), '#B0A99E', Mx(cx, .055, fz + .015)]);
+      if (o.vitrine) o.vitrine(det, cx, fz + .012, sx);
+    });
+    det.push([new THREE.BoxGeometry(.15, .24, .012), '#263238', Mx(0, .15, fz + .004)]);       // porta
+    vid.push([new THREE.BoxGeometry(.13, .22, .004), '#FFFFFF', Mx(0, .15, fz + .013)]);
+    det.push([new THREE.BoxGeometry(W + .02, .1, .02), tom(o.parede, -.3), Mx(0, .335, fz + .008)]); // faixa do letreiro
+    det.push([new THREE.BoxGeometry(W + .03, .04, D + .03), '#E7E2D8', Mx(0, H + .05, z)]);         // platibanda
+    for (let k = 1; k < nivel; k++) {                                                              // sobrado: um andar por nível
+      const y = .03 + H + .04 + (k - 1) * .3;
+      g.add(caixa(W * .94, .28, D * .86, fachada(tom(o.parede, .08), 3, 1, { parede: o.mat === 'vidro' ? 'vidro' : 'reboco', vidro: o.vidro }), 0, y, z - .03));
+      det.push([new THREE.BoxGeometry(W * .97, .03, D * .9), '#E2DDD3', Mx(0, y + .295, z - .03)]);
+      det.push([new THREE.BoxGeometry(W * .5, .01, .06), '#ECE8E0', Mx(0, y + .02, z - .03 + D * .43 + .03)], [new THREE.BoxGeometry(W * .5, .004, .004), '#5D6D77', Mx(0, y + .07, z - .03 + D * .43 + .058)]);
+    }
+    if (nivel < 2) det.push([new THREE.BoxGeometry(.12, .05, .09), '#E0E0E0', Mx(W * .28, H + .095, z - .12)]); // ar-condicionado no telhado
+    const topo = H + .07 + (nivel - 1) * .3;
+    if (o.extra) o.extra(det, g, fz, topo, nivel);
+    if (fundos.length) { const f = malha(juntar(fundos), luzVitrine()); f.castShadow = false; g.add(f); }
+    g.add(malha(juntar(det), matVC(.7)));
+    const v = malha(juntar(vid), vidroGuarda()); v.castShadow = false; g.add(v);
+    if (o.toldo) {
+      const mt = listrado(o.toldo, o.toldo2);
+      const t = caixa(W * .92, .012, .17, mt, 0, .262, fz + .075); t.rotation.x = .38; g.add(t);
+      g.add(caixa(W * .92, .03, .006, mt, 0, .2, fz + .158));
+    }
+    g.userData.altura = topo + (o.alturaExtra || .1);
+    return { W, D, z, fz };
+  }
+  // Praças: canteiros e postes no nível 2, mais árvores e pergolado no 3; lixo e mato quando largada
+  function detalhesPraca(g, i, livres) {
+    const l = i >= 0 ? s.mapa[i] : null, nivel = l ? (l.nivel || 1) : 1, det = [];
+    const cantos = livres || [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]];
+    if (nivel >= 2) {
+      cantos.forEach(([x, z], k) => {
+        det.push([new THREE.BoxGeometry(.14, .04, .14), '#8D6E63', Mx(x, .05, z)]);
+        for (let f = 0; f < 4; f++) det.push([new THREE.IcosahedronGeometry(.02, 0), ['#E53935', '#FDD835', '#EC407A', '#AB47BC'][(f + k) % 4], Mx(x - .04 + (f % 2) * .08, .08, z - .04 + Math.floor(f / 2) * .08)]);
+      });
+      [[0, -.44], [0, .44]].forEach(([x, z]) => { det.push([new THREE.CylinderGeometry(.008, .011, .38, 6), '#37474F', Mx(x, .22, z)]); });
+      g.add(malha(juntar([[new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(0, .42, -.44)], [new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(0, .42, .44)]]), matLampada));
+    }
+    if (nivel >= 3) {
+      [[-.42, 0], [.42, 0]].forEach(([x, z]) => { const a = arvore(1, .75); a.position.set(x, .03, z); g.add(a); });
+      [[-.12, -.44], [.12, -.44]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.012, .2, .012), '#6D4C41', Mx(x, .13, z)]));
+      det.push([new THREE.BoxGeometry(.3, .012, .08), '#8D6E63', Mx(0, .23, -.44)]);
+      for (let k = 0; k < 4; k++) det.push([new THREE.IcosahedronGeometry(.03, 0), '#66BB6A', Mx(-.12 + k * .08, .25, -.44)]);
+    }
+    if (l && l.suja) {
+      for (let k = 0; k < 9; k++) det.push([new THREE.BoxGeometry(.03, .006, .02), ['#ECEFF1', '#E53935', '#90A4AE', '#FDD835'][k % 4], Mx(Math.sin(k * 2.4) * .36, .036, Math.cos(k * 1.7) * .36, 0, k)]);
+      for (let k = 0; k < 8; k++) det.push([new THREE.ConeGeometry(.025, .09, 5), '#827717', Mx(Math.sin(k * 1.9 + 1) * .42, .075, Math.cos(k * 2.3) * .42)]);
+      det.push([new THREE.CylinderGeometry(.03, .025, .07, 8), '#5D6D77', Mx(.2, .05, -.25, 0, 0, Math.PI / 2)]); // lixeira caída
+    }
+    if (det.length) g.add(malha(juntar(det), matVC(.85)));
+  }
+  function bancoPraca(det, x, z, ry) {
+    det.push([new THREE.BoxGeometry(.2, .015, .06), '#8D6E63', Mx(x, .08, z, 0, ry)], [new THREE.BoxGeometry(.2, .05, .012), '#8D6E63', Mx(x - Math.sin(ry) * .028, .11, z - Math.cos(ry) * .028, 0, ry)]);
+    [-1, 1].forEach(k => det.push([new THREE.BoxGeometry(.015, .06, .05), '#455A64', Mx(x + Math.cos(ry) * k * .08, .05, z - Math.sin(ry) * k * .08, 0, ry)]));
+  }
+  Object.assign(MODELOS, {
+    padaria(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FFF3E0', toldo: '#8D5524', toldo2: '#F5E6C8',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) det.push([new THREE.IcosahedronGeometry(.018, 0), j ? '#C68A3E' : '#E0B072', Mx(cx - .07 + k * .047, .11 + j * .06, fz, 0, 0, 0, 1.7, .8, 1)]); },
+        extra: (det, g2, fz) => { mesinha(det, .26, fz + .2, '#FFFFFF', '#5D4037'); det.push([new THREE.BoxGeometry(.08, .12, .01), '#263238', Mx(-.25, .09, fz + .16, -.2)]); } });
+    },
+    farmacia(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#F1F8E9', vidro: '#A5D6A7',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) det.push([new THREE.BoxGeometry(.03, .04, .01), ['#FFFFFF', '#42A5F5', '#EF5350', '#66BB6A'][(k + j) % 4], Mx(cx - .06 + k * .04, .1 + j * .05, fz)]); } });
+      const cruz = new THREE.MeshStandardMaterial({ color: '#43A047', emissive: '#2E7D32', emissiveIntensity: .9 });
+      const sup = caixa(.012, .012, .1, '#90A4AE', W / 2 - .06, .43, fz + .05); g.add(sup);
+      g.add(malha(new THREE.BoxGeometry(.012, .1, .03), cruz, W / 2 - .06, .45, fz + .11)); g.add(malha(new THREE.BoxGeometry(.012, .03, .1), cruz, W / 2 - .06, .45, fz + .11));
+    },
+    acougue(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FAFAFA', toldo: '#C62828',
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.2, .06, .03), '#ECEFF1', Mx(cx, .09, fz)]); for (let k = 0; k < 5; k++) det.push([new THREE.IcosahedronGeometry(.016, 0), k % 2 ? '#C62828' : '#E57373', Mx(cx - .08 + k * .04, .13, fz, 0, 0, 0, 1.4, .7, 1)]); for (let k = 0; k < 3; k++) det.push([new THREE.BoxGeometry(.02, .06, .015), '#D84343', Mx(cx - .05 + k * .05, .21, fz)]); },
+        extra: det => { det.push([new THREE.BoxGeometry(.06, .02, .06), '#ECEFF1', Mx(-.3, .045, .3)]); } });
+    },
+    petshop(g, n, i) {
+      const { fz } = lojaRua(g, n, i, { parede: '#F3E5F5', toldo: '#8E24AA',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.04, .09, .025), ['#FFB300', '#43A047', '#E53935', '#1E88E5'][k], Mx(cx - .07 + k * .047, .115, fz)]); det.push([new THREE.CylinderGeometry(.03, .03, .015, 12), '#E53935', Mx(cx, .2, fz)]); } });
+      const cao = criarCachorro(n + 3); cao.position.set(.26, .03, fz + .2); cao.rotation.y = -.6; g.add(cao);
+      plaquinhaEmoji(g, '🐾', '#F3E5F5', -.26, .42, fz + .02, .08);
+    },
+    salao(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#FCE4EC', vidro: '#F8BBD0',
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.12, .14, .005), '#ECEFF1', Mx(cx, .17, fz - .006)], [new THREE.BoxGeometry(.07, .05, .05), '#212121', Mx(cx, .1, fz - .03)], [new THREE.BoxGeometry(.06, .07, .01), '#212121', Mx(cx, .14, fz - .05)]); } });
+      const poste = cilindro(.018, .018, .16, listrado('#E53935', '#FFFFFF', 6), -W / 2 + .045, .12, fz + .03, 12); poste.rotation.z = .0; g.add(poste);
+      g.add(cilindro(.02, .02, .02, '#B0BEC5', -W / 2 + .045, .1, fz + .03, 12)); g.add(cilindro(.02, .02, .02, '#B0BEC5', -W / 2 + .045, .28, fz + .03, 12));
+      g.userData.tick = t => { poste.rotation.y = reduzido ? 0 : t * 2; };
+    },
+    lavanderia(g, n, i) {
+      lojaRua(g, n, i, { parede: '#E1F5FE', vidro: '#81D4FA', toldo: '#0288D1',
+        vitrine: (det, cx, fz) => { [-1, 1].forEach(k => { det.push([new THREE.BoxGeometry(.08, .1, .04), '#FAFAFA', Mx(cx + k * .05, .12, fz - .025)], [new THREE.CylinderGeometry(.025, .025, .006, 14), '#37474F', Mx(cx + k * .05, .12, fz - .003, Math.PI / 2)]); }); } });
+      plaquinhaEmoji(g, '🧺', '#E1F5FE', .28, .42, .17, .08);
+    },
+    lanchonete(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FFF8E1', toldo: '#F57C00', toldo2: '#FFEB3B', alturaExtra: .25,
+        vitrine: (det, cx, fz) => { det.push([new THREE.BoxGeometry(.2, .03, .04), '#BDBDBD', Mx(cx, .1, fz - .02)]); for (let k = 0; k < 3; k++) det.push([new THREE.CylinderGeometry(.02, .02, .025, 10), ['#FFB300', '#8D6E63', '#E53935'][k], Mx(cx - .05 + k * .05, .13, fz - .02)]); },
+        extra: (det, g2, fz, topo) => {
+          mesinha(det, -.24, fz + .22, '#FFFFFF', '#E53935', '#F57C00'); mesinha(det, .24, fz + .22, '#FFFFFF', '#E53935', '#FFEB3B');
+          [['#E0A040', .07, .05], ['#4E342E', .03, .045], ['#66BB6A', .012, .052], ['#E0A040', .05, .045]].reduce((y, [cor, h, r]) => { det.push([new THREE.CylinderGeometry(r, r, h, 14), cor, Mx(0, y + h / 2, -.1)]); return y + h; }, topo); // hambúrguer gigante no telhado
+        } });
+    },
+    sorveteria(g, n, i) {
+      lojaRua(g, n, i, { parede: '#FCE4EC', toldo: '#EC407A', toldo2: '#FFFFFF', alturaExtra: .3,
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.035, .03, .04), ['#F8BBD0', '#FFF59D', '#A5D6A7', '#8D6E63'][k], Mx(cx - .06 + k * .04, .1, fz - .02)]); },
+        extra: (det, g2, fz, topo) => {
+          det.push([new THREE.ConeGeometry(.05, .16, 12), '#D7A15A', Mx(0, topo + .08, -.1, Math.PI)], [new THREE.SphereGeometry(.06, 12, 8), '#F48FB1', Mx(0, topo + .19, -.1)], [new THREE.SphereGeometry(.05, 12, 8), '#FFF9C4', Mx(0, topo + .27, -.1)]);
+          bancoPraca(det, .25, fz + .22, 0);
+        } });
+    },
+    restaurante(g, n, i) {
+      lojaRua(g, n, i, { parede: '#EFEBE9', mat: 'tijolo', toldo: '#2E7D32', toldo2: '#FFFFFF', W: .82,
+        vitrine: (det, cx, fz) => { mesinha(det, cx, fz - .08, '#FFFFFF', '#6D4C41'); },
+        extra: (det, g2, fz) => {
+          [[-.3, '#FFFFFF'], [0, '#FFFFFF'], [.3, '#FFFFFF']].forEach(([x, c]) => mesinha(det, x, fz + .22, c, '#5D4037', '#C62828'));
+          [[-.42, fz + .05], [.42, fz + .05]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.03, .022, .06, 8), '#5D4037', Mx(x, .06, z)], arbusto(x, z, .04)));
+        } });
+    },
+    bar(g, n, i) {
+      const { fz } = lojaRua(g, n, i, { parede: '#FFE0B2', mat: 'tijolo', toldo: '#FFA000', toldo2: '#4E342E',
+        vitrine: (det, cx, fz) => { for (let k = 0; k < 5; k++) det.push([new THREE.CylinderGeometry(.01, .012, .06, 6), ['#558B2F', '#6D4C41', '#F9A825'][k % 3], Mx(cx - .08 + k * .04, .2, fz - .01)]); det.push([new THREE.BoxGeometry(.22, .012, .03), '#8D6E63', Mx(cx, .17, fz - .01)]); },
+        extra: (det, g2, fz) => {
+          [[-.28, .22], [0, .3], [.28, .22]].forEach(([x, dz]) => mesinha(det, x, fz + dz, '#FDD835', '#FDD835')); // mesa e cadeira de plástico amarelas
+          for (let k = 0; k < 3; k++) det.push([new THREE.BoxGeometry(.08, .04, .06), '#C62828', Mx(-.4, .05 + k * .042, fz + .08)]); // engradados
+          [[-.4, fz + .32], [.4, fz + .32]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.006, .006, .34, 5), '#5D4037', Mx(x, .2, z)]));
+        } });
+      varalLuzes(g, [-.4, fz + .32], [.4, fz + .32], .36);
+    },
+    roupas(g, n, i) {
+      lojaRua(g, n, i, { parede: '#F3E5F5', W: .78, mat: 'vidro', vidro: '#CE93D8',
+        vitrine: (det, cx, fz, sx) => { [-1, 0, 1].forEach(k => { det.push([new THREE.CylinderGeometry(.018, .025, .1, 8), ['#7B1FA2', '#E91E63', '#1E88E5'][(k + 1 + (sx > 0 ? 1 : 0)) % 3], Mx(cx + k * .07, .13, fz - .03)], [new THREE.SphereGeometry(.014, 8, 6), '#ECEFF1', Mx(cx + k * .07, .195, fz - .03)], [new THREE.CylinderGeometry(.003, .003, .06, 4), '#9E9E9E', Mx(cx + k * .07, .07, fz - .03)]); }); } });
+    },
+    eletronicos(g, n, i) {
+      const { W, fz } = lojaRua(g, n, i, { parede: '#E3F2FD', W: .8, mat: 'vidro', vidro: '#64B5F6',
+        vitrine: (det, cx, fz) => { [[-.06, .17, .09, .06], [.06, .17, .09, .06], [0, .1, .16, .05]].forEach(([dx, y, w, h]) => det.push([new THREE.BoxGeometry(w, h, .01), '#212121', Mx(cx + dx, y, fz - .02)])); } });
+      const tela = new THREE.MeshStandardMaterial({ color: '#0D47A1', emissive: '#1E88E5', emissiveIntensity: .7 });
+      [[-W * .29 - .06, .17, .08, .05], [-W * .29 + .06, .17, .08, .05], [W * .29 - .06, .17, .08, .05], [W * .29 + .06, .17, .08, .05], [-W * .29, .1, .15, .04], [W * .29, .1, .15, .04]].forEach(([x, y, w, h]) => g.add(malha(new THREE.PlaneGeometry(w, h), tela, x, y, fz - .014)));
+    },
+    oficina(g, n, i) {
+      calcada(g);
+      const nivel = nivelDoLote(i), z = -.08, D = .56, fz = z + D / 2, det = [];
+      g.add(caixa(.84, .4, D, fachada('#CFD8DC', 3, 1, { parede: 'concreto' }), 0, .03, z));
+      det.push([new THREE.BoxGeometry(.46, .3, .02), '#263238', Mx(-.1, .18, fz + .002)]);                     // portão aberto
+      det.push([new THREE.BoxGeometry(.48, .06, .04), '#FBC02D', Mx(-.1, .36, fz + .01)]);
+      det.push([new THREE.BoxGeometry(.86, .1, .02), '#37474F', Mx(0, .45, fz + .008)]);
+      for (let k = 0; k < 3; k++) det.push([new THREE.TorusGeometry(.035, .015, 6, 12), '#212121', Mx(.3, .05 + k * .03, fz + .12, Math.PI / 2)]); // pneus empilhados
+      det.push([new THREE.CylinderGeometry(.03, .03, .08, 10), '#1565C0', Mx(.38, .07, fz + .04)]);                  // tambor de óleo usado
+      det.push([new THREE.BoxGeometry(.06, .05, .03), '#C62828', Mx(.38, .06, fz - .04)]);
+      if (nivel >= 2) { g.add(caixa(.4, .26, D * .8, fachada('#B0BEC5', 2, 1, { parede: 'concreto' }), .2, .43, z - .04)); det.push([new THREE.BoxGeometry(.42, .02, D * .82), '#90A4AE', Mx(.2, .7, z - .04)]); }
+      g.add(malha(juntar(det), matVC(.7)));
+      carroParado(g, 'carro', ['#E53935', '#1E88E5', '#FDD835'][n % 3], -.1, fz - .02);
+      g.userData.altura = nivel >= 2 ? .8 : .55;
+    },
+    bancaJornal(g, n) {
+      calcada(g);
+      const det = [];
+      det.push([new THREE.BoxGeometry(.38, .3, .26), '#2E7D32', Mx(0, .18, -.02)], [new THREE.BoxGeometry(.46, .02, .34), '#1B5E20', Mx(0, .34, .01)]);
+      for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) det.push([new THREE.BoxGeometry(.055, .07, .006), ['#E53935', '#FDD835', '#1E88E5', '#FFFFFF', '#AB47BC', '#FB8C00'][(k + j * 2 + n) % 6], Mx(-.14 + k * .07, .1 + j * .075, .113)]);
+      bancoPraca(det, .3, .3, 0); det.push(arbusto(-.36, .36, .06));
+      g.add(malha(juntar(det), matVC(.75)));
+      const a = arvore(n % 2, .7); a.position.set(-.36, .03, -.34); g.add(a);
+      g.userData.altura = .5;
+    },
+    foodTruck(g, n) {
+      g.add(caixa(.96, .03, .96, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')));
+      const cor = ['#00ACC1', '#F57C00', '#7CB342'][n % 3], det = [];
+      det.push([new THREE.BoxGeometry(.5, .24, .24), cor, Mx(-.04, .2, -.18)], [new THREE.BoxGeometry(.14, .17, .22), tom(cor, -.2), Mx(.27, .165, -.18)]);
+      det.push([new THREE.BoxGeometry(.1, .08, .23), '#263238', Mx(.29, .2, -.18)]);                                   // para-brisa
+      det.push([new THREE.BoxGeometry(.28, .09, .01), '#263238', Mx(-.06, .24, -.055)], [new THREE.BoxGeometry(.3, .02, .03), '#B0BEC5', Mx(-.06, .19, -.045)]);
+      [[-.2, -.06], [.12, -.06], [-.2, -.3], [.12, -.3], [.27, -.06], [.27, -.3]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.035, .035, .03, 12), '#212121', Mx(x, .05, z, Math.PI / 2)]));
+      [[-.25, .2], [.05, .28], [.32, .18]].forEach(([x, z], k) => mesinha(det, x, z, '#FFFFFF', ['#E53935', '#FDD835', '#1E88E5'][k]));
+      [[-.44, .42], [.44, .42]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.006, .006, .38, 5), '#5D4037', Mx(x, .22, z)]));
+      g.add(malha(juntar(det), matVC(.6)));
+      const t = caixa(.3, .01, .12, listrado(cor), -.06, .3, -.01); t.rotation.x = .3; g.add(t);
+      varalLuzes(g, [-.44, .42], [.44, .42], .4);
+      plaquinhaEmoji(g, ['🌮', '🍔', '🥤'][n % 3], '#FFFFFF', -.04, .27, -.057, .07);
+      g.userData.altura = .5;
+    },
+    camelodromo(g, n) {
+      g.add(caixa(.96, .03, .96, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')));
+      const partes = [];
+      [[-.24, -.24, 0], [.24, -.24, 0], [-.24, .24, Math.PI], [.24, .24, Math.PI], [-.24, 0, Math.PI / 2], [.24, 0, -Math.PI / 2]].forEach(([x, z, r], k) => barraca(partes, x, z, r, ['#1E88E5', '#E53935', '#FDD835', '#43A047', '#8E24AA', '#FB8C00'][k], k + n));
+      [[-.44, -.44], [.44, -.44], [-.44, .44], [.44, .44]].forEach(([x, z]) => partes.push([new THREE.BoxGeometry(.025, .42, .025), '#90A4AE', Mx(x, .24, z)]));
+      partes.push([new THREE.BoxGeometry(.6, .06, .02), '#F9A825', Mx(0, .38, .45)]);
+      g.add(malha(juntar(partes), matVC(.8)));
+      const teto = caixa(.96, .02, .96, mat('#64B5F6', { transparent: true, opacity: .55 }), 0, .45, 0); teto.castShadow = false; g.add(teto);
+      g.userData.altura = .6;
+    },
+    pracaCoreto(g, n, i) {
+      const piso = caixa(.98, .03, .98, IMG.pedra_cor ? pbr('pedra', 1) : new THREE.MeshStandardMaterial({ map: texPedra })); piso.castShadow = false; g.add(piso);
+      const det = [];
+      det.push([new THREE.CylinderGeometry(.22, .23, .07, 8), '#ECEFF1', Mx(0, .065, 0)]);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; det.push([new THREE.CylinderGeometry(.008, .008, .22, 6), '#FFFFFF', Mx(Math.cos(a) * .19, .21, Math.sin(a) * .19)]); }
+      det.push([new THREE.CylinderGeometry(.2, .2, .02, 8, 1, true), '#FFFFFF', Mx(0, .14, 0)]);
+      det.push([new THREE.ConeGeometry(.26, .14, 8), '#C62828', Mx(0, .39, 0)], [new THREE.SphereGeometry(.02, 8, 6), '#FDD835', Mx(0, .47, 0)]);
+      [[-.36, .1, Math.PI / 2], [.36, .1, -Math.PI / 2], [0, .38, 0], [-.1, -.38, Math.PI]].forEach(([x, z, r]) => bancoPraca(det, x, z, r));
+      g.add(malha(juntar(det), matVC(.75)));
+      // músicos da banda no coreto
+      [0, 1, 2].forEach(k => { const p = criarPessoa(n + k * 5); const a = k / 3 * Math.PI * 2; p.position.set(Math.cos(a) * .1, .1, Math.sin(a) * .1); p.rotation.y = -a - Math.PI / 2; p.scale.setScalar(.9); g.add(p); });
+      [[-.38, -.38], [.38, -.38]].forEach(([x, z]) => { const a = arvore(2, .8); a.position.set(x, .03, z); g.add(a); });
+      detalhesPraca(g, i, [[-.4, .4], [.4, .4]]);
+      g.userData.altura = .55;
+    },
+    parquinho(g, n, i) {
+      const piso = caixa(.98, .03, .98, mat('#7CB342')); piso.castShadow = false; g.add(piso);
+      const areia = caixa(.66, .012, .6, mat('#E8D5A3'), 0, .03, -.05); areia.castShadow = false; g.add(areia);
+      const det = [];
+      // escorregador: escada, plataforma e rampa
+      det.push([new THREE.BoxGeometry(.012, .22, .012), '#1E88E5', Mx(-.3, .14, -.26)], [new THREE.BoxGeometry(.012, .22, .012), '#1E88E5', Mx(-.3, .14, -.16)]);
+      for (let k = 0; k < 4; k++) det.push([new THREE.BoxGeometry(.008, .008, .1), '#FDD835', Mx(-.3, .07 + k * .05, -.21)]);
+      det.push([new THREE.BoxGeometry(.1, .012, .1), '#E53935', Mx(-.25, .25, -.21)]);
+      det.push([new THREE.BoxGeometry(.26, .012, .08), '#FDD835', Mx(-.08, .15, -.21, 0, 0, -.72)]);
+      // balanço: pórtico
+      [[.1, -.32], [.1, -.04], [.38, -.32], [.38, -.04]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.012, .3, .012), '#E53935', Mx(x, .18, z)]));
+      det.push([new THREE.BoxGeometry(.3, .014, .014), '#E53935', Mx(.24, .33, -.32)], [new THREE.BoxGeometry(.3, .014, .014), '#E53935', Mx(.24, .33, -.04)]);
+      det.push([new THREE.BoxGeometry(.012, .014, .3), '#E53935', Mx(.24, .33, -.18)]);
+      // gangorra (base) e bancos para os pais
+      det.push([new THREE.BoxGeometry(.03, .05, .03), '#6D4C41', Mx(-.15, .055, .2)]);
+      [[.3, .36, Math.PI], [-.38, .32, Math.PI]].forEach(([x, z, r]) => bancoPraca(det, x, z, r));
+      det.push([new THREE.BoxGeometry(.04, .04, .04), '#8E24AA', Mx(.05, .05, .15)]); // brinquedo adaptado: balanço-cadeirinha
+      g.add(malha(juntar(det), matVC(.7)));
+      const balancos = [.18, .3].map(x => { const b = new THREE.Group(); b.position.set(x, .33, -.18); b.add(caixa(.004, .2, .004, '#90A4AE', -.025, -.2, 0)); b.add(caixa(.004, .2, .004, '#90A4AE', .025, -.2, 0)); b.add(caixa(.07, .01, .04, '#FDD835', 0, -.21, 0)); g.add(b); return b; });
+      const prancha = caixa(.32, .012, .04, '#43A047', 0, 0, 0); const gang = new THREE.Group(); gang.position.set(-.15, .085, .2); gang.add(prancha); g.add(gang);
+      g.userData.tick = t => { if (reduzido) return; balancos.forEach((b, k) => { b.rotation.z = Math.sin(t * 2.4 + k * 1.5) * .45; }); gang.rotation.z = Math.sin(t * 1.6) * .22; };
+      const a = arvore(1, .85); a.position.set(.4, .03, .38); g.add(a);
+      detalhesPraca(g, i, [[-.42, .42], [.42, -.42]]);
+      g.userData.altura = .5;
+    },
+    pracaAlimentacao(g, n, i) {
+      const piso = caixa(.98, .03, .98, IMG.piso_cor ? pbr('piso', 1) : mat('#E6E0D4')); piso.castShadow = false; g.add(piso);
+      const det = [];
+      [[-.3, '#E64A19'], [0, '#00897B'], [.3, '#FBC02D']].forEach(([x, cor], k) => {
+        det.push([new THREE.BoxGeometry(.24, .2, .16), '#FFF8E1', Mx(x, .13, -.36)], [new THREE.BoxGeometry(.26, .02, .2), cor, Mx(x, .24, -.34)]);
+        det.push([new THREE.BoxGeometry(.2, .03, .02), '#8D6E63', Mx(x, .12, -.27)], [new THREE.BoxGeometry(.18, .07, .006), '#263238', Mx(x, .17, -.279)]);
+        det.push([new THREE.BoxGeometry(.2, .04, .01), cor, Mx(x, .29, -.26)]);
+      });
+      [[-.25, .05], [.25, .05], [-.25, .32], [.25, .32], [0, .2]].forEach(([x, z], k) => mesinha(det, x, z, '#FFFFFF', '#78909C', ['#E64A19', '#00897B', '#FBC02D', '#1E88E5', '#8E24AA'][k]));
+      g.add(malha(juntar(det), matVC(.75)));
+      [['🌮', -.3], ['🍕', 0], ['🍹', .3]].forEach(([e, x]) => plaquinhaEmoji(g, e, '#FFFFFF', x, .29, -.254, .05));
+      detalhesPraca(g, i, [[-.44, .44], [.44, .44]]);
+      g.userData.altura = .5;
+    },
+    calcadao(g, n, i) {
+      const ondas = new THREE.MeshStandardMaterial({ roughness: .9, map: canvasTex(128, 128, ctx => {
+        ctx.fillStyle = '#F5F1E8'; ctx.fillRect(0, 0, 128, 128); ctx.fillStyle = '#3E3A36';
+        for (let y = -16; y < 140; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); for (let x = 0; x <= 128; x += 4) ctx.lineTo(x, y + Math.sin(x / 128 * Math.PI * 4) * 7); for (let x = 128; x >= 0; x -= 4) ctx.lineTo(x, y + 12 + Math.sin(x / 128 * Math.PI * 4) * 7); ctx.closePath(); ctx.fill(); }
+      }) });
+      const piso = caixa(1, .032, 1, ondas); piso.castShadow = false; g.add(piso);
+      const det = [];
+      [[-.3, -.3], [.3, .3]].forEach(([x, z]) => det.push([new THREE.BoxGeometry(.16, .06, .16), '#A1887F', Mx(x, .06, z)]));
+      bancoPraca(det, .3, -.3, Math.PI / 2); bancoPraca(det, -.3, .3, -Math.PI / 2);
+      [[-.42, 0], [.42, 0]].forEach(([x, z]) => det.push([new THREE.CylinderGeometry(.008, .011, .4, 6), '#37474F', Mx(x, .23, z)]));
+      g.add(malha(juntar(det), matVC(.8)));
+      g.add(malha(juntar([[new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(-.42, .44, 0)], [new THREE.SphereGeometry(.03, 8, 6), '#FFFFFF', Mx(.42, .44, 0)]]), matLampada));
+      [[-.3, -.3], [.3, .3]].forEach(([x, z]) => { const a = arvore(1, .65); a.position.set(x, .09, z); g.add(a); });
+      detalhesPraca(g, i, [[-.38, .38], [.38, -.38]]);
+      g.userData.altura = .5;
+    },
+  });
+
   /* ── Detalhes de fachada: letreiros e aparelhos de ar-condicionado ─────── */
   // [texto, largura, altura, x, y, z, fundo, cor do texto] — z é a face da frente de cada modelo
   const LETREIROS = {
@@ -5292,6 +5581,11 @@ const Cena = (() => {
     caps: ['CAPS', .24, .07, .12, .35, .115, '#00796B'],
     cras: ['CRAS', .22, .06, 0, .36, .145, '#BF360C'], hospital: ['HOSPITAL · UPA 24h', .5, .06, 0, .5, .165, '#C62828'],
     direitoDigital: ['CRIMES CIBERNÉTICOS', .5, .05, 0, .3, .205, '#1A237E'],
+    padaria: ['PADARIA', .48, .07, 0, .335, .17, '#8D5524', '#FFF3E0'], farmacia: ['FARMÁCIA', .48, .07, 0, .335, .17, '#2E7D32'], acougue: ['AÇOUGUE', .48, .07, 0, .335, .17, '#B71C1C'],
+    petshop: ['PET SHOP', .48, .07, 0, .335, .17, '#8E24AA'], salao: ['SALÃO DE BELEZA', .5, .07, 0, .335, .17, '#AD1457'], lavanderia: ['LAVANDERIA', .48, .07, 0, .335, .17, '#0277BD'],
+    lanchonete: ['LANCHES', .48, .07, 0, .335, .17, '#E65100', '#FFEB3B'], sorveteria: ['SORVETES', .48, .07, 0, .335, .17, '#EC407A'], restaurante: ['RESTAURANTE', .56, .07, 0, .335, .17, '#3E2723', '#FFD54F'],
+    bar: ['BAR', .3, .07, 0, .335, .17, '#4E342E', '#FFC107'], roupas: ['MODA', .4, .07, 0, .335, .17, '#6A1B9A'], eletronicos: ['ELETRÔNICOS', .56, .07, 0, .335, .17, '#0D47A1'],
+    oficina: ['OFICINA MECÂNICA', .6, .07, 0, .45, .21, '#37474F', '#FBC02D'], bancaJornal: ['BANCA', .3, .045, 0, .3, .11, '#1B5E20'], camelodromo: ['CAMELÓDROMO', .56, .05, 0, .38, .461, '#F9A825', '#3E2723'],
   };
   const cacheLetreiro = {};
   function letreiro(g, tipo, n) {
@@ -5550,7 +5844,7 @@ const Cena = (() => {
     s.mapa.forEach((l, i) => {
       const tipo = l && MODELOS[l.tipo] ? l.tipo : null;
       const base = tipo === 'ruaLocal' ? tipo + conexoes(i).join('') + (l.dupla ? 'd' : '') : tipo === 'ponteLocal' ? tipo + (f => f.junta ? 'j' + f.con.join('') : f.o + f.con.filter(d => { const j = vizinhoNa(i, d); return j >= 0 && s.mapa[j] && s.mapa[j].tipo === 'ponteLocal' && formaPonte(j).junta; }).join(''))(formaPonte(i)) + (l.dupla ? 'd' : '') : tipo;
-      const chave = base && base + ':' + ((l && l.nivel) || 1) + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
+      const chave = base && base + ':' + ((l && l.nivel) || 1) + (l && l.suja ? ':suja' : '') + (tipo === 'casa' && temReurb && bairroDe(i).id === 'esperanca' ? ':reurb' : '');
       if (tiposNoLote[i] === chave) return;
       if (tipo && tipo !== 'ruaLocal' && orcamento-- <= 0) { faltou = true; return; }
       if (predios[i]) { scene.remove(predios[i]); delete predios[i]; }
