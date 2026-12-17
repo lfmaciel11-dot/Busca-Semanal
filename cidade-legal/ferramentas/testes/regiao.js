@@ -96,5 +96,29 @@ rodar('Região: mapa maior, vizinhos e parcerias', async nav => {
   verificar(v, 'o mapa 3D mostra as cidades vizinhas e a câmera voa até elas');
   await pag.waitForTimeout(3500);
   await pag.screenshot({ path: process.env.SHOT || '/tmp/regiao.png' });
+
+  // viagens: de casa a Porto Novo, de lá a Ribeirão do Sul e de volta para casa (a estrada é pulada no teste)
+  const modal = () => pag.evaluate(() => $('modal').classList.contains('oculto') ? '' : $('modal-caixa').textContent);
+  const chegar = async () => {
+    await pag.evaluate(() => Mapa.adiantarViagem(.97));
+    const t0 = Date.now(); while (await pag.evaluate(() => !!Mapa.emViagem()) && Date.now() - t0 < 60000) await pag.waitForTimeout(400);
+    await pag.waitForTimeout(1800);
+  };
+  await pag.evaluate(() => abrirRegiao());
+  const bt = await pag.evaluate(() => [...document.querySelectorAll('#modal-caixa [data-viajar]')].map(b => b.dataset.viajar).join());
+  await pag.click('#modal-caixa [data-viajar="leste"]');
+  const ida = await pag.evaluate(() => ({ v: Mapa.emViagem(), rot: $('passeio-rotulo').textContent, barra: !$('barra-passeio').classList.contains('oculto') }));
+  verificar(bt === 'norte,leste,sul,oeste' && ida.v && ida.v.destino === 'leste' && ida.barra && /Viajando para Porto Novo/.test(ida.rot),
+    'o painel Região tem "Viajar até" cada vizinho; o carro pega a estrada e a câmera vai junto');
+  await chegar();
+  const m1 = await modal(), xp1 = await pag.evaluate(() => !!(s.regiao.visitas || {}).portoNovo);
+  verificar(/Bem-vindo a Porto Novo/.test(m1) && /art\. 5º, XV/.test(m1) && xp1, 'ao chegar a Porto Novo: boas-vindas, a regra da locomoção (CF, art. 5º, XV) e a visita registrada');
+  await pag.click('#modal-caixa [data-viajar="sul"]');
+  await chegar();
+  verificar(/Bem-vindo a Ribeirão do Sul/.test(await modal()), 'dá para ir de um vizinho a outro (Porto Novo → Ribeirão do Sul) passando pela sua cidade');
+  await pag.click('#modal-caixa [data-viajar="casa"]');
+  await chegar();
+  const volta = await pag.evaluate(() => ({ v: Mapa.emViagem(), modal: !$('modal').classList.contains('oculto'), passeio: Mapa.emPasseio() }));
+  verificar(!volta.v && !volta.modal && !volta.passeio, 'a viagem de volta termina em casa, com a câmera de novo sobre a cidade');
   verificar(!erros.length, `sem erros no console${erros.length ? ': ' + erros.join(' | ') : ''}`);
 });

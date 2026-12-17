@@ -1996,7 +1996,11 @@ document.addEventListener('DOMContentLoaded', () => {
       $('btn-passeio').classList.toggle('ativo', !!info || !!aereo);
       $('barra-passeio').classList.toggle('oculto', !info);
       document.querySelector('.app').classList.toggle('em-passeio', !!info);
-      if (info) $('passeio-rotulo').textContent = info.tipo === 'carro' ? '🚗 Dentro do trânsito' : '🚶 Passeando com um morador';
+      const viagem = info && Mapa.emViagem && Mapa.emViagem();
+      const nomeDe = l => { const v = typeof VIZINHOS !== 'undefined' && VIZINHOS.find(x => x.lado === l); return v ? v.nome : s.nome; };
+      if (info) $('passeio-rotulo').textContent = viagem ? `🚗 Viajando para ${nomeDe(viagem.destino)}` : info.tipo === 'carro' ? '🚗 Dentro do trânsito' : '🚶 Passeando com um morador';
+      $('passeio-pessoa').classList.toggle('oculto', !!viagem);
+      $('passeio-carro').innerHTML = viagem ? '⏩ <span class="so-largo">Chegar </span>logo' : '🚗 <span class="so-largo">Seguir </span>carro';
     };
     addEventListener('passeio-rua', e => atualizarPasseio(e.detail));
     $('btn-passeio').onclick = () => {
@@ -2006,7 +2010,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!Mapa.passeio('pessoa')) toast('🚶 Ainda não há ninguém na rua: construa casas perto da avenida');
     };
     $('passeio-pessoa').onclick = () => Mapa.passeio('pessoa');
-    $('passeio-carro').onclick = () => Mapa.passeio('carro');
+    $('passeio-carro').onclick = () => { if (Mapa.emViagem && Mapa.emViagem()) { Mapa.adiantarViagem(.97); return; } Mapa.passeio('carro'); };
     $('passeio-sair').onclick = () => Mapa.passeio(false);
     $('passeio-aereo').onclick = () => { Mapa.voltaAerea(); atualizarPasseio(null); };
     $('btn-foto').onclick = () => { som('moeda'); Mapa.foto(`${s.nome.replace(/[^\w\-]+/g, '-').toLowerCase() || 'cidade'}.png`); toast('📸 Foto da cidade salva!'); };

@@ -121,7 +121,7 @@ function abrirRegiao() {
   const vizinhos = VIZINHOS.map(v => `<li><div class="nec-topo"><span>${v.icone} <b>${v.nome}</b> · ao ${v.lado} · ${v.habitantes} habitantes</span></div>
       <small>${v.perfil}</small>
       <small>${Object.entries(PARCERIAS).filter(([k, p]) => p.com.includes(v.id) && ativas.includes(k)).map(([, p]) => `${p.icone} ${p.nome}`).join(' · ') || 'Nenhuma parceria ainda.'}</small>
-      <div class="nec-acoes"><button class="chip" data-divisa="${v.id}">📏 Pedir terras de ${v.nome}</button>${Mapa && Mapa.focarVizinho ? `<button class="chip" data-ver-vizinho="${v.id}">📍 Ver no mapa</button>` : ''}</div></li>`).join('');
+      <div class="nec-acoes">${Mapa && Mapa.viajar && ondeEstou !== v.lado ? `<button class="chip primario" data-viajar="${v.lado}">🚗 Viajar até ${v.nome}</button>` : ondeEstou === v.lado ? '<small>📍 Você está aqui.</small>' : ''}<button class="chip" data-divisa="${v.id}">📏 Pedir terras de ${v.nome}</button>${Mapa && Mapa.focarVizinho ? `<button class="chip" data-ver-vizinho="${v.id}">📍 Ver no mapa</button>` : ''}</div></li>`).join('');
   const parcerias = Object.entries(PARCERIAS).map(([k, p]) => {
     const ativa = ativas.includes(k), faltas = ativa ? [] : faltasParceria(k), esperar = !ativa && R.tentativas[k] === s.mes;
     const com = p.com.length ? `com ${p.com.map(id => vizinho(id).nome).join(', ')}` : 'com uma organização da cidade';
@@ -143,13 +143,14 @@ function abrirRegiao() {
     <p class="resumo">Rio, estradas, lixo e hospital não param na divisa. Com parcerias, a cidade faz junto o que sozinha custaria caro. ${ativas.length ? `Parcerias ativas: <b>${ativas.length}</b>, custando 💰 ${fmt(custoRegional())} por mês.` : 'Nenhuma parceria ativa ainda.'}</p>
     <h3>🤝 Parcerias</h3><ul class="nec-lista">${parcerias}</ul>
     ${iss ? `<h3>⚖️ Disputas</h3><ul class="nec-lista">${iss}</ul>` : ''}
-    <h3>🏘️ Municípios vizinhos</h3><ul class="nec-lista">${vizinhos}</ul>
+    <h3>🏘️ Municípios vizinhos</h3>${ondeEstou !== 'casa' && Mapa && Mapa.viajar ? `<p><button class="chip primario" data-viajar="casa">🏠 Voltar para ${esc(s.nome)}</button></p>` : ''}<ul class="nec-lista">${vizinhos}</ul>
     <div class="botoes"><button class="btn" id="m-fechar">Fechar</button></div>`, cx => {
     cx.querySelector('#m-fechar').onclick = fecharModal;
     cx.querySelectorAll('[data-assinar]').forEach(b => b.onclick = () => perguntaParceria(b.dataset.assinar));
     cx.querySelectorAll('[data-sair]').forEach(b => b.onclick = () => sairParceria(b.dataset.sair));
     cx.querySelectorAll('[data-divisa]').forEach(b => b.onclick = () => pedirDivisa(b.dataset.divisa));
     cx.querySelectorAll('[data-iss]').forEach(b => b.onclick = () => decidirIss(b.dataset.iss));
+    cx.querySelectorAll('[data-viajar]').forEach(b => b.onclick = () => viajarPara(b.dataset.viajar));
     cx.querySelectorAll('[data-ver-vizinho]').forEach(b => b.onclick = () => { fecharModal(); Mapa.focarVizinho(vizinho(b.dataset.verVizinho).lado); });
   });
 }
@@ -226,3 +227,48 @@ function decidirIss(escolha) {
 // Botão para o painel (usado na aba Bairros e no painel Gestão)
 const htmlBotaoRegiao = () => `<button class="btn pequeno primario" data-abrir-regiao>🗺️ Região: vizinhos e parcerias${parceriasAtivas().length ? ` (${parceriasAtivas().length} ativa${parceriasAtivas().length > 1 ? 's' : ''})` : ''}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-abrir-regiao]'); if (b) abrirRegiao(); });
+
+/* ── Viagens entre as cidades ─────────────────────────────────────────────── */
+// O prefeito pega a estrada: o carro sai do centro, segue pela avenida e pela rodovia, e a câmera vai atrás
+let ondeEstou = 'casa';
+const LEI_LOCOMOCAO = 'Ir de uma cidade a outra é livre: a Constituição garante a locomoção no território nacional em tempo de paz (CF, art. 5º, XV). Mas, ao cruzar a divisa, valem as leis do outro município: cada um é autônomo, com prefeito, Câmara e leis próprias (CF, arts. 18, 29 e 30).';
+function viajarPara(destino) {
+  if (!Mapa || !Mapa.viajar) return;
+  if (Mapa.emViagem && Mapa.emViagem()) { toast('🚗 Já estamos na estrada!'); return; }
+  fecharModal();
+  if (!Mapa.viajar(ondeEstou, destino)) { toast('Não deu para pegar a estrada agora.'); return; }
+  const v = VIZINHOS.find(x => x.lado === destino);
+  som('clique');
+  toast(destino === 'casa' ? `🚗 Voltando para ${s.nome}…` : `🚗 Pegando a estrada para ${v.nome}…`, true);
+}
+function abrirChegada(v) {
+  migrarRegiao();
+  const R = s.regiao, primeira = !(R.visitas || {})[v.id];
+  R.visitas = R.visitas || {}; R.visitas[v.id] = true;
+  if (primeira) ganharXp(5);
+  const ativas = Object.entries(PARCERIAS).filter(([k, p]) => p.com.includes(v.id) && parceriaAtiva(k)).map(([, p]) => `${p.icone} ${p.nome}`);
+  const outros = VIZINHOS.filter(x => x.lado !== v.lado);
+  abrirModal(`<div class="cab-modal" style="--cor:#00897B"><span class="icone-grande">${v.icone}</span>
+      <div><small>Você cruzou a divisa · ${v.habitantes} habitantes</small><h2>Bem-vindo a ${v.nome}!</h2></div></div>
+    <p class="resumo">${v.perfil}</p>
+    <p>${ativas.length ? `Parcerias com ${esc(s.nome)}: ${ativas.join(' · ')}.` : `${esc(s.nome)} ainda não tem parceria com ${v.nome}. Veja as opções no painel 🗺️ Região.`}</p>
+    <p class="nota">⚖️ ${LEI_LOCOMOCAO}</p>
+    <div class="nec-acoes">${outros.map(x => `<button class="chip" data-viajar="${x.lado}">🚗 Ir para ${x.icone} ${x.nome}</button>`).join('')}</div>
+    <div class="botoes"><button class="btn" id="m-ficar">Ficar por aqui</button><button class="btn primario" data-viajar="casa">🏠 Voltar para ${esc(s.nome)}</button></div>`, cx => {
+    cx.querySelector('#m-ficar').onclick = fecharModal;
+    cx.querySelectorAll('[data-viajar]').forEach(b => b.onclick = () => viajarPara(b.dataset.viajar));
+  });
+}
+addEventListener('viagem-fim', e => {
+  const { destino } = e.detail || {};
+  ondeEstou = destino;
+  if (destino === 'casa') {
+    if (Mapa && Mapa.focar) Mapa.focar(LINHA_RUA * LARGURA + COLUNA_RUA, false, 14);
+    toast(`🏠 De volta a ${s.nome}!`, true);
+    return;
+  }
+  const v = VIZINHOS.find(x => x.lado === destino);
+  if (!v) return;
+  if (Mapa && Mapa.focarVizinho) Mapa.focarVizinho(destino);
+  setTimeout(() => abrirChegada(v), 900);
+});

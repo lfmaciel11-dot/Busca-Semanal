@@ -3472,6 +3472,9 @@ const Cena = (() => {
   /* ── Arredores: campo, morros, plantações, rios e estradas além do mapa ─── */
   // A cidade não fica mais numa ilha solta no céu: o chão continua até a névoa do horizonte.
   const CENTROS_VIZINHOS = {}; // centro de cada cidade vizinha no mundo 3D, por lado
+  const ROTAS_VIZ = {}; // caminho da praça de cada vizinho até o cruzamento das avenidas: [x, z, faixa]
+  let viagem = null;    // carro do jogador viajando entre as cidades
+  let iniciarViagem = () => false;
   function montarArredores(matAgua) {
     const R = 120, MX = LARGURA / 2, MZ = ALTURA / 2;
     const suave = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -3582,7 +3585,7 @@ const Cena = (() => {
 
     // Municípios vizinhos (regiao.js): placa de divisa onde cada avenida sai do mapa e, mais adiante, a cidade vizinha
     if (typeof VIZINHOS !== 'undefined') {
-      const postesViz = []; // postes de luz das ruas dos vizinhos (instanciados no fim)
+      const postesViz = [], calcadasViz = []; // postes e calçadas das ruas dos vizinhos (instanciados no fim)
       const placa = (linhas, fundo, w, h) => {
         const tex = canvasTex(512, Math.round(512 * h / w), (ctx, W, H) => {
           ctx.fillStyle = fundo; ctx.fillRect(0, 0, W, H);
@@ -3651,17 +3654,35 @@ const Cena = (() => {
           const b = new THREE.Mesh(new THREE.SphereGeometry(.12 * esc, 8, 6), new THREE.MeshStandardMaterial({ color: '#E0E0E0', transparent: true, opacity: .6, roughness: 1, depthWrite: false }));
           scene.add(b); return { b, x, y, z, esc, i };
         }));
+        const chao = (x, z) => C.ponte && Math.abs(z - C.ponte.z) < .35 && x > C.ponte.x0 && x < C.ponte.x1 ? .062 : altura(x, z); // na ponte, em cima do tabuleiro
+        // fim da rua: segue por outra rua que passa ali (esquina); só faz o retorno se a rua não tiver saída
+        function dobrarEsquina(m) {
+          const fim = m.s > m.len, [A, B] = m.seg, P = fim ? B : A, op = [];
+          for (const g of segs) {
+            if (g === m.seg) continue;
+            const [G, H] = g, len = Math.hypot(H[0] - G[0], H[1] - G[1]), k = ((P[0] - G[0]) * (H[0] - G[0]) + (P[1] - G[1]) * (H[1] - G[1])) / (len * len);
+            if (k < -.05 || k > 1.05) continue;
+            if (Math.hypot(P[0] - G[0] - (H[0] - G[0]) * k, P[1] - G[1] - (H[1] - G[1]) * k) < .3) op.push([g, len, Math.max(0, Math.min(len, k * len))]);
+          }
+          if (!op.length) { m.s = Math.max(0, Math.min(m.len, m.s)); m.ida = !m.ida; return; }
+          const [g, len, s0] = op[Math.floor(Math.random() * op.length)];
+          m.seg = g; m.len = len; m.s = s0;
+          m.ida = s0 < .3 ? true : s0 > len - .3 ? false : Math.random() < .5;
+        }
         let ultimo = null;
         animados.push(t => {
           const dt = ultimo === null ? 0 : Math.min(.1, t - ultimo); ultimo = t;
           if (reduzido) return;
           for (const m of moveis) {
             m.s += m.vel * dt * (m.ida ? 1 : -1);
-            if (m.s > m.len) { m.s = m.len; m.ida = false; } else if (m.s < 0) { m.s = 0; m.ida = true; }
+            if (m.s > m.len || m.s < 0) dobrarEsquina(m);
             const [A, B] = m.seg, ux = (B[0] - A[0]) / m.len, uz = (B[1] - A[1]) / m.len, sentido = m.ida ? 1 : -1;
             const x = A[0] + ux * m.s - uz * m.lateral * sentido, z = A[1] + uz * m.s + ux * m.lateral * sentido;
-            m.obj.position.set(x, altura(x, z) + .012 + (m.lateral > .2 ? Math.abs(Math.sin(t * 9 + m.fase)) * .01 : 0), z);
-            m.obj.rotation.y = Math.atan2(-uz * sentido, ux * sentido);
+            m.obj.position.set(x, chao(x, z) + .012 + (m.lateral > .2 ? Math.abs(Math.sin(t * 9 + m.fase)) * .01 : 0), z);
+            const alvo = Math.atan2(-uz * sentido, ux * sentido);
+            if (m.rot === undefined) m.rot = alvo;
+            m.rot += Math.atan2(Math.sin(alvo - m.rot), Math.cos(alvo - m.rot)) * Math.min(1, dt * 7); // vira suave na esquina
+            m.obj.rotation.y = m.rot;
           }
           puffs.forEach(({ b, x, y, z, esc, i }) => {
             const f = (t * .25 + i / 5) % 1;
@@ -3672,9 +3693,9 @@ const Cena = (() => {
             partes.forEach((p, k) => { p.position.x = px; if (k === 2) p.position.y = .36 + sobe; if (k === 1) { p.scale.y = 1 - sobe / 1.3; p.position.y = 1.5 - .9 * p.scale.y; } });
           });
           extras.barcos.forEach(o => {
-            const z = o.z0 + Math.sin(t * .05 + o.fase) * 2.5;
+            const z = o.z0 + Math.sin(t * .05 + o.fase) * 1.6, vz = Math.cos(t * .05 + o.fase);
             o.barco.position.set(o.xRio(z) + o.lado, -.12 + Math.sin(t * 1.5 + o.fase) * .012, z);
-            o.barco.rotation.y = Math.PI / 2 * (Math.cos(t * .05 + o.fase) > 0 ? -1 : 1);
+            o.barco.rotation.y = Math.atan2(vz, 0) * -1 + Math.sin(t * .7 + o.fase) * .05; // proa para onde vai
           });
         });
       }
@@ -3688,23 +3709,36 @@ const Cena = (() => {
           obj.position.set(x, altura(x, z) + dy, z); obj.rotation.y = ang + rot; scene.add(obj); return obj;
         };
         const grupo = (...partes) => { const g = new THREE.Group(); partes.forEach(p => g.add(p)); g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return g; };
+        // o que já ocupa cada pedaço da cidade (casas, igreja, estádio...): nada é posto por cima de outra coisa
+        const ocup = [];
+        const marca = (a, b, r) => ocup.push([a, b, r]);
+        const livreLocal = (a, b, r) => ocup.every(([oa, ob, or]) => Math.hypot(a - oa, b - ob) > r + or) && ruas.every(([[a0, b0], [a1, b1]]) => distSeg(a, b, a0, b0, a1, b1) > r + .2);
+        const distSeg = (pa, pb, a0, b0, a1, b1) => { const da = a1 - a0, db = b1 - b0, l2 = da * da + db * db || 1, k = Math.max(0, Math.min(1, ((pa - a0) * da + (pb - b0) * db) / l2)); return Math.hypot(pa - a0 - da * k, pb - b0 - db * k); };
+        // gira o objeto para a frente (eixo z local) olhar na direção (da, db) da cidade
+        const virar = (obj, da, db) => { obj.rotation.y = Math.atan2(u[0] * da + s[0] * db, u[1] * da + s[1] * db); return obj; };
+        const calcadas = [];
         const casa = (w, dd, h, parede, telha, cols = 2) => grupo(caixa(w, h, dd, fachada(parede, cols, 1)), duasAguas(w * 1.12, h * .55, dd * 1.1, telha, h));
         const igreja = (parede, enfeite) => {
           const g = grupo(caixa(.9, .75, 1.5, fachada(parede, 2, 1)), duasAguas(1, .45, 1.55, enfeite, .75),
             caixa(.42, 1.7, .42, mat(parede), 0, 0, .7), cilindro(0, .3, .55, enfeite, 0, 1.7, .7, 4), caixa(.03, .3, .03, '#ECEFF1', 0, 2.25, .7), caixa(.16, .03, .03, '#ECEFF1', 0, 2.38, .7));
           return g;
         };
-        const rua = (a0, b0, a1, b1, larg = .34, solto = false) => { // trecho reto de rua no chão (só dentro da cidade, salvo a ligação com a estrada)
+        const rua = (a0, b0, a1, b1, larg = .34, solto = false, ponte = false) => { // trecho reto de rua no chão (só dentro da cidade, salvo a ligação com a estrada)
           const n = Math.max(1, Math.round(Math.hypot(a1 - a0, b1 - b0) / .5));
           let ini = null, ult = null;
           const fecha = () => { if (ini && ult && Math.hypot(ini[0] - ult[0], ini[1] - ult[1]) > .9) ruas.push([ini, ult]); ini = ult = null; };
           for (let k = 0; k <= n; k++) {
             const a = a0 + (a1 - a0) * k / n, b = b0 + (b1 - b0) * k / n, [x, z] = ponto(a, b);
+            if (ponte && distCanal(x, z) < .5) { if (!ini) ini = [a, b]; ult = [a, b]; continue; } // sobre a ponte
             if (distCanal(x, z) < .5 || (!solto && Math.hypot(a, b) > R + (d.extra || 1.2) - .3)) { fecha(); continue; }
-            const m = caixa(.56, .02, larg, matRuaViz); m.position.set(x, altura(x, z) + .005, z); m.rotation.y = ang + (a1 - a0 === 0 ? Math.PI / 2 : 0); m.receiveShadow = true; scene.add(m);
+            // na subida da serra a rua acompanha o morro em rampa, sem degraus soltos
+            const yaw = ang + (a1 - a0 === 0 ? Math.PI / 2 : 0), dx = Math.cos(yaw) * .28, dz = -Math.sin(yaw) * .28;
+            const h1 = altura(x - dx, z - dz), h2 = altura(x + dx, z + dz);
+            const m = caixa(.6, .02, larg, matRuaViz); m.position.set(x, (h1 + h2) / 2 + .005 - .01, z); m.rotation.y = yaw; m.rotateZ(Math.atan2(h2 - h1, .56)); m.receiveShadow = true; scene.add(m);
+            if (!solto || v.id === 'ribeirao') calcadas.push([a, b, a1 - a0 === 0]);
             if (!ini) ini = [a, b]; ult = [a, b];
             if (k % 3 === 1) { // poste de luz na calçada (acende à noite)
-              const lado = k % 2 ? 1 : -1, [px, pz] = a1 - a0 === 0 ? ponto(a + .27 * lado, b) : ponto(a, b + .27 * lado);
+              const lado = k % 2 ? 1 : -1, [px, pz] = a1 - a0 === 0 ? ponto(a + .3 * lado, b) : ponto(a, b + .3 * lado);
               if (distRua(px, pz) > .5) postesViz.push([px, altura(px, pz), pz]);
             }
           }
@@ -3714,8 +3748,10 @@ const Cena = (() => {
         const extras = { fumaca: [], guindastes: [], barcos: [] };
         const R = d.raio;
         // ligação com a estrada e posto de gasolina na entrada da cidade
-        rua(0, -d.lat + .6, 0, 0, .4, true);
-        postoDeGasolina(por, .95, -d.lat + 1.6);
+        const LIG = v.id === 'ribeirao' ? -1.1 : 0;
+        C.ligacao = LIG;
+        rua(LIG, -d.lat + .6, LIG, v.id === 'ribeirao' ? R : 0, .4, true, v.id === 'ribeirao');
+        postoDeGasolina(por, LIG + .95, -d.lat + 1.6); marca(LIG + .95, -d.lat + 1.6, .7);
         if (v.id === 'portoNovo') {
           const vidros = [['#5E8FB5', '#9FC3DD'], ['#4E7D73', '#8FC1B5'], ['#6C7A89', '#AFC0CF'], ['#3F5F7F', '#7FA9C4']];
           const mats = [...vidros.map(([c, vd]) => fachada(c, 3, 9, { parede: 'vidro', vidro: vd })), fachada('#E8E2D6', 3, 9), fachada('#C9B79C', 3, 9), fachada('#B5654A', 3, 8, { parede: 'tijolo' })];
@@ -3727,13 +3763,15 @@ const Cena = (() => {
             if (dc > 1 || !livreAqui(x, z) || rand() < .08 || (Math.abs(aa + 1.25) < 1.2 && Math.abs(bb - 3.75) < 1.2)) continue;
             if (dc > .78) { // comércio de rua: lojas com toldo colorido
               const cor = ['#FFE0B2', '#F8BBD0', '#C8E6C9', '#FFF9C4', '#D1C4E9'][Math.floor(rand() * 5)], toldo = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA'][Math.floor(rand() * 5)];
-              por(grupo(caixa(.85, .42, .8, fachada(cor, 3, 1)), caixa(.88, .03, .2, toldo, 0, .3, .48), caixa(.5, .1, .02, '#FFFFFF', 0, .45, .41)), aa, bb, Math.floor(rand() * 4) * Math.PI / 2, -.03);
+              const loja = por(grupo(caixa(.85, .42, .8, fachada(cor, 3, 1)), caixa(.88, .03, .2, toldo, 0, .3, .48), caixa(.5, .1, .02, '#FFFFFF', 0, .45, .41)), aa, bb, 0, -.03);
+              if (rand() < .5) virar(loja, Math.sign(da), 0); else virar(loja, 0, Math.sign(db)); // toldo para a calçada
+              marca(aa, bb, .5);
               continue;
             }
             const h = .7 + 7.5 * Math.pow(Math.max(0, 1 - dc), 1.6) * (.55 + rand() * .7), w = .72 + rand() * .2, dd = .72 + rand() * .2;
             const torre = grupo(caixa(w, h, dd, mats[Math.floor(rand() * mats.length)]), caixa(w * .7, .18, dd * .7, '#8A8F94', 0, h));
             if (h > 4 && rand() < .5) torre.add(caixa(w * .55, h * .18, dd * .55, mats[0], 0, h)); // torre escalonada
-            por(torre, aa, bb, 0, -.03);
+            por(torre, aa, bb, 0, -.03); marca(aa, bb, .5);
             if (!maisAlto || h > maisAlto.h) maisAlto = { torre, h };
           }
           if (maisAlto) { // antena com luz vermelha no prédio mais alto
@@ -3744,6 +3782,7 @@ const Cena = (() => {
           const [ex, ez] = ponto(-R * .2, R + 2.2);
           if (livreAqui(ex, ez, 2)) {
             por(grupo(cilindro(1.9, 2.1, .55, '#ECEFF1', 0, 0, 0, 28), cilindro(1.45, 1.45, .57, '#4CAF50', 0, 0, 0, 28), caixa(1.4, .58, .9, '#66BB6A')), -R * .2, R + 2.2);
+            marca(-R * .2, R + 2.2, 2.2);
           }
           const coresCont = ['#E53935', '#1E88E5', '#FB8C00', '#43A047', '#8E24AA', '#FDD835'];
           for (let k = 0; k < 18; k++) {
@@ -3762,46 +3801,53 @@ const Cena = (() => {
           por(cilindro(.5, .5, .03, '#4FC3F7', 0, 0, 0, 20), -1.25, 3.75);
           [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7], [0, -.8], [-.85, 0]].forEach(([x, z]) => por(arvore(0, .8), -1.25 + x, 3.75 + z));
           // árvores nas calçadas
-          for (let a = -R + 1; a < R; a += 1.25) for (const b of [-R * .9 + 2.22, R * .9 - 2.28]) { const [x, z] = ponto(a, b); if (livreAqui(x, z, .4) && rand() < .7) por(arvore(0, .55), a, b); }
+          marca(-1.25, 3.75, 1.1);
+          for (let a = -R + 1; a < R; a += 1.25) for (const b of [-R * .9 + 2.5 - .36, R * .9 - 2.5 + .36]) { const [x, z] = ponto(a, b); if (livreAqui(x, z, .4) && ocup.every(([oa, ob, or]) => Math.hypot(a - oa, b - ob) > or + .15) && rand() < .7) por(arvore(0, .55), a, b); }
         } else if (v.id === 'serraAlta') {
           // praça com a igreja no alto, chalés de madeira em volta e araucárias
           por(caixa(1.8, .02, 1.8, '#BCAAA4'), 0, 0);
-          por(igreja('#F5F0E6', '#5D4037'), 0, -.2, Math.PI);
+          por(igreja('#F5F0E6', '#5D4037'), 0, -.2, Math.PI); marca(0, 0, 1.1);
           const madeiras = ['#8D6E63', '#A1887F', '#795548', '#BCAAA4', '#FFF3E0'];
           rua(-R, 1.6, R, 1.6); rua(-R, -1.6, R, -1.6);
           let n = 0;
           for (let k = 0; k < 220 && n < 28; k++) {
             const ang2 = rand() * Math.PI * 2, r = 1.9 + rand() * (R - 1.6), a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
-            if (!livreAqui(x, z) || Math.abs(Math.abs(b) - 1.6) < .5) continue;
-            const ch = por(casa(.62, .5, .42 + rand() * .15, madeiras[n % madeiras.length], '#4E342E'), a, b, Math.round(rand()) * Math.PI / 2); n++;
-            if (n % 4 === 1) { ch.add(caixa(.08, .3, .08, '#8D6E63', .15, .45, .1)); extras.fumaca.push([ch.position.x, ch.position.y + .9, ch.position.z, .6]); } // fogão a lenha
+            if (!livreAqui(x, z) || !livreLocal(a, b, .42)) continue;
+            const ch = virar(por(casa(.62, .5, .42 + rand() * .15, madeiras[n % madeiras.length], '#4E342E'), a, b), 0, Math.abs(b - 1.6) < Math.abs(b + 1.6) ? Math.sign(1.6 - b) : Math.sign(-1.6 - b)); n++;
+            marca(a, b, .42);
+            if (n % 4 === 1) { // fogão a lenha: a fumaça sai da chaminé
+              const chamine = caixa(.08, .3, .08, '#8D6E63', .15, .45, .1); ch.add(chamine); ch.updateMatrixWorld(true);
+              const w = chamine.localToWorld(new THREE.Vector3(0, .32, 0)); extras.fumaca.push([w.x, w.y, w.z, .6]);
+            }
           }
           for (let k = 0; k < 26; k++) {
             const ang2 = rand() * Math.PI * 2, r = R * .6 + rand() * R * .8, a = Math.cos(ang2) * r, b = Math.sin(ang2) * r, [x, z] = ponto(a, b);
-            if (livreAqui(x, z, 1)) por(arvore(4, 1.1 + rand() * .5), a, b);
+            if (livreAqui(x, z, 1) && livreLocal(a, b, .3)) { por(arvore(4, 1.1 + rand() * .5), a, b); marca(a, b, .3); }
           }
-          por(grupo(caixa(.12, 2.4, .12, '#ECEFF1'), caixa(.5, .08, .08, '#ECEFF1', 0, 2.1)), -R * .9, R * .5); // torre de rádio no alto da serra
+          { const [x, z] = ponto(R + 2.5, R * .8); if (livreAqui(x, z, 1)) por(grupo(caixa(.12, 2.4, .12, '#ECEFF1'), caixa(.5, .08, .08, '#ECEFF1', 0, 2.1), caixa(.12, .12, .12, '#E53935', 0, 2.4)), R + 2.5, R * .8); } // torre de rádio no morro, fora da vila
         } else if (v.id === 'ribeirao') {
           // casario colorido dos dois lados do rio, igreja na praça, caixa-d'água, ponte e barcos de pesca
           const cores = ['#FF7043', '#29B6F6', '#FFCA28', '#AB47BC', '#66BB6A', '#EC407A', '#FFFFFF', '#26A69A'];
-          por(caixa(2, .02, 1.6, '#D7CCC8'), -1.4, 0);
-          por(igreja('#FFFFFF', '#1976D2'), -1.4, .1, Math.PI / 2);
-          for (let a = -R; a <= R; a += 2.2) rua(a, -R, a, R);
+          por(caixa(1.6, .02, 1.8, '#D7CCC8'), 0, .3);
+          por(igreja('#FFFFFF', '#1976D2'), 0, .3, Math.PI / 2); marca(0, .3, 1);
+          for (let a = -R; a <= R; a += 2.2) if (Math.abs(a - LIG) > .1) rua(a, -d.lat + .6, a, R, .34, true);
           let n = 0;
           for (let a = -R + .5; a <= R; a += .72) for (const b of [-R + .6, -R / 2 + .4, .9, 2.1, R / 2 + 1, R - .4]) {
             const aa = a + (rand() - .5) * .12, bb = b + (rand() - .5) * .2, [x, z] = ponto(aa, bb), resto = (aa + R) % 2.2;
-            if (!livreAqui(x, z, .75) || resto < .4 || resto > 1.8 || (Math.abs(aa + 1.4) < 1.2 && Math.abs(bb) < 1.1) || rand() < .15) continue;
-            por(casa(.5, .5, .36 + rand() * .14, cores[n++ % cores.length], ['#C8643C', '#B4502F', '#9A5B3C'][n % 3]), aa, bb, (resto < 1.1 ? 0 : Math.PI) + Math.PI / 2);
+            if (!livreAqui(x, z, .75) || resto < .5 || resto > 1.7 || !livreLocal(aa, bb, .33) || rand() < .15) continue;
+            virar(por(casa(.5, .5, .36 + rand() * .14, cores[n++ % cores.length], ['#C8643C', '#B4502F', '#9A5B3C'][n % 3]), aa, bb), resto < 1.1 ? -1 : 1, 0); // de frente para a rua
+            marca(aa, bb, .33);
           }
-          for (let k = 0; k < 14; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, .6) && distCanal(x, z) < 1.6) por(arvore(3, .9), a, b); } // coqueiros na beira do rio
+          for (let k = 0; k < 30; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, .6) && distCanal(x, z) < 1.6 && livreLocal(a, b, .25)) { por(arvore(3, .9), a, b); marca(a, b, .25); } } // coqueiros na beira do rio
           por(grupo(...[[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]].map(([x, z]) => caixa(.05, 1.3, .05, '#90A4AE', x, 0, z)), cilindro(.42, .42, .55, '#E0E0E0', 0, 1.3, 0, 18), cilindro(0, .44, .18, '#B0BEC5', 0, 1.85, 0, 18)), R * .7, -R * .6);
           // rio que sai da cidade para o sul: ponte e barcos
           const z0 = MZ, x0 = posX(CURSO_RIO[ALTURA - 1]), meandro = t => 3 + 3 * Math.sin(t * .06 + .5);
           const xRio = z => x0 + suave(0, 10, z - z0) * meandro(z - z0);
-          const xp = xRio(C.cz);
-          const ponte = grupo(caixa(2.6, .1, .55, '#9E9E9E'), caixa(2.6, .12, .04, '#ECEFF1', 0, .1, .26), caixa(2.6, .12, .04, '#ECEFF1', 0, .1, -.26));
-          ponte.position.set(xp, .02, C.cz); scene.add(ponte);
-          [-3.2, -1.6, 1.8, 3.4].forEach((dz, k) => {
+          const zp = ponto(LIG, 0)[1], xp = xRio(zp); // a ponte continua a rua que vem da estrada
+          const ponte = grupo(caixa(2.8, .1, .5, '#9E9E9E'), caixa(2.8, .12, .04, '#ECEFF1', 0, .1, .24), caixa(2.8, .12, .04, '#ECEFF1', 0, .1, -.24));
+          ponte.position.set(xp, -.04, zp); scene.add(ponte);
+          C.ponte = { x0: xp - 1.4, x1: xp + 1.4, z: zp };
+          [-3.4, -2.4, 1.8, 3.4].forEach((dz, k) => {
             const z = C.cz + dz, x = xRio(z) + (k % 2 ? .35 : -.35);
             const barco = grupo(caixa(.55, .12, .2, ['#E53935', '#1E88E5', '#FFFFFF', '#FFB300'][k], 0, 0, 0), caixa(.18, .14, .14, '#ECEFF1', -.1, .12, 0));
             barco.position.set(x, -.12, z); barco.rotation.y = Math.PI / 2 + (rand() - .5) * .5; scene.add(barco);
@@ -3810,9 +3856,9 @@ const Cena = (() => {
         } else if (v.id === 'campoBelo') {
           // vilarejo pequeno com igreja, e em volta lavouras, silos, celeiro e casas de sítio
           por(caixa(1.4, .02, 1.4, '#D7CCC8'), 0, 0);
-          por(igreja('#FFF8E1', '#8D6E63'), 0, .1, Math.PI);
+          por(igreja('#FFF8E1', '#8D6E63'), 0, .1, Math.PI); marca(0, .2, 1);
           rua(-R, -1.2, R, -1.2);
-          [[-1.4, 1.4], [-.6, 1.5], [.6, 1.4], [1.4, 1.5], [-1.4, -2.2], [.2, -2.3], [1.4, -2.2]].forEach(([a, b], k) => por(casa(.55, .48, .4, ['#FFF3E0', '#E8F5E9', '#FFFDE7', '#F1E3C8'][k % 4], '#B4502F'), a, b));
+          [[-1.8, 1.7], [-.6, 2], [.6, 2], [1.8, 1.7], [-1.6, -2], [0, -2.1], [1.6, -2]].forEach(([a, b], k) => { if (livreLocal(a, b, .35)) { virar(por(casa(.55, .48, .4, ['#FFF3E0', '#E8F5E9', '#FFFDE7', '#F1E3C8'][k % 4], '#B4502F'), a, b), 0, b > 0 ? -1 : 1); marca(a, b, .35); } });
           // silos e armazém de grãos
           for (let k = 0; k < 4; k++) por(grupo(cilindro(.34, .34, 1.5, '#CFD8DC'), cilindro(0, .36, .35, '#B0BEC5', 0, 1.5)), R * .6 + (k % 2) * .8, -R * .6 + Math.floor(k / 2) * .8);
           por(grupo(caixa(.3, 2.3, .3, '#B0BEC5'), caixa(.5, .3, .5, '#90A4AE', 0, 2.3)), R * .6 + 1.7, -R * .6 + .4);
@@ -3820,11 +3866,15 @@ const Cena = (() => {
           por(grupo(caixa(1.1, .7, 1.5, fachada('#B23A2E', 2, 1)), duasAguas(1.2, .55, 1.55, '#6D4C41', .7), caixa(.5, .45, .02, '#FFFFFF', 0, .05, .76)), -R * .6, R * .55);
           // gado no pasto, cercado
           for (let k = 0; k < 7; k++) {
-            const a = -R * .6 + (rand() - .5) * 2.6, b = R * .55 - 1.8 - rand() * 1.4, [x, z] = ponto(a, b);
+            const a = -R * .6 + (rand() - .5) * 2.6, b = R * .55 - 1.3 - rand() * 1.8, [x, z] = ponto(a, b);
             if (livreAqui(x, z, .5)) por(grupo(caixa(.24, .13, .11, k % 3 ? '#FAFAFA' : '#6D4C41', 0, .07), caixa(.08, .09, .08, '#4E342E', .15, .14), ...[[-.08, -.04], [-.08, .04], [.08, -.04], [.08, .04]].map(([px, pz]) => caixa(.025, .07, .025, '#3E2723', px, 0, pz))), a, b, rand() * 6.3);
           }
-          for (let k = -6; k <= 6; k++) [[-R * .6 + k * .25, R * .55 - 3.4], [-R * .6 + k * .25, R * .55 - .9]].forEach(([a, b]) => { const [x, z] = ponto(a, b); if (livreAqui(x, z, .3)) por(grupo(caixa(.03, .16, .03, '#8D6E63'), caixa(.26, .02, .02, '#A1887F', 0, .12)), a, b); });
-          por(casa(.8, .6, .45, '#FFFFFF', '#B4502F'), -R * .6 + 1.6, R * .55);
+          // cerca fechada em volta do pasto
+          const [ca0, ca1, cb0, cb1] = [-R * .6 - 1.5, -R * .6 + 1.5, R * .55 - 3.4, R * .55 - .9];
+          const mourao = (a, b, giro) => { const [x, z] = ponto(a, b); if (livreAqui(x, z, .3)) por(grupo(caixa(.03, .16, .03, '#8D6E63'), caixa(.26, .02, .02, '#A1887F', 0, .12)), a, b, giro); };
+          for (let a = ca0; a <= ca1 + .01; a += .25) { mourao(a, cb0, 0); mourao(a, cb1, 0); }
+          for (let b = cb0 + .25; b < cb1; b += .25) { mourao(ca0, b, Math.PI / 2); mourao(ca1, b, Math.PI / 2); }
+          por(casa(.8, .6, .45, '#FFFFFF', '#B4502F'), -R * .6 + 2.4, R * .55 + .3); // sede da fazenda, ao lado do celeiro
           // lavouras em faixas
           [[R * .55, R * .55, 2.6, 2], [-R * .55, -R * .55, 2.4, 2.2], [0, R * .9 + .4, 3, 1.4], [R * .9, 0, 1.6, 2.4]].forEach(([a, b, w, h], k) => {
             const [x, z] = ponto(a, b);
@@ -3835,7 +3885,104 @@ const Cena = (() => {
           });
           for (let k = 0; k < 10; k++) { const a = (rand() - .5) * 2 * R, b = (rand() - .5) * 2 * R, [x, z] = ponto(a, b); if (livreAqui(x, z, 1) && Math.hypot(a, b) > 2.5) por(arvore(0, 1 + rand() * .4), a, b); }
         }
+        calcadas.forEach(([a, b, vert]) => [-1, 1].forEach(lado => {
+          const pa = vert ? a + .24 * lado : a, pb = vert ? b : b + .24 * lado;
+          if (ruas.some(([[a0, b0], [a1, b1]]) => distSeg(pa, pb, a0, b0, a1, b1) < .2)) return; // esquina: a calçada não passa por cima da outra rua
+          const [x, z] = ponto(pa, pb);
+          if (distRua(x, z) > .6 && distCanal(x, z) > .5) calcadasViz.push([x, altura(x, z) + .012, z, ang + (vert ? Math.PI / 2 : 0)]);
+        }));
         vidaNaCidade(C, ruas.map(([[a0, b0], [a1, b1]]) => [ponto(a0, b0), ponto(a1, b1)]), extras);
+      }
+      // ── Estradas entre as cidades: rotas, trânsito intermunicipal e a viagem do jogador ──
+      const IDX_LADO = { norte: 0, leste: 1, sul: 2, oeste: 3 }, CRUZ_V = LINHA_RUA * LARGURA + COLUNA_RUA;
+      const fazerRota = pts => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, total: cum[cum.length - 1] }; };
+      const naRota = (r, s, dir) => { // posição na rota, na faixa da direita de quem anda no sentido dir
+        s = Math.max(0, Math.min(r.total, s));
+        let i = 1; while (i < r.cum.length - 1 && r.cum[i] < s) i++;
+        const A = r.pts[i - 1], B = r.pts[i], L = (r.cum[i] - r.cum[i - 1]) || 1, f = (s - r.cum[i - 1]) / L;
+        const dx = (B[0] - A[0]) / L * dir, dz = (B[1] - A[1]) / L * dir, lat = dir > 0 ? A[2] : B[2];
+        const x = A[0] + (B[0] - A[0]) * f - dz * lat, z = A[1] + (B[1] - A[1]) * f + dx * lat;
+        return { x, y: altura(x, z) + .014, z, yaw: Math.atan2(-dz, dx) };
+      };
+      const veiculo = (cor, tipo) => {
+        const g = new THREE.Group();
+        if (tipo === 'caminhao') { g.add(caixa(.42, .17, .15, '#ECEFF1', -.07, .02)); g.add(caixa(.13, .13, .14, cor, .21, .02)); g.add(caixa(.02, .05, .12, '#37474F', .28, .09)); }
+        else if (tipo === 'onibus') { g.add(caixa(.55, .16, .15, cor, 0, .02)); g.add(caixa(.53, .05, .155, '#37474F', 0, .11)); g.add(caixa(.4, .02, .03, '#FFFFFF', 0, .06, .077)); }
+        else { g.add(caixa(.27, .07, .13, cor, 0, .02)); g.add(caixa(.14, .06, .115, '#37474F', -.01, .09)); }
+        g.add(caixa(.012, .025, .1, matLampada, tipo === 'caminhao' ? .28 : tipo === 'onibus' ? .276 : .136, .04)); // faróis
+        g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+        return g;
+      };
+      const intermunicipais = [];
+      cidadesViz.forEach(C => {
+        const L = C.ligacao || 0, o = C.o, lat = C.d.lat;
+        const pv = (a, b) => [C.cx + C.u[0] * a + C.s[0] * b, C.cz + C.u[1] * a + C.s[1] * b];
+        let av = [];
+        ['h', 'v'].forEach(e => {
+          const tl = caminhoAvenida(e);
+          if (av.length) return;
+          if (ladoBorda(tl[0]) === IDX_LADO[C.v.lado]) av = tl.slice();
+          else if (ladoBorda(tl[tl.length - 1]) === IDX_LADO[C.v.lado]) av = tl.slice().reverse();
+        });
+        const k = av.indexOf(CRUZ_V); if (k >= 0) av = av.slice(0, k + 1);
+        const cidade = [[...pv(L, 0), .08], [...pv(L, -lat + .6), .08], [...pv(L, -lat), .24]];
+        ROTAS_VIZ[C.v.lado] = cidade.concat([[o.x, o.z, .24]], av.map(i => [...centroLote(i), .24]));
+        // trânsito entre a cidade vizinha e a sua: some onde os carros das avenidas também somem (10,5 lotes fora do mapa)
+        const r = fazerRota(cidade.concat([[o.x + C.u[0] * 10.5, o.z + C.u[1] * 10.5, .24]]));
+        const frota = C.v.id === 'portoNovo' ? [['#1E88E5', 'carro'], ['#E53935', 'caminhao'], ['#FAFAFA', 'carro'], ['#00897B', 'onibus', true], ['#FB8C00', 'caminhao']]
+          : [['#43A047', 'carro'], ['#FDD835', 'carro'], ['#6D4C41', 'caminhao']];
+        frota.forEach(([cor, tipo, linha], n) => {
+          const obj = veiculo(cor, tipo); obj.visible = false; scene.add(obj);
+          intermunicipais.push({ obj, r, s: rand() * r.total, dir: n % 2 ? 1 : -1, espera: 0, vel: tipo === 'carro' ? 1.5 : 1.1, linha });
+        });
+      });
+      let ultimoT = null;
+      animados.push(t => {
+        const dt = ultimoT === null ? 0 : Math.min(.1, t - ultimoT); ultimoT = t;
+        if (!reduzido) for (const m of intermunicipais) {
+          // a linha intermunicipal de ônibus só roda com a parceria assinada (painel Região)
+          if (m.linha && !(typeof parceriaAtiva === 'function' && parceriaAtiva('transporte'))) { m.obj.visible = false; continue; }
+          if (m.espera > 0) { m.espera -= dt; m.obj.visible = false; continue; }
+          m.s += m.vel * dt * m.dir;
+          if (m.s >= m.r.total) { m.s = m.r.total; m.dir = -1; m.espera = 2 + Math.random() * 5; m.obj.visible = false; continue; } // entrou na sua cidade
+          if (m.s <= 0) { m.s = 0; m.dir = 1; m.espera = 3 + Math.random() * 6; m.obj.visible = false; continue; }      // estacionou na praça
+          const q = naRota(m.r, m.s, m.dir); m.obj.visible = true; m.obj.position.set(q.x, q.y, q.z); m.obj.rotation.y = q.yaw;
+        }
+        if (viagem) {
+          const v = viagem, falta = v.r.total - v.s;
+          v.s += dt * (v.s < 1.2 || falta < 2.2 ? 1.1 : 3.4); // devagar na cidade, mais rápido na estrada
+          const q = naRota(v.r, v.s, 1);
+          v.obj.position.set(q.x, q.y, q.z);
+          v.rot = v.rot === undefined ? q.yaw : v.rot + Math.atan2(Math.sin(q.yaw - v.rot), Math.cos(q.yaw - v.rot)) * Math.min(1, dt * 6);
+          v.obj.rotation.y = v.rot;
+          if (v.s >= v.r.total) {
+            const seguindo = passeioRua && passeioRua.obj === v.obj;
+            viagem = null; scene.remove(v.obj);
+            if (seguindo) sairDoPasseio();
+            dispatchEvent(new CustomEvent('viagem-fim', { detail: { origem: v.origem, destino: v.destino } }));
+          }
+        }
+      });
+      // o jogador viaja: de casa ('casa') ou de um vizinho (pelo lado) até outro
+      iniciarViagem = (origem, destino) => {
+        if (viagem || origem === destino) return false;
+        const ida = origem === 'casa' ? [] : ROTAS_VIZ[origem], volta = destino === 'casa' ? [] : ROTAS_VIZ[destino];
+        if (!ida || !volta) return false;
+        const pts = ida.concat(volta.slice().reverse().slice(ida.length ? 1 : 0));
+        if (pts.length < 2) return false;
+        const obj = veiculo('#1565C0', 'carro');
+        obj.add(caixa(.06, .04, .06, '#FFD600', -.01, .15)); // luzinha no teto: o carro do prefeito
+        viagem = { obj, r: fazerRota(pts), s: 0, origem, destino };
+        const q = naRota(viagem.r, 0, 1); obj.position.set(q.x, q.y, q.z); obj.rotation.y = viagem.rot = q.yaw;
+        scene.add(obj);
+        entrarNoPasseio('carro'); // a câmera vai atrás do carro
+        return true;
+      };
+      if (calcadasViz.length) {
+        const cal = new THREE.InstancedMesh(new THREE.BoxGeometry(.6, .025, .12), mat('#CFCBC4'), calcadasViz.length);
+        const o3 = new THREE.Object3D();
+        calcadasViz.forEach(([x, y, z, r], k) => { o3.position.set(x, y, z); o3.rotation.set(0, r, 0); o3.updateMatrix(); cal.setMatrixAt(k, o3.matrix); });
+        cal.receiveShadow = true; scene.add(cal);
       }
       if (postesViz.length) {
         const haste = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012, .016, .34, 5).translate(0, .17, 0), mat('#546E7A'), postesViz.length);
@@ -5639,6 +5786,7 @@ const Cena = (() => {
   /* ── Modo passeio: a câmera desce para a rua e acompanha um morador ou um carro ── */
   let passeioRua = null, arrastando = false;
   function alvosPasseio(tipo) {
+    if (viagem && tipo === 'carro') return [viagem.obj];
     if (tipo === 'carro') return carros.concat(carrosLocais).map(k => k.obj).filter(o => o && o.parent);
     return pessoas.filter(k => k.obj.parent && !k.obj.userData.cadeirante).map(k => k.obj)
       .concat(pessoas.filter(k => k.obj.parent && k.obj.userData.cadeirante).map(k => k.obj));
@@ -6207,6 +6355,9 @@ const Cena = (() => {
     veiculos: () => carros.map(k => ({ k, local: false })).concat(carrosLocais.map(c => ({ k: c.av || c, local: !c.av, c })))
       .filter(({ k }) => k.obj && k.obj.visible && (!k.obj.userData || true))
       .map(({ k, local, c }) => { const r = k.obj.rotation.y; return { x: k.obj.position.x, z: k.obj.position.z, fx: Math.cos(r), fz: -Math.sin(r), comp: local ? .3 : k.comp || .34, tipo: k.tipo, local, manobra: !!(c && c.manobra), tile: c ? c.tile : -3, h: k.horizontal, sentido: k.sentido, lat: k.lat, p: k.p, fila: !!k.fila, plano: !!k.plano, dono: !!k.dono, parado: k.parado > 0, saindo: !!k.saindo }; }),
+    viajar(origem, destino) { return iniciarViagem(origem, destino); },
+    emViagem: () => viagem && { origem: viagem.origem, destino: viagem.destino, feito: viagem.s / viagem.r.total },
+    adiantarViagem: f => { if (viagem) viagem.s = Math.max(viagem.s, viagem.r.total * f); }, // pular parte da estrada
     emPasseio: () => passeioRua && { tipo: passeioRua.tipo, x: controls.target.x, y: controls.target.y, z: controls.target.z, dist: camera.position.distanceTo(controls.target) },
     girando: () => !!(controls && controls.autoRotate),
     voltaAerea() { if (passeioRua) sairDoPasseio(); controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = .7; return controls.autoRotate; },
